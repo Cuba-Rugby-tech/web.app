@@ -4,7 +4,7 @@ Documento vivo: se actualiza a medida que se definen módulos y KPIs.
 
 ## Objetivo
 
-Generar información valiosa para la toma de decisiones en el rugby del CUBA, comenzando por los planteles juveniles. El alcance incluye juveniles y **Mayores**.
+Generar información valiosa para la toma de decisiones en el rugby del CUBA, con foco principal en el plantel de **Mayores**. También incluye las categorías juveniles (M18–M22).
 
 ## Decisiones generales
 
@@ -13,7 +13,7 @@ Generar información valiosa para la toma de decisiones en el rugby del CUBA, co
 - **Validación:** el staff puede validar o corregir lo que carga el jugador (en especial presentismo), para que los KPIs sean confiables.
 - **Infraestructura:** Firebase plan Spark (gratuito), proyecto `cubaglogin`. App estática en Firebase Hosting. Sin servidor: la seguridad está en las Security Rules.
 - **Push en Spark:** los jugadores reciben notificaciones; se envían manualmente desde la consola de Firebase (Messaging). Los envíos automáticos (recordatorios programados) requieren pasar a Blaze (Cloud Functions).
-- **Datos sensibles:** lesiones y datos corporales son datos de salud de menores (Ley 25.326). Acceso restringido por rol y consentimiento de los padres gestionado por el club.
+- **Datos sensibles:** lesiones, datos corporales, nutrición y obra social son datos de salud (Ley 25.326). Acceso restringido por rol y consentimiento de cada jugador; si hay menores (ej.: M18), consentimiento de padre/madre/tutor.
 
 ## Roles y permisos
 
@@ -53,11 +53,11 @@ Datos personales y deportivos de cada jugador. Fuente inicial: exportación de *
 | Salud | Obra social | Dato sensible |
 | Físico inicial | Peso, Estatura | Normalizar decimales (`85,3` / `1.88`); la evolución va a Rendimiento |
 
-A agregar (no está en BD.UAR): padre/madre/tutor y su contacto (menores), consentimiento, foto, división y equipo por temporada.
+A agregar (no está en BD.UAR): contacto de emergencia, padre/madre/tutor solo para menores, consentimiento, foto, división y equipo por temporada.
 
 Estructura: Temporada → División (M15 … M22, Mayores) → Equipo (A, B, C…).
 
-Pendiente: la exportación actual trae Mayores y M18–M22; falta definir de dónde salen M15–M17.
+La exportación actual trae Mayores y M18–M22, que cubre el alcance definido.
 
 ### 2. Rendimiento
 
