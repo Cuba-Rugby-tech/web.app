@@ -5,7 +5,7 @@ Proyecto del departamento de Tecnología de la capitanía de Rugby del CUBA. Equ
 ## Contexto del proyecto
 
 - **Objetivo:** construir herramientas tecnológicas que generen información valiosa para la toma de decisiones en el rugby del CUBA.
-- **Foco inicial:** planteles juveniles.
+- **Foco:** principalmente el plantel de **Mayores**; también incluye las categorías juveniles (M18–M22).
 - **Horizonte:** proyecto a largo plazo; el alcance general aún no está cerrado y se define módulo a módulo.
 - **Enfoque modular:** cada funcionalidad es un módulo independiente que se suma de forma incremental. El roadmap, los módulos y los KPIs viven en `docs/roadmap.md`.
 - Al proponer o implementar algo, priorizar que los datos sirvan para medir KPIs y tomar decisiones, no solo para registrar información.
