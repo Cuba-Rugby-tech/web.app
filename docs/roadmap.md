@@ -55,7 +55,7 @@ Datos personales y deportivos de cada jugador. Fuente inicial: exportación de *
 
 A agregar (no está en BD.UAR): contacto de emergencia, padre/madre/tutor solo para menores, consentimiento, foto, división y equipo por temporada.
 
-Estructura: Temporada → División (M15 … M22, Mayores) → Equipo (A, B, C…).
+Estructura: Temporada → División (Mayores, M22 … M18) → Equipo (A, B, C…).
 
 La exportación actual trae Mayores y M18–M22, que cubre el alcance definido.
 
