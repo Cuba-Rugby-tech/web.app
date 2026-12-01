@@ -8,6 +8,7 @@ Generar información valiosa para la toma de decisiones en el rugby del CUBA, co
 
 ## Decisiones generales
 
+- ⚠️ **Regla de oro (fase de diseño):** no sale ninguna comunicación (email, push, SMS, WhatsApp) a jugadores ni a sus contactos. Ver `CLAUDE.md`.
 - **Carga de datos:** la hacen principalmente los **jugadores**, a demanda, desde el celular.
 - **App:** PWA (instalable desde el navegador, sin tiendas) con **notificaciones push** (Firebase Cloud Messaging) para pedir la carga de datos (ej.: "¿Fuiste al entrenamiento de hoy?", "Cargá tu peso del mes", "¿Cómo sigue tu lesión?").
 - **Validación:** el staff puede validar o corregir lo que carga el jugador (en especial presentismo), para que los KPIs sean confiables.
@@ -44,6 +45,8 @@ La información se organiza en **3 silos**. El silo Jugadores es el centro: Rend
 ### 1. Jugadores
 
 Datos personales y deportivos de cada jugador. Fuente inicial: exportación de **BD.UAR** (planilla "Jugadores"), importada periódicamente.
+
+Diseño detallado (colecciones, permisos, login e importación): [`diseno-jugadores.md`](diseno-jugadores.md).
 
 | Grupo | Campos (BD.UAR) | Notas |
 | ----- | --------------- | ----- |

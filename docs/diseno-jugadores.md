@@ -1,0 +1,130 @@
+# Diseño — Silo Jugadores
+
+Estado: **validado**, pendiente de implementación. Ver contexto en [`roadmap.md`](roadmap.md).
+
+> ⚠️ **Regla de oro (fase de diseño):** no puede salir ninguna comunicación (email, push, SMS, WhatsApp) a jugadores ni a sus contactos. Ver `CLAUDE.md`.
+
+## Decisiones
+
+- **ID del jugador = documento.** Es la clave para conectar con sistemas externos (UAR, Catapult, etc.).
+  - Argentinos: DNI, solo números, sin puntos → `46700452`.
+  - Extranjeros: `PAS-` + pasaporte, en mayúsculas y sin espacios → `PAS-AB123456`.
+  - El ID no se puede cambiar: si se carga mal, se crea el jugador correcto y se migran sus datos.
+- **Login:** Firebase Auth con **Google** y **link por email** (sin contraseñas). Durante la fase de diseño **solo Google**; el link por email (que envía un mail) queda deshabilitado hasta levantar la regla de oro.
+- **Admins iniciales:** `sebastian.echavarria@cuba.org.ar`, `diegocamps@cuba.org.ar`.
+- **Alcance:** foco en Mayores; también M22 a M18.
+
+## Colecciones (Firestore)
+
+```
+users/{uid}                     cuenta de login y rol
+divisiones/{divisionId}         mayores, m22, m21, m20, m19, m18
+temporadas/{anio}               ej.: 2026
+  └ equipos/{equipoId}          división + nombre
+jugadores/{documento}           datos básicos
+  ├ privado/datos               datos sensibles
+  └ temporadas/{anio}           división del jugador en esa temporada
+invitaciones/{email}            vincula el login con su jugador
+```
+
+### `users/{uid}`
+
+| Campo | Tipo | Notas |
+| --- | --- | --- |
+| email | string | en minúsculas |
+| nombre | string | |
+| rol | `jugador` \| `staff` \| `coordinacion` \| `admin` | solo un admin lo cambia |
+| jugadorId | string? | documento del jugador (rol jugador) |
+| divisiones | string[]? | divisiones a cargo (rol staff) |
+
+### `divisiones/{divisionId}`
+
+| Campo | Tipo | Ejemplo |
+| --- | --- | --- |
+| nombre | string | Mayores |
+| orden | number | 1 |
+
+### `temporadas/{anio}` y `equipos/{equipoId}`
+
+- Temporada: `anio` (number), `activa` (boolean).
+- Equipo: `divisionId`, `nombre`, `orden`.
+- Equipos de Mayores: **Primera, Intermedia, Pre A, Pre B, Pre C**. Equipos de M22–M18: _a definir_.
+
+### `jugadores/{documento}`
+
+| Campo | Tipo | Origen BD.UAR |
+| --- | --- | --- |
+| tipoDocumento | `DNI` \| `PAS` | derivado |
+| apellido, nombre | string | Apellido, Nombre (sin espacios sobrantes) |
+| fechaNac | string `AAAA-MM-DD` | Fecha Nac. |
+| puestoNumero | number? | Puesto ("12 - Centro" → 12) |
+| puestoNombre | string | Puesto ("Centro", "Primera línea") |
+| divisionActual | string | Categoria (`Mayores` → `mayores`, `M21` → `m21`) |
+| esReferee | boolean | Jug/Ref |
+| activo | boolean | |
+| uid | string? | se completa cuando el jugador entra a la app |
+
+### `jugadores/{documento}/privado/datos`
+
+| Campo | Tipo | Origen BD.UAR |
+| --- | --- | --- |
+| email | string | Email (minúsculas) |
+| celular | string | Celular |
+| contactoEmergencia | {nombre, telefono, vinculo} | Tel.Emergencia (hoy vacío: completar) |
+| obraSocial | {nombre, numero} | O.Social |
+| tutor | {nombre, telefono, email}? | solo menores |
+| consentimiento | {fecha, version}? | se registra en la app |
+| union, club, ultimoFichajeUAR | string | Union, Club, Ult.fichaje |
+
+El **peso y la estatura** de BD.UAR se guardan como primera medición del silo Rendimiento (datos corporales), no en el jugador.
+
+### `jugadores/{documento}/temporadas/{anio}`
+
+`divisionId` del jugador en esa temporada (historial de categorías).
+
+### `invitaciones/{email}`
+
+`jugadorId` y `creada`. Se crea en la importación por cada email de jugador. **No envía ningún mail**: es solo un registro que se usa cuando el jugador entra por su cuenta.
+
+## Permisos (Security Rules)
+
+El rol se lee de `users/{uid}`.
+
+| Rol | `jugadores` | `privado` | Otros |
+| --- | --- | --- | --- |
+| Jugador | Solo el suyo | Solo el suyo; puede editar contacto, emergencia y consentimiento | — |
+| Staff | Los de sus divisiones | Los de sus divisiones (todo) | Lectura de divisiones, temporadas, equipos |
+| Coordinación | Todos | Todos | Lectura de todo |
+| Admin | Lectura y escritura | Lectura y escritura | Gestiona usuarios, roles, invitaciones |
+
+- Por qué `privado` es un documento aparte: Firestore da permisos por documento, no por campo.
+- El documento (DNI/pasaporte) es el ID, así que lo ve quien puede ver al jugador. No debe aparecer en pantallas públicas ni en URLs compartidas.
+
+## Login y vinculación
+
+1. El usuario entra con Google o link por email.
+2. Si existe `invitaciones/{su email}`, la app crea `users/{uid}` con rol `jugador` y su `jugadorId`, y completa `uid` en el jugador. Las reglas verifican que el email coincida con la invitación.
+3. Staff y coordinación: los da de alta un admin asignando rol y divisiones.
+4. Los admins iniciales se cargan a mano en `users/{uid}` la primera vez.
+
+## Importación de BD.UAR
+
+Página de admin, todo en el navegador (sin servidor):
+
+1. Se sube el `.xls` exportado de BD.UAR.
+2. Validación y normalización:
+   - Documento: numérico (DNI) o `PAS-…`; si no cumple, se marca para revisar.
+   - Decimales: `85,3` → `85.3`; estatura en metros.
+   - Puesto: separar número y nombre.
+   - Categoría → `divisionId`.
+   - Emails en minúsculas; textos sin espacios sobrantes.
+3. Vista previa por documento: **nuevos / actualizados / sin cambios / con errores**.
+4. Al confirmar se escriben jugadores, `privado`, temporada, invitaciones y la medición inicial.
+5. Se puede repetir con cada exportación nueva sin duplicar.
+
+## Pendientes
+
+- Levantar la regla de oro (habilitar link por email y comunicaciones): requiere autorización de los admins.
+- Equipos de M22–M18.
+- Teléfono de emergencia: definir cómo se completa (el jugador al entrar a la app).
+- Texto y versión del consentimiento (lo define el club).
