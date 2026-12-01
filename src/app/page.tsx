@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 
 const modulos = [
   { nombre: "Entrenamientos y presentismo", detalle: "Asistencia por jugador y división" },
@@ -14,6 +15,15 @@ export default function Home() {
       {/* Franjas del escudo: azul y negro */}
       <div className="h-2 bg-cuba-azul" />
       <div className="h-1 bg-cuba-negro" />
+
+      <header className="mx-auto flex w-full max-w-3xl justify-end px-4 pt-4">
+        <Link
+          href="/cuenta/"
+          className="rounded-md border border-cuba-azul px-3 py-1.5 text-sm font-medium text-cuba-azul hover:bg-cuba-azul hover:text-cuba-blanco"
+        >
+          Ingresar
+        </Link>
+      </header>
 
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center px-4 py-12 text-center sm:py-16">
         <Image

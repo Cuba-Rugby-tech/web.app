@@ -1,0 +1,82 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+
+import { ingresarConGoogle, salir } from "@/components/auth/acciones";
+import { useAuth } from "@/components/auth/AuthProvider";
+import { NOMBRE_ROL } from "@/lib/types";
+
+export default function CuentaPage() {
+  const sesion = useAuth();
+  const [error, setError] = useState<string | null>(null);
+
+  async function ingresar() {
+    setError(null);
+    try {
+      await ingresarConGoogle();
+    } catch {
+      setError("No se pudo ingresar. Probá de nuevo.");
+    }
+  }
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      <div className="h-2 bg-cuba-azul" />
+      <div className="h-1 bg-cuba-negro" />
+
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 py-12">
+        <Link href="/" className="text-sm text-cuba-azul hover:underline">
+          ← Inicio
+        </Link>
+        <h1 className="mt-4 text-3xl font-bold text-cuba-azul">Mi cuenta</h1>
+
+        <div className="mt-8 rounded-lg border border-neutral-200 p-6">
+          {sesion.estado === "cargando" && <p className="text-neutral-500">Cargando…</p>}
+
+          {sesion.estado === "sinSesion" && (
+            <>
+              <p className="text-neutral-700">Ingresá con tu cuenta de Google.</p>
+              <button
+                onClick={ingresar}
+                className="mt-4 w-full rounded-md bg-cuba-azul px-4 py-2.5 font-semibold text-cuba-blanco hover:bg-cuba-azul/90"
+              >
+                Ingresar con Google
+              </button>
+              {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+            </>
+          )}
+
+          {sesion.estado === "conSesion" && (
+            <>
+              <p className="font-semibold text-cuba-negro">
+                {sesion.user.displayName ?? "Sin nombre"}
+              </p>
+              <p className="text-sm text-neutral-600">{sesion.user.email}</p>
+
+              <div className="mt-4">
+                {sesion.perfil ? (
+                  <span className="inline-block rounded-full bg-cuba-azul px-3 py-1 text-sm font-medium text-cuba-blanco">
+                    {NOMBRE_ROL[sesion.perfil.rol]}
+                  </span>
+                ) : (
+                  <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-800">
+                    Tu cuenta todavía no tiene acceso. Pedile a un admin del Departamento de
+                    Tecnología que te habilite.
+                  </p>
+                )}
+              </div>
+
+              <button
+                onClick={() => salir()}
+                className="mt-6 w-full rounded-md border border-neutral-300 px-4 py-2.5 font-medium text-neutral-700 hover:bg-neutral-50"
+              >
+                Salir
+              </button>
+            </>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}
