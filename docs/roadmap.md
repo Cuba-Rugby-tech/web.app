@@ -4,7 +4,7 @@ Documento vivo: se actualiza a medida que se definen módulos y KPIs.
 
 ## Objetivo
 
-Generar información valiosa para la toma de decisiones en el rugby del CUBA, comenzando por los planteles juveniles.
+Generar información valiosa para la toma de decisiones en el rugby del CUBA, comenzando por los planteles juveniles. El alcance incluye juveniles y **Mayores**.
 
 ## Decisiones generales
 
@@ -26,31 +26,74 @@ Generar información valiosa para la toma de decisiones en el rugby del CUBA, co
 
 Los permisos se aplican con Firestore Security Rules (`firestore.rules`). El rol de cada usuario se guarda en su perfil de Firestore (`users/{uid}.role`).
 
-## Base común (previa a los módulos)
+## Silos de información
 
-Entidades que reutilizan todos los módulos:
+La información se organiza en **3 silos**. El silo Jugadores es el centro: Rendimiento y Estadística se vinculan a cada jugador por un **ID interno** (el DNI es un dato más, no la clave, por ser sensible).
 
-- **Temporadas**
-- **Divisiones** (ej.: M15, M17, M19)
-- **Equipos** dentro de cada división (ej.: A, B, C)
-- **Jugadores** (pertenecen a una división por temporada; pueden jugar en distintos equipos)
-- **Usuarios y roles** (jugador, staff, coordinación, admin)
+```
+                 ┌──────────────┐
+                 │ 1. Jugadores │  (ID interno)
+                 └──────┬───────┘
+          ┌─────────────┴─────────────┐
+┌─────────▼────────┐        ┌─────────▼────────┐
+│  2. Rendimiento  │        │  3. Estadística  │
+│ (por jugador)    │        │ (equipo/partido) │
+└──────────────────┘        └──────────────────┘
+```
 
-Estructura: Temporada → División → Equipo.
+### 1. Jugadores
 
-Estado: _en definición_
+Datos personales y deportivos de cada jugador. Fuente inicial: exportación de **BD.UAR** (planilla "Jugadores"), importada periódicamente.
 
-## Módulos
+| Grupo | Campos (BD.UAR) | Notas |
+| ----- | --------------- | ----- |
+| Identidad | Documento, Apellido, Nombre, Fecha de nacimiento, Sexo | DNI sensible: acceso restringido |
+| Rugby | Unión, Club, Jugador/Referee, Categoría, Puesto, Último fichaje | Puesto: normalizar ("12 - Centro" vs. "Primera linea") |
+| Contacto | Email, Celular, Teléfono de emergencia | Teléfono de emergencia vacío en la exportación actual: completar |
+| Salud | Obra social | Dato sensible |
+| Físico inicial | Peso, Estatura | Normalizar decimales (`85,3` / `1.88`); la evolución va a Rendimiento |
 
-Orden de implementación: base común → 1 → 2 → 3 → 4 → 5.
+A agregar (no está en BD.UAR): padre/madre/tutor y su contacto (menores), consentimiento, foto, división y equipo por temporada.
 
-| # | Módulo | Qué registra | KPIs | Carga | Consulta | Estado |
-| - | ------ | ------------ | ---- | ----- | -------- | ------ |
-| 1 | Entrenamientos y presentismo | Sesiones (fecha, división, tipo) y asistencia | % asistencia por jugador / división / mes; cantidad de entrenamientos | Jugador (push), valida staff | Jugador (propio), staff, coordinación | Idea |
-| 2 | Partidos | Partidos y equipo en el que jugó cada jugador (titular/suplente) | Partidos jugados por jugador y por equipo | Jugador, valida staff | Jugador (propio), staff, coordinación | Idea |
-| 3 | Lesiones | Tipo, zona, gravedad, contexto (partido/entrenamiento), fecha de alta | Cantidad y tipo de lesiones; días de baja; lesiones por división | Jugador, completa/valida staff | Jugador (propio), staff, coordinación | Idea |
-| 4 | Datos corporales | Mediciones periódicas: peso, altura, etc. | Evolución por jugador; promedios por división | Jugador (push periódico) | Jugador (propio), staff, coordinación | Idea |
-| 5 | Rutinas de entrenamiento | Rutinas asignadas y su cumplimiento | % de cumplimiento por jugador | Staff asigna, jugador registra | Jugador (propio), staff, coordinación | Idea |
+Estructura: Temporada → División (M15 … M22, Mayores) → Equipo (A, B, C…).
+
+Pendiente: la exportación actual trae Mayores y M18–M22; falta definir de dónde salen M15–M17.
+
+### 2. Rendimiento
+
+Información individual de cada jugador para seguir su desarrollo. **El mapa completo se define más adelante**; se arranca con:
+
+| Módulo | Qué registra | KPIs | Carga | Estado |
+| ------ | ------------ | ---- | ----- | ------ |
+| Presentismo | Sesiones de entrenamiento y asistencia | % asistencia por jugador / división / mes | Jugador (push), valida staff | Idea |
+| Lesiones | Tipo, zona, gravedad, contexto, fecha de alta | Cantidad y tipo; días de baja; lesiones por división | Jugador, completa/valida staff | Idea |
+| Datos corporales | Peso, estatura y otras mediciones periódicas | Evolución por jugador; promedios por división | Jugador (push periódico) | Idea |
+| Nutrición | Datos nutricionales (a definir) | A definir | A definir | Idea |
+| Planes de entrenamiento | Rutinas asignadas y cumplimiento | % de cumplimiento | Staff asigna, jugador registra | Idea |
+| Destrezas | Tests y mediciones de habilidades (a definir) | Evolución por test | Staff | Idea |
+
+Datos de salud (lesiones, corporales, nutrición): solo staff y coordinación, además del propio jugador.
+
+### 3. Estadística
+
+Rendimiento colectivo por equipo y partido.
+
+| Módulo | Qué registra | KPIs | Carga | Estado |
+| ------ | ------------ | ---- | ----- | ------ |
+| Partidos | Fecha, rival, equipo, resultado, jugadores que participaron | Partidos ganados/perdidos; partidos jugados por jugador | Staff | Idea |
+| Estadística de juego | Rucks, scrums y lines ganados/perdidos, etc. | % de obtención por equipo y partido | Staff / analista | Idea |
+| Análisis de video | Link al video (YouTube no listado, Drive u otra plataforma) + etiquetas/clips | A definir | Analista | Idea |
+| GPS (Catapult) | Resumen por jugador y sesión: distancia, sprints, carga | Carga por jugador y semana | Importación de **CSV** exportado de Catapult | Idea |
+
+- **Video:** no se almacena en Firebase; solo links y metadatos.
+- **Catapult:** se empieza importando CSV. Los archivos crudos no se guardan (Spark no incluye almacenamiento de archivos); solo el resumen. La API de Catapult se evaluará más adelante.
+
+## Orden de implementación
+
+1. Silo Jugadores (base común: temporadas, divisiones, equipos, jugadores, usuarios y roles) + importación de BD.UAR.
+2. Rendimiento: presentismo → lesiones → datos corporales.
+3. Estadística: partidos → estadística de juego.
+4. Resto de módulos a medida que se definan (nutrición, planes, destrezas, video, GPS).
 
 ## Plantilla para un nuevo módulo
 
