@@ -1,6 +1,6 @@
 # web.app — Cuba Rugby
 
-Next.js + TypeScript + Firebase (Auth, Firestore, Cloud Messaging), desplegado en Firebase Hosting (proyecto `cubaglogin`).
+Next.js + TypeScript + Firebase (Auth, Firestore, Cloud Messaging), desplegado en Firebase Hosting (proyecto `cubaglogin`, sitio https://cuba-rugby.web.app).
 
 ## Setup para nuevos desarrolladores
 

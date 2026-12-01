@@ -26,7 +26,7 @@ Identidad, escudo y colores del club en `docs/marca.md`. Escudo en `public/brand
 - Next.js 15 (App Router) + React 19 + TypeScript
 - Tailwind CSS v4
 - Firebase: Auth (login), Firestore (base de datos NoSQL) y Cloud Messaging (push)
-- Deploy: Firebase Hosting, proyecto `cubaglogin`, plan Spark (sin servidor). Preview por PR y producción desde `main` vía GitHub Actions (`.github/workflows/deploy.yml`)
+- Deploy: Firebase Hosting, proyecto `cubaglogin`, sitio `cuba-rugby` (https://cuba-rugby.web.app), plan Spark (sin servidor). Preview por PR y producción desde `main` vía GitHub Actions (`.github/workflows/deploy.yml`)
 
 ## Comandos
 
