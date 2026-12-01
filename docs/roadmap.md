@@ -45,6 +45,8 @@ La información se organiza en **3 silos**. El silo Jugadores es el centro: Rend
 
 Datos personales y deportivos de cada jugador. Fuente inicial: exportación de **BD.UAR** (planilla "Jugadores"), importada periódicamente.
 
+Diseño detallado (colecciones, permisos, login e importación): [`diseno-jugadores.md`](diseno-jugadores.md).
+
 | Grupo | Campos (BD.UAR) | Notas |
 | ----- | --------------- | ----- |
 | Identidad | Documento, Apellido, Nombre, Fecha de nacimiento, Sexo | DNI sensible: acceso restringido |
