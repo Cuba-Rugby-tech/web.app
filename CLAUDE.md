@@ -2,6 +2,16 @@
 
 Proyecto del departamento de Tecnología de la capitanía de Rugby del CUBA. Equipo de 2-3 desarrolladores, todos trabajando con Claude Code.
 
+## ⚠️ Regla de oro (fase de diseño)
+
+**No puede salir ninguna comunicación a jugadores ni a sus contactos**: ni emails, ni notificaciones push, ni SMS, ni WhatsApp. Aplica a datos reales (por ejemplo, los importados de BD.UAR).
+
+- No usar `sendSignInLinkToEmail`, `sendEmailVerification`, `sendPasswordResetEmail` ni ninguna función que envíe mails.
+- No enviar push (FCM), no instalar extensiones de envío de mails (ej.: "Trigger Email") ni integrar servicios de mensajería.
+- El login por **link por email queda deshabilitado**; solo Google, y solo para el equipo de Tecnología.
+- Probar con datos ficticios y cuentas del equipo, nunca con emails o teléfonos de jugadores.
+- Esta regla solo se levanta con autorización explícita de los admins (ver `docs/diseno-jugadores.md`).
+
 ## Contexto del proyecto
 
 - **Objetivo:** construir herramientas tecnológicas que generen información valiosa para la toma de decisiones en el rugby del CUBA.

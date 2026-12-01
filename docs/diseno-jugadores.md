@@ -2,13 +2,15 @@
 
 Estado: **validado**, pendiente de implementación. Ver contexto en [`roadmap.md`](roadmap.md).
 
+> ⚠️ **Regla de oro (fase de diseño):** no puede salir ninguna comunicación (email, push, SMS, WhatsApp) a jugadores ni a sus contactos. Ver `CLAUDE.md`.
+
 ## Decisiones
 
 - **ID del jugador = documento.** Es la clave para conectar con sistemas externos (UAR, Catapult, etc.).
   - Argentinos: DNI, solo números, sin puntos → `46700452`.
   - Extranjeros: `PAS-` + pasaporte, en mayúsculas y sin espacios → `PAS-AB123456`.
   - El ID no se puede cambiar: si se carga mal, se crea el jugador correcto y se migran sus datos.
-- **Login:** Firebase Auth con **Google** y **link por email** (sin contraseñas).
+- **Login:** Firebase Auth con **Google** y **link por email** (sin contraseñas). Durante la fase de diseño **solo Google**; el link por email (que envía un mail) queda deshabilitado hasta levantar la regla de oro.
 - **Admins iniciales:** `sebastian.echavarria@cuba.org.ar`, `diegocamps@cuba.org.ar`.
 - **Alcance:** foco en Mayores; también M22 a M18.
 
@@ -82,7 +84,7 @@ El **peso y la estatura** de BD.UAR se guardan como primera medición del silo R
 
 ### `invitaciones/{email}`
 
-`jugadorId` y `creada`. Se crea en la importación por cada email de jugador.
+`jugadorId` y `creada`. Se crea en la importación por cada email de jugador. **No envía ningún mail**: es solo un registro que se usa cuando el jugador entra por su cuenta.
 
 ## Permisos (Security Rules)
 
@@ -122,6 +124,7 @@ Página de admin, todo en el navegador (sin servidor):
 
 ## Pendientes
 
+- Levantar la regla de oro (habilitar link por email y comunicaciones): requiere autorización de los admins.
 - Equipos de M22–M18.
 - Teléfono de emergencia: definir cómo se completa (el jugador al entrar a la app).
 - Texto y versión del consentimiento (lo define el club).
