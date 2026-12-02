@@ -35,40 +35,40 @@ export default function CuentaPage() {
       <BarraApp />
 
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 py-12">
-        <h1 className="mt-4 text-3xl font-bold text-cuba-azul">Mi cuenta</h1>
+        <h1 className="mt-4 titulo text-4xl text-texto">Mi cuenta</h1>
 
-        <div className="mt-8 rounded-lg border border-neutral-200 p-6">
-          {sesion.estado === "cargando" && <p className="text-neutral-500">Cargando…</p>}
+        <div className="mt-8 rounded-2xl border border-borde p-6 bg-superficie">
+          {sesion.estado === "cargando" && <p className="text-tenue">Cargando…</p>}
 
           {sesion.estado === "sinSesion" && (
             <>
-              <p className="text-neutral-700">Ingresá con tu cuenta de Google.</p>
+              <p className="text-suave">Ingresá con tu cuenta de Google.</p>
               <button
                 onClick={ingresar}
-                className="mt-4 w-full rounded-md bg-cuba-azul px-4 py-2.5 font-semibold text-cuba-blanco hover:bg-cuba-azul/90"
+                className="mt-4 w-full rounded-xl bg-acento px-4 py-2.5 font-semibold text-fondo hover:bg-acento/90"
               >
                 Ingresar con Google
               </button>
-              {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+              {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
             </>
           )}
 
           {sesion.estado === "conSesion" && (
             <>
-              <p className="font-semibold text-cuba-negro">
+              <p className="font-semibold text-texto">
                 {sesion.user.displayName ?? "Sin nombre"}
               </p>
-              <p className="text-sm text-neutral-600">{sesion.user.email}</p>
+              <p className="text-sm text-tenue">{sesion.user.email}</p>
 
               <div className="mt-4">
                 {sesion.perfil === "cargando" ? (
-                  <p className="text-sm text-neutral-500">Verificando acceso…</p>
+                  <p className="text-sm text-tenue">Verificando acceso…</p>
                 ) : sesion.perfil ? (
-                  <span className="inline-block rounded-full bg-cuba-azul px-3 py-1 text-sm font-medium text-cuba-blanco">
+                  <span className="inline-block rounded-full bg-acento px-3 py-1 text-sm font-medium text-fondo">
                     {NOMBRE_ROL[sesion.perfil.rol]}
                   </span>
                 ) : (
-                  <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-800">
+                  <p className="rounded-xl bg-amber-400/10 p-3 text-sm text-amber-200">
                     Tu cuenta todavía no tiene acceso. Pedile a un admin del Departamento de
                     Tecnología que te habilite.
                   </p>
@@ -80,7 +80,7 @@ export default function CuentaPage() {
                 ["admin", "coordinacion", "staff"].includes(sesion.perfil.rol) && (
                   <Link
                     href="/plantel/"
-                    className="mt-6 block w-full rounded-md bg-cuba-azul px-4 py-2.5 text-center font-semibold text-cuba-blanco hover:bg-cuba-azul/90"
+                    className="mt-6 block w-full rounded-xl bg-acento px-4 py-2.5 text-center font-semibold text-fondo hover:bg-acento/90"
                   >
                     Ver plantel
                   </Link>
@@ -89,7 +89,7 @@ export default function CuentaPage() {
               {sesion.perfil !== "cargando" && sesion.perfil?.rol === "admin" && (
                 <Link
                   href="/admin/importar/"
-                  className="mt-3 block w-full rounded-md border border-cuba-azul px-4 py-2.5 text-center font-semibold text-cuba-azul hover:bg-cuba-azul/5"
+                  className="mt-3 block w-full rounded-xl border border-acento px-4 py-2.5 text-center font-semibold text-acento hover:bg-superficie"
                 >
                   Importar jugadores de BD.UAR
                 </Link>
@@ -97,7 +97,7 @@ export default function CuentaPage() {
 
               <button
                 onClick={() => salir()}
-                className="mt-6 w-full rounded-md border border-neutral-300 px-4 py-2.5 font-medium text-neutral-700 hover:bg-neutral-50"
+                className="mt-6 w-full rounded-xl border border-borde px-4 py-2.5 font-medium text-suave hover:bg-superficie bg-superficie"
               >
                 Salir
               </button>
