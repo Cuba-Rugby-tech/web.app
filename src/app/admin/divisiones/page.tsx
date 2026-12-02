@@ -11,11 +11,16 @@ import {
   planVacio,
   type PlanMigracion,
 } from "@/components/divisiones/migrarEstructura";
+import { HorariosDeDivision } from "@/components/divisiones/HorariosDeDivision";
+import { useDivisiones } from "@/components/divisiones/useDivisiones";
 import { useEquipos, type Equipo } from "@/components/equipos/useEquipos";
 import { BarraApp } from "@/components/navegacion/BarraApp";
 import { useConfirmar } from "@/components/ui/Confirmacion";
 import { DIVISIONES, EQUIPOS_INICIALES, nombreDivision, RAMAS, slug, TEMPORADA_ACTUAL } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
+
+// Constante para no crear un arreglo nuevo en cada render (el editor se reinicia si cambia)
+const SIN_HORARIOS: never[] = [];
 
 const rutaEquipo = (id: string) => doc(getDb(), "temporadas", String(TEMPORADA_ACTUAL), "equipos", id);
 
@@ -269,6 +274,7 @@ export default function DivisionesPage() {
   const perfil = sesion.estado === "conSesion" && sesion.perfil !== "cargando" ? sesion.perfil : null;
   const puedeEditar = perfil?.rol === "admin" || perfil?.rol === "coordinacion";
   const { equipos, deDivision, recargar } = useEquipos(puedeEditar);
+  const { divisiones } = useDivisiones(puedeEditar);
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -296,6 +302,14 @@ export default function DivisionesPage() {
                       <h3 className="titulo text-2xl text-texto">{d.nombre}</h3>
                       <p className="etiqueta mt-1 mb-3 text-tenue">Equipos</p>
                       <EquiposDeDivision divisionId={d.id} equipos={deDivision(d.id)} onCambio={recargar} />
+                      <p className="etiqueta mt-6 mb-3 text-tenue">Entrenamientos</p>
+                      {divisiones?.[d.id] ? (
+                        <HorariosDeDivision divisionId={d.id} horarios={divisiones[d.id].horarios ?? SIN_HORARIOS} />
+                      ) : (
+                        <p className="text-sm text-tenue">
+                          {divisiones ? "Primero aplicá la nueva estructura (abajo)." : "Cargando…"}
+                        </p>
+                      )}
                     </article>
                   ))}
                 </div>

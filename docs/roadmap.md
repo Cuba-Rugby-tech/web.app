@@ -110,3 +110,11 @@ Rendimiento colectivo por equipo y partido.
 - **Datos necesarios:** entidades y campos
 - **Estado:** idea / en definición / en desarrollo / en producción
 ```
+
+## Presentismo (definiciones)
+
+- **Etapa 1 (actual):** el staff toma lista. Horarios de entrenamiento por división (día, hora y lugar: Núñez, 202 o VDM) en `/admin/divisiones/`, editables por admin y coordinación.
+- **Estados:** Presente · Ausente · Ausente justificado. La justificada es solo informativa y **cuenta como falta**.
+- **% de asistencia = presentes ÷ sesiones.** Sin tipos de sesión.
+- En el **Plantel** se toma una sola lista para todos los equipos.
+- **Etapa 2 (en pausa por la regla de oro):** QR en el vestuario de M17 en adelante, el jugador da su presente y responde una mini encuesta (martes: "¿cómo terminaste el partido?"; jueves: "¿cómo llegás al sábado?") con 😀 Estoy bien · 😐 Tocado · 😣 No estoy (+ zona del cuerpo). Requiere login de jugadores con Google.

@@ -153,6 +153,11 @@ service cloud.firestore {
     match /divisiones/{divisionId} {
       allow read: if tienePerfil();
       allow write: if esAdmin();
+      // Coordinación solo edita los horarios de entrenamiento
+      allow update: if rol() == 'coordinacion'
+        && soloCambia(['horarios'])
+        && request.resource.data.horarios is list
+        && request.resource.data.horarios.size() <= 14;
     }
 
     match /temporadas/{anio} {
