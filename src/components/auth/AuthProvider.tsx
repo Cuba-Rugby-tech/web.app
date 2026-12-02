@@ -51,8 +51,9 @@ async function crearPerfilSiCorresponde(user: User): Promise<Perfil | null> {
     return perfil;
   }
 
+  // Solo invitaciones habilitadas por un admin (la importación las crea sin habilitar)
   const invitacion = await getDoc(doc(db, "invitaciones", email));
-  if (!invitacion.exists()) return null;
+  if (!invitacion.exists() || invitacion.data().habilitada !== true) return null;
   const jugadorId = invitacion.data().jugadorId as string;
   const perfil: Perfil = { email, nombre, rol: "jugador", jugadorId };
   await setDoc(doc(db, "users", user.uid), perfil);
