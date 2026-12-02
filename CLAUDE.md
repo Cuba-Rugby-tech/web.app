@@ -51,7 +51,7 @@ Antes de dar una tarea por terminada: `npm run lint && npm run typecheck`.
 
 - `src/app/` — rutas (App Router)
 - `src/components/` — componentes reutilizables
-- `src/lib/firebase/client.ts` — Firebase en el navegador (`auth`, `db`)
+- `src/lib/firebase/client.ts` — Firebase en el navegador (`getClientAuth()`, `getDb()`, inicialización perezosa)
 - `firestore.rules` — Security Rules de Firestore (por defecto todo denegado)
 - `src/lib/` — utilidades
 
@@ -68,7 +68,7 @@ Antes de dar una tarea por terminada: `npm run lint && npm run typecheck`.
 
 - TypeScript estricto; evitar `any`.
 - La app es una **exportación estática** (`output: "export"`): no usar API Routes, Server Actions, middleware, `cookies()`/`headers()` ni rutas dinámicas sin `generateStaticParams`.
-- Los datos de Firestore y el login se usan desde Client Components (`"use client"`) con `src/lib/firebase/client.ts`. Las páginas pueden ser Server Components solo para contenido estático.
+- Los datos de Firestore y el login se usan desde Client Components (`"use client"`) con `getClientAuth()` / `getDb()` de `src/lib/firebase/client.ts`, siempre dentro de efectos o handlers (nunca al importar el módulo). Las páginas pueden ser Server Components solo para contenido estático.
 - Usar el alias `@/` para imports desde `src/`.
 - Componentes en PascalCase (`PlayerCard.tsx`); utilidades en camelCase.
 - Estilos con clases de Tailwind; nada de CSS suelto salvo `globals.css`.

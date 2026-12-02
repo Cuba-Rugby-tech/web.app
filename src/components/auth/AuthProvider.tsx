@@ -4,7 +4,7 @@ import { onAuthStateChanged, type User } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
 import { createContext, useContext, useEffect, useState } from "react";
 
-import { auth, db } from "@/lib/firebase/client";
+import { getClientAuth, getDb } from "@/lib/firebase/client";
 import type { Perfil } from "@/lib/types";
 
 type EstadoAuth =
@@ -19,14 +19,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [valor, setValor] = useState<EstadoAuth>({ estado: "cargando" });
 
   useEffect(() => {
-    return onAuthStateChanged(auth, async (user) => {
+    return onAuthStateChanged(getClientAuth(), async (user) => {
       if (!user) {
         setValor({ estado: "sinSesion" });
         return;
       }
       let perfil: Perfil | null = null;
       try {
-        const snap = await getDoc(doc(db, "users", user.uid));
+        const snap = await getDoc(doc(getDb(), "users", user.uid));
         perfil = snap.exists() ? (snap.data() as Perfil) : null;
       } catch {
         // permission-denied: sin perfil accesible todavía

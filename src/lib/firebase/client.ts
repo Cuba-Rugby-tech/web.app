@@ -1,6 +1,6 @@
-import { getApp, getApps, initializeApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
+import { getApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
+import { getAuth, type Auth } from "firebase/auth";
+import { getFirestore, type Firestore } from "firebase/firestore";
 
 // Config pública de Firebase (Console > Project settings > Your apps > Web app).
 // Estos valores no son secretos: la seguridad la dan las Firestore Security Rules.
@@ -13,7 +13,16 @@ const firebaseConfig = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
 
-// Evita inicializar la app dos veces (hot reload en desarrollo)
-export const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
-export const auth = getAuth(app);
-export const db = getFirestore(app);
+// Inicialización perezosa: solo se crea al usarse en el navegador.
+// Así el build estático no depende de las variables de Firebase.
+function app(): FirebaseApp {
+  return getApps().length ? getApp() : initializeApp(firebaseConfig);
+}
+
+export function getClientAuth(): Auth {
+  return getAuth(app());
+}
+
+export function getDb(): Firestore {
+  return getFirestore(app());
+}
