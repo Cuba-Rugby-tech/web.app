@@ -4,7 +4,7 @@ Documento vivo: se actualiza a medida que se definen módulos y KPIs.
 
 ## Objetivo
 
-Generar información valiosa para la toma de decisiones en el rugby del CUBA, con foco principal en el plantel de **Mayores**. También incluye las categorías juveniles (M18–M22).
+Generar información valiosa para la toma de decisiones en el rugby del CUBA, organizado en dos ramas: **Plantel** (Plantel y M22) y **Juveniles** (M19, M17, M16, M15).
 
 ## Decisiones generales
 
@@ -58,7 +58,7 @@ Diseño detallado (colecciones, permisos, login e importación): [`diseno-jugado
 
 A agregar (no está en BD.UAR): contacto de emergencia, padre/madre/tutor solo para menores, consentimiento, foto, división y equipo por temporada.
 
-Estructura: Temporada → División (Mayores, M22 … M18) → Equipo (A, B, C…).
+Estructura: Temporada → División del club (Plantel, M22, M19, M17, M16, M15) → Equipo (configurable por división). La categoría UAR es solo referencia.
 
 La exportación actual trae Mayores y M18–M22, que cubre el alcance definido.
 

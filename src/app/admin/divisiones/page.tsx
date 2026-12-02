@@ -1,0 +1,292 @@
+"use client";
+
+import { deleteDoc, doc, setDoc, updateDoc, writeBatch } from "firebase/firestore";
+import Link from "next/link";
+import { useState } from "react";
+
+import { useAuth } from "@/components/auth/AuthProvider";
+import {
+  aplicarMigracion,
+  planificarMigracion,
+  planVacio,
+  type PlanMigracion,
+} from "@/components/divisiones/migrarEstructura";
+import { useEquipos, type Equipo } from "@/components/equipos/useEquipos";
+import { BarraApp } from "@/components/navegacion/BarraApp";
+import { DIVISIONES, EQUIPOS_INICIALES, nombreDivision, RAMAS, slug, TEMPORADA_ACTUAL } from "@/lib/estructura";
+import { getDb } from "@/lib/firebase/client";
+
+const rutaEquipo = (id: string) => doc(getDb(), "temporadas", String(TEMPORADA_ACTUAL), "equipos", id);
+
+function EquiposDeDivision({
+  divisionId,
+  equipos,
+  onCambio,
+}: {
+  divisionId: string;
+  equipos: Equipo[];
+  onCambio: () => Promise<void>;
+}) {
+  const [nuevo, setNuevo] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+
+  async function ejecutar(accion: () => Promise<unknown>) {
+    setError(null);
+    setOcupado(true);
+    try {
+      await accion();
+      await onCambio();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  function agregar() {
+    const nombre = nuevo.trim();
+    if (!nombre) return;
+    let id = `${divisionId}-${slug(nombre)}`;
+    for (let i = 2; equipos.some((e) => e.id === id); i++) id = `${divisionId}-${slug(nombre)}-${i}`;
+    const orden = Math.max(0, ...equipos.map((e) => e.orden ?? 0)) + 1;
+    ejecutar(() => setDoc(rutaEquipo(id), { divisionId, nombre, orden })).then(() => setNuevo(""));
+  }
+
+  function renombrar(e: Equipo, nombre: string) {
+    if (!nombre.trim() || nombre.trim() === e.nombre) return;
+    ejecutar(() => updateDoc(rutaEquipo(e.id), { nombre: nombre.trim() }));
+  }
+
+  function mover(i: number, delta: -1 | 1) {
+    const a = equipos[i];
+    const b = equipos[i + delta];
+    if (!a || !b) return;
+    ejecutar(async () => {
+      const batch = writeBatch(getDb());
+      batch.update(rutaEquipo(a.id), { orden: b.orden ?? i + delta + 1 });
+      batch.update(rutaEquipo(b.id), { orden: a.orden ?? i + 1 });
+      await batch.commit();
+    });
+  }
+
+  function borrar(e: Equipo) {
+    if (!window.confirm(`¿Borrar el equipo "${e.nombre}"? Sus jugadores van a quedar "Sin asignar".`)) return;
+    ejecutar(() => deleteDoc(rutaEquipo(e.id)));
+  }
+
+  function crearIniciales() {
+    const lista = EQUIPOS_INICIALES[divisionId] ?? [];
+    ejecutar(async () => {
+      const batch = writeBatch(getDb());
+      for (const e of lista) batch.set(rutaEquipo(e.id), { divisionId, nombre: e.nombre, orden: e.orden });
+      await batch.commit();
+    });
+  }
+
+  return (
+    <div>
+      {equipos.length === 0 ? (
+        <p className="text-sm text-tenue">
+          Sin equipos.{" "}
+          {EQUIPOS_INICIALES[divisionId] && (
+            <button onClick={crearIniciales} disabled={ocupado} className="text-acento underline">
+              Crear {EQUIPOS_INICIALES[divisionId].map((e) => e.nombre).join(", ")}
+            </button>
+          )}
+        </p>
+      ) : (
+        <ul className="space-y-1.5">
+          {equipos.map((e, i) => (
+            <li key={e.id} className="flex items-center gap-2">
+              <input
+                defaultValue={e.nombre}
+                onBlur={(ev) => renombrar(e, ev.target.value)}
+                onKeyDown={(ev) => ev.key === "Enter" && (ev.target as HTMLInputElement).blur()}
+                disabled={ocupado}
+                aria-label={`Nombre del equipo ${e.nombre}`}
+                className="min-w-0 flex-1 rounded-lg border border-borde px-2 py-1 text-sm"
+              />
+              <button
+                onClick={() => mover(i, -1)}
+                disabled={ocupado || i === 0}
+                aria-label="Subir"
+                className="rounded-lg border border-borde px-2 py-1 text-xs text-suave disabled:opacity-30"
+              >
+                ↑
+              </button>
+              <button
+                onClick={() => mover(i, 1)}
+                disabled={ocupado || i === equipos.length - 1}
+                aria-label="Bajar"
+                className="rounded-lg border border-borde px-2 py-1 text-xs text-suave disabled:opacity-30"
+              >
+                ↓
+              </button>
+              <button
+                onClick={() => borrar(e)}
+                disabled={ocupado}
+                aria-label={`Borrar ${e.nombre}`}
+                className="rounded-lg border border-red-400/50 px-2 py-1 text-xs text-red-300 hover:bg-red-500/10"
+              >
+                ✕
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-3 flex gap-2">
+        <input
+          value={nuevo}
+          onChange={(e) => setNuevo(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && agregar()}
+          placeholder="Nuevo equipo (ej.: M17 A)"
+          className="min-w-0 flex-1 rounded-lg border border-borde px-2 py-1 text-sm"
+        />
+        <button
+          onClick={agregar}
+          disabled={ocupado || !nuevo.trim()}
+          className="rounded-lg bg-acento px-3 py-1 text-sm font-semibold text-fondo disabled:opacity-40"
+        >
+          Agregar
+        </button>
+      </div>
+      {error && <p className="mt-2 text-xs text-red-400">{error}</p>}
+    </div>
+  );
+}
+
+function Migracion() {
+  const [plan, setPlan] = useState<PlanMigracion | null>(null);
+  const [estado, setEstado] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function revisar() {
+    setError(null);
+    setEstado("Revisando…");
+    try {
+      setPlan(await planificarMigracion());
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setEstado(null);
+    }
+  }
+
+  async function aplicar() {
+    if (!plan) return;
+    if (!window.confirm("Se van a actualizar los datos reales de la base. No se envía ninguna comunicación. ¿Confirmás?")) return;
+    setError(null);
+    try {
+      const total = await aplicarMigracion(plan, (h, t) => setEstado(`Aplicando… ${h} de ${t}`));
+      setEstado(`Listo: ${total} escrituras.`);
+      setPlan(await planificarMigracion());
+    } catch (e) {
+      setError(`No se pudo completar: ${(e as Error).message}. Podés volver a revisar y aplicar (es seguro repetirlo).`);
+    }
+  }
+
+  const porDivision = (plan?.jugadores ?? []).reduce<Record<string, number>>((acc, j) => {
+    acc[j.a] = (acc[j.a] ?? 0) + 1;
+    return acc;
+  }, {});
+
+  return (
+    <section className="mt-10 rounded-2xl border border-acento/40 bg-superficie p-5">
+      <h2 className="titulo text-xl text-texto">Aplicar nueva estructura</h2>
+      <p className="mt-1 text-sm text-suave">
+        Pasa los datos cargados con las categorías UAR (Mayores, M22…) a las divisiones del club. Primero revisá qué cambia.
+      </p>
+      {!plan ? (
+        <button onClick={revisar} disabled={!!estado} className="mt-4 rounded-xl border border-acento px-4 py-2 text-sm font-semibold text-acento">
+          Revisar cambios
+        </button>
+      ) : planVacio(plan) ? (
+        <p className="mt-4 rounded-xl bg-green-500/15 p-3 text-sm text-green-200">✓ La estructura ya está actualizada.</p>
+      ) : (
+        <div className="mt-4 space-y-3 text-sm">
+          <ul className="space-y-1 text-suave">
+            <li>
+              <b className="text-texto">{plan.jugadores.length}</b> jugadores cambian de división:{" "}
+              {Object.entries(porDivision)
+                .map(([d, n]) => `${n} a ${nombreDivision(d)}`)
+                .join(" · ")}
+              . Se guarda su categoría UAR.
+            </li>
+            <li>
+              <b className="text-texto">{plan.jugadores.filter((j) => j.equipoA).length}</b> conservan su equipo
+              (Primera, Intermedia, Pre…).
+            </li>
+            <li>
+              <b className="text-texto">{plan.equiposCrear.length}</b> equipos nuevos:{" "}
+              {plan.equiposCrear.map((e) => e.nombre).join(", ") || "—"}
+            </li>
+            <li>
+              <b className="text-texto">{plan.usuarios.length}</b> usuarios de staff y{" "}
+              <b className="text-texto">{plan.autorizaciones.length}</b> autorizaciones actualizan sus divisiones.
+            </li>
+            <li>
+              Se borran divisiones viejas: {plan.divisionesBorrar.join(", ") || "—"} · equipos viejos:{" "}
+              {plan.equiposBorrar.length}
+            </li>
+          </ul>
+          <button
+            onClick={aplicar}
+            disabled={!!estado && estado.startsWith("Aplicando")}
+            className="etiqueta corte-angulo bg-acento px-5 py-2.5 text-fondo hover:bg-acento/90 disabled:opacity-40"
+          >
+            Aplicar cambios
+          </button>
+        </div>
+      )}
+      {estado && <p className="mt-3 text-sm text-amber-300">{estado}</p>}
+      {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
+    </section>
+  );
+}
+
+export default function DivisionesPage() {
+  const sesion = useAuth();
+  const perfil = sesion.estado === "conSesion" && sesion.perfil !== "cargando" ? sesion.perfil : null;
+  const puedeEditar = perfil?.rol === "admin" || perfil?.rol === "coordinacion";
+  const { equipos, deDivision, recargar } = useEquipos(puedeEditar);
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      <BarraApp />
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
+        <h1 className="titulo text-4xl text-texto">Divisiones</h1>
+        <p className="etiqueta mt-1 text-acento">Temporada {TEMPORADA_ACTUAL}</p>
+
+        {sesion.estado === "cargando" || (sesion.estado === "conSesion" && sesion.perfil === "cargando") ? (
+          <p className="mt-6 text-tenue">Cargando…</p>
+        ) : !puedeEditar ? (
+          <p className="mt-6 rounded-xl bg-amber-400/10 p-4 text-amber-200">
+            Esta página es para admins y coordinación. <Link href="/cuenta/" className="underline">Ir a Mi cuenta</Link>
+          </p>
+        ) : !equipos ? (
+          <p className="mt-6 text-tenue">Cargando equipos…</p>
+        ) : (
+          <>
+            {RAMAS.map((rama) => (
+              <section key={rama.id} className="mt-8">
+                <h2 className="etiqueta text-tenue">{rama.nombre}</h2>
+                <div className="mt-3 grid gap-4 md:grid-cols-2">
+                  {DIVISIONES.filter((d) => rama.divisiones.includes(d.id)).map((d) => (
+                    <article key={d.id} className="rounded-2xl border border-borde bg-superficie p-5">
+                      <h3 className="titulo text-2xl text-texto">{d.nombre}</h3>
+                      <p className="etiqueta mt-1 mb-3 text-tenue">Equipos</p>
+                      <EquiposDeDivision divisionId={d.id} equipos={deDivision(d.id)} onCambio={recargar} />
+                    </article>
+                  ))}
+                </div>
+              </section>
+            ))}
+
+            {perfil?.rol === "admin" && <Migracion />}
+          </>
+        )}
+      </main>
+    </div>
+  );
+}

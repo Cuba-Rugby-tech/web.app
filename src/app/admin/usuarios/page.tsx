@@ -17,7 +17,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { BarraApp } from "@/components/navegacion/BarraApp";
 import { BuscadorDirectorio } from "@/components/usuarios/BuscadorDirectorio";
-import { DIVISIONES } from "@/lib/estructura";
+import { DIVISIONES, RAMAS } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { NOMBRE_ROL, type Rol } from "@/lib/types";
 import {
@@ -35,20 +35,25 @@ const ROLES_ASIGNABLES: ("staff" | "coordinacion")[] = ["staff", "coordinacion"]
 
 function SelectorDivisiones({ valor, onChange }: { valor: string[]; onChange: (v: string[]) => void }) {
   return (
-    <div className="flex flex-wrap gap-2">
-      {DIVISIONES.map((d) => {
-        const activo = valor.includes(d.id);
-        return (
-          <button
-            key={d.id}
-            type="button"
-            onClick={() => onChange(activo ? valor.filter((x) => x !== d.id) : [...valor, d.id])}
-            className={`rounded-full border px-3 py-1 text-xs ${activo ? "border-acento bg-acento text-fondo" : "border-borde text-suave"}`}
-          >
-            {d.nombre}
-          </button>
-        );
-      })}
+    <div className="flex flex-col gap-2">
+      {RAMAS.map((rama) => (
+        <div key={rama.id} className="flex flex-wrap items-center gap-2">
+          <span className="etiqueta w-20 text-tenue">{rama.nombre}</span>
+          {DIVISIONES.filter((d) => rama.divisiones.includes(d.id)).map((d) => {
+            const activo = valor.includes(d.id);
+            return (
+              <button
+                key={d.id}
+                type="button"
+                onClick={() => onChange(activo ? valor.filter((x) => x !== d.id) : [...valor, d.id])}
+                className={`rounded-full border px-3 py-1 text-xs ${activo ? "border-acento bg-acento text-fondo" : "border-borde text-suave"}`}
+              >
+                {d.nombre}
+              </button>
+            );
+          })}
+        </div>
+      ))}
     </div>
   );
 }

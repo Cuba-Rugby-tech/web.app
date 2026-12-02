@@ -64,6 +64,6 @@ describe("filtro por equipo", () => {
   ];
   test("por equipo", () =>
     assert.deepEqual(filtrarJugadores(conEquipo, { division: "", puesto: "", texto: "", equipo: "mayores-primera" }).map((x) => x.apellido), ["Uno"]));
-  test("Mayores sin asignar (excluye otras divisiones)", () =>
-    assert.deepEqual(filtrarJugadores(conEquipo, { division: "", puesto: "", texto: "", equipo: "sin-equipo" }).map((x) => x.apellido), ["Dos"]));
+  test("sin equipo asignado dentro de una división", () =>
+    assert.deepEqual(filtrarJugadores(conEquipo, { division: "mayores", puesto: "", texto: "", equipo: "sin-equipo" }).map((x) => x.apellido), ["Dos"]));
 });

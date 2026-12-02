@@ -25,9 +25,10 @@ export interface Jugador {
   fechaNac: string;
   puestoNumero: number | null;
   puestoNombre: string;
-  divisionActual: string;
+  divisionActual: string; // división del club (plantel, m22, m19, m17, m16, m15)
+  categoriaUAR?: string; // categoría en BD.UAR, solo referencia
   esReferee: boolean;
   activo: boolean;
   uid?: string;
-  equipoActual?: string | null; // solo Mayores: id del equipo en la temporada actual
+  equipoActual?: string | null; // id del equipo de su división en la temporada actual
 }

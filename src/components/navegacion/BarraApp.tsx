@@ -13,11 +13,12 @@ export function BarraApp() {
   const perfil = sesion.estado === "conSesion" && sesion.perfil !== "cargando" ? sesion.perfil : null;
   const rol = perfil?.rol;
   const armaEquipos =
-    rol === "admin" || rol === "coordinacion" || (rol === "staff" && (perfil?.divisiones ?? []).includes("mayores"));
+    rol === "admin" || rol === "coordinacion" || (rol === "staff" && (perfil?.divisiones ?? []).length > 0);
 
   const links = [
-    { href: "/plantel/", texto: "Plantel", visible: rol === "admin" || rol === "coordinacion" || rol === "staff" },
+    { href: "/plantel/", texto: "Jugadores", visible: rol === "admin" || rol === "coordinacion" || rol === "staff" },
     { href: "/plantel/equipos/", texto: "Equipos", visible: armaEquipos },
+    { href: "/admin/divisiones/", texto: "Divisiones", visible: rol === "admin" || rol === "coordinacion" },
     { href: "/admin/usuarios/", texto: "Usuarios", visible: rol === "admin" },
     { href: "/admin/importar/", texto: "Importar", visible: rol === "admin" },
     { href: "/cuenta/", texto: "Mi cuenta", visible: true },
