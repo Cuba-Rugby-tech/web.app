@@ -498,3 +498,26 @@ describe("presente por QR", () => {
     await assertFails(q(m19));
   });
 });
+
+describe("tablero de Inicio", () => {
+  test("staff lee los totales de su división (aunque no existan) y no los de otra", async () => {
+    await assertSucceeds(getDoc(doc(db(STAFF), "presentismoTotales", "2026_plantel")));
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), "presentismoTotales", "2026_m19"), { divisionId: "m19", temporada: "2026", jugadores: {} }),
+    );
+    await assertFails(getDoc(doc(db(STAFF), "presentismoTotales", "2026_m19")));
+  });
+
+  test("staff consulta las sesiones recientes de su división; de otra no", async () => {
+    const { documentId } = await import("firebase/firestore");
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), "sesiones", "plantel_2026-12-01_19-30"), { divisionId: "plantel", fecha: "2026-12-01", hora: "19:30", lugar: "VDM", temporada: "2026", asistencia: {} }),
+    );
+    const q = (u, div) =>
+      getDocs(query(collection(db(u), "sesiones"), where("divisionId", "==", div),
+        where(documentId(), ">=", `${div}_2026-11-04`), where(documentId(), "<=", `${div}_2026-12-02_~`)));
+    const r = await assertSucceeds(q(STAFF, "plantel"));
+    if (r.size !== 1) throw new Error(`esperaba 1 sesión, vino ${r.size}`);
+    await assertFails(q(STAFF, "m19"));
+  });
+});
