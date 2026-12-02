@@ -33,6 +33,7 @@ Identidad, escudo y colores del club en `docs/marca.md`. Escudo (fondo transpare
 - Usar SIEMPRE los colores con nombre: `bg-fondo`, `bg-panel`, `bg-superficie` / `bg-superficie-alta` (tarjetas translúcidas), `border-borde`, `bg-acento` / `text-acento` (celeste, botones y activos), `text-texto`, `text-suave`, `text-tenue`. No usar grises sueltos (`neutral-*`) ni blanco/negro directos.
 - Botón principal: `bg-acento text-fondo`. Tarjetas: `rounded-2xl border border-borde bg-superficie`.
 - Títulos: clase `titulo` (mayúsculas, cursiva, peso fuerte). Etiquetas: `etiqueta`. Corte en ángulo: `corte-angulo`.
+- Confirmaciones: usar `useConfirmar()` de `src/components/ui/Confirmacion.tsx` (con `peligro: true` para acciones destructivas). Nunca `window.confirm` / `window.alert`.
 - Pantallas internas: usar `<BarraApp />` (barra lateral izquierda en computadora, que se despliega al pasar el mouse; menú ☰ en celular). Las secciones y quién las ve se definen en `SECCIONES` de `src/components/navegacion/BarraApp.tsx`; lo que todavía no existe va sin `href` ("Pronto").
 
 ### Cómo se agrega un módulo
