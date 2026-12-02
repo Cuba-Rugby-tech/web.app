@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-cuba-rugby \"node --test tests/firestore.rules.test.mjs\""
   },
   "dependencies": {
     "firebase": "^13.2.0",
@@ -17,12 +18,14 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
+    "@firebase/rules-unit-testing": "^6.0.0",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "15.5.29",
+    "firebase-tools": "^15.37.0",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

@@ -1,10 +1,11 @@
 "use client";
 
 import { onAuthStateChanged, type User } from "firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
 import { createContext, useContext, useEffect, useState } from "react";
 
 import { getClientAuth, getDb } from "@/lib/firebase/client";
+import { ADMINS_SEMILLA } from "@/lib/admins";
 import type { Perfil } from "@/lib/types";
 
 // perfil:
@@ -19,9 +20,34 @@ const AuthContext = createContext<EstadoAuth>({ estado: "cargando" });
 
 const TIMEOUT_PERFIL_MS = 8000;
 
-async function leerPerfil(uid: string): Promise<Perfil | null> {
-  const lectura = getDoc(doc(getDb(), "users", uid)).then((snap) =>
-    snap.exists() ? (snap.data() as Perfil) : null,
+// Si el usuario no tiene perfil, intenta crearlo:
+//  - admin inicial (email en ADMINS_SEMILLA)
+//  - jugador con invitación a su email (la invitación no envía mails: regla de oro)
+// Las Security Rules validan ambos casos.
+async function crearPerfilSiCorresponde(user: User): Promise<Perfil | null> {
+  const email = user.email?.toLowerCase();
+  if (!email || !user.emailVerified) return null;
+  const db = getDb();
+  const nombre = user.displayName ?? email;
+
+  if (ADMINS_SEMILLA.includes(email)) {
+    const perfil: Perfil = { email, nombre, rol: "admin" };
+    await setDoc(doc(db, "users", user.uid), perfil);
+    return perfil;
+  }
+
+  const invitacion = await getDoc(doc(db, "invitaciones", email));
+  if (!invitacion.exists()) return null;
+  const jugadorId = invitacion.data().jugadorId as string;
+  const perfil: Perfil = { email, nombre, rol: "jugador", jugadorId };
+  await setDoc(doc(db, "users", user.uid), perfil);
+  await updateDoc(doc(db, "jugadores", jugadorId), { uid: user.uid });
+  return perfil;
+}
+
+async function leerPerfil(user: User): Promise<Perfil | null> {
+  const lectura = getDoc(doc(getDb(), "users", user.uid)).then((snap) =>
+    snap.exists() ? (snap.data() as Perfil) : crearPerfilSiCorresponde(user),
   );
   const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), TIMEOUT_PERFIL_MS));
   try {
@@ -43,7 +69,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       // Mostrar la sesión enseguida; el perfil se completa después
       setValor({ estado: "conSesion", user, perfil: "cargando" });
-      const perfil = await leerPerfil(user.uid);
+      const perfil = await leerPerfil(user);
       setValor((actual) =>
         actual.estado === "conSesion" && actual.user.uid === user.uid
           ? { ...actual, perfil }
