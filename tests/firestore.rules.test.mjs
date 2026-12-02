@@ -272,6 +272,18 @@ describe("equipos por división", () => {
   });
 });
 
+describe("horarios de entrenamiento", () => {
+  const H = [{ dia: 2, hora: "19:30", lugar: "Villa de Mayo" }];
+  test("admin y coordinación editan horarios; staff no", async () => {
+    await assertSucceeds(updateDoc(doc(db(ADMIN), "divisiones", "plantel"), { horarios: H }));
+    await assertSucceeds(updateDoc(doc(db(COORD), "divisiones", "plantel"), { horarios: H }));
+    await assertFails(updateDoc(doc(db(STAFF), "divisiones", "plantel"), { horarios: H }));
+  });
+  test("coordinación no cambia el nombre de la división", async () => {
+    await assertFails(updateDoc(doc(db(COORD), "divisiones", "plantel"), { nombre: "Otro" }));
+  });
+});
+
 describe("listado del plantel", () => {
   test("coordinación lista todos los jugadores", async () => {
     await assertSucceeds(getDocs(query(collection(db(COORD), "jugadores"), where("activo", "==", true))));

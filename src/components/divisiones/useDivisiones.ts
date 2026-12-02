@@ -1,0 +1,30 @@
+"use client";
+
+import { collection, getDocs } from "firebase/firestore";
+import { useCallback, useEffect, useState } from "react";
+
+import { getDb } from "@/lib/firebase/client";
+import type { Horario } from "@/lib/horarios";
+
+export interface DivisionDoc {
+  id: string;
+  nombre: string;
+  orden: number;
+  horarios?: Horario[];
+}
+
+// Documentos de divisiones/{id} (nombre, orden, horarios)
+export function useDivisiones(habilitado = true) {
+  const [divisiones, setDivisiones] = useState<Record<string, DivisionDoc> | null>(null);
+
+  const recargar = useCallback(async () => {
+    const snap = await getDocs(collection(getDb(), "divisiones"));
+    setDivisiones(Object.fromEntries(snap.docs.map((d) => [d.id, { id: d.id, ...(d.data() as Omit<DivisionDoc, "id">) }])));
+  }, []);
+
+  useEffect(() => {
+    if (habilitado) recargar().catch(() => setDivisiones({}));
+  }, [habilitado, recargar]);
+
+  return { divisiones, recargar };
+}
