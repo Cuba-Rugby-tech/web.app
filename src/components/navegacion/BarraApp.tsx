@@ -13,6 +13,7 @@ export function BarraApp() {
 
   const links = [
     { href: "/plantel/", texto: "Plantel", visible: rol === "admin" || rol === "coordinacion" || rol === "staff" },
+    { href: "/admin/usuarios/", texto: "Usuarios", visible: rol === "admin" },
     { href: "/admin/importar/", texto: "Importar", visible: rol === "admin" },
     { href: "/cuenta/", texto: "Mi cuenta", visible: true },
   ];

@@ -26,6 +26,7 @@ jugadores/{documento}           datos básicos
   ├ temporadas/{anio}           división del jugador en esa temporada
   └ mediciones/{id}             peso y estatura (silo Rendimiento)
 invitaciones/{email}            vincula el login con su jugador
+autorizaciones/{email}          rol de staff / coordinación asignado por un admin
 importaciones/{id}              registro de cada importación (auditoría)
 ```
 
@@ -110,7 +111,9 @@ El rol se lee de `users/{uid}`.
 
 1. El usuario entra con Google o link por email.
 2. Si existe `invitaciones/{su email}`, la app crea `users/{uid}` con rol `jugador` y su `jugadorId`, y completa `uid` en el jugador. Las reglas verifican que el email coincida con la invitación.
-3. Staff y coordinación: los da de alta un admin asignando rol y divisiones.
+3. Staff y coordinación: un admin los busca en el **directorio de Google Workspace** del club (`/admin/usuarios/`, People API `searchDirectoryPeople`, permiso de solo lectura `directory.readonly` pedido solo al usar el buscador), elige rol y divisiones y se crea `autorizaciones/{email}`. Al entrar por primera vez, la app crea su perfil con ese rol (las reglas verifican que coincida). La autorización tiene prioridad sobre una invitación de jugador. **No se envía ningún aviso**: el admin le avisa por su cuenta.
+   - Desde la app solo se asignan los roles jugador, staff y coordinación. **Admin solo por la lista fija.** Nadie puede cambiar ni borrar a un admin (tampoco a sí mismo).
+   - "Quitar acceso" borra el perfil, la autorización y la invitación (para que no se vuelva a vincular solo).
 4. Los admins iniciales se cargan a mano en `users/{uid}` la primera vez.
 
 ## Importación de BD.UAR

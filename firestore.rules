@@ -69,19 +69,35 @@ service cloud.firestore {
 
     // ---------- Usuarios ----------
 
+    // Roles que se pueden asignar desde la app. "admin" NO: los admins son la lista fija.
+    function rolAsignable(r) {
+      return r in ['jugador', 'staff', 'coordinacion'];
+    }
+
+    function rutaAutorizacion() {
+      return /databases/$(database)/documents/autorizaciones/$(miEmail());
+    }
+
     match /users/{uid} {
       allow read: if (logueado() && request.auth.uid == uid) || veTodo();
 
-      allow create: if esAdmin() || (
+      allow create: if (esAdmin() && rolAsignable(request.resource.data.rol)) || (
         logueado() && request.auth.uid == uid
         && request.resource.data.email == miEmail()
         && (
-          // 1) Admin inicial
+          // 1) Admin inicial (lista fija)
           (esAdminSemilla()
             && request.resource.data.rol == 'admin'
             && request.resource.data.keys().hasOnly(['email', 'nombre', 'rol']))
           ||
-          // 2) Jugador con invitación a su email
+          // 2) Staff / coordinación autorizado por un admin (búsqueda en el directorio)
+          (emailVerificado()
+            && exists(rutaAutorizacion())
+            && request.resource.data.keys().hasOnly(['email', 'nombre', 'rol', 'divisiones'])
+            && request.resource.data.rol == get(rutaAutorizacion()).data.rol
+            && request.resource.data.get('divisiones', []) == get(rutaAutorizacion()).data.get('divisiones', []))
+          ||
+          // 3) Jugador con invitación a su email
           (emailVerificado()
             && request.resource.data.rol == 'jugador'
             && request.resource.data.keys().hasOnly(['email', 'nombre', 'rol', 'jugadorId'])
@@ -91,11 +107,27 @@ service cloud.firestore {
         )
       );
 
-      // El rol solo lo cambia un admin; el usuario solo puede cambiar su nombre
-      allow update: if esAdmin()
+      // Admin: puede cambiar rol/divisiones de otros, pero nunca a "admin",
+      // ni tocar el rol de un admin (incluido el propio).
+      // Usuario: solo su nombre.
+      allow update: if (esAdmin()
+          && resource.data.rol != 'admin'
+          && rolAsignable(request.resource.data.rol))
         || (logueado() && request.auth.uid == uid && soloCambia(['nombre']));
 
+      // Quitar acceso: solo admin, y nunca a un admin
+      allow delete: if esAdmin() && resource.data.rol != 'admin';
+    }
+
+    // ---------- Autorizaciones de staff / coordinación (no envían mails: regla de oro) ----------
+
+    match /autorizaciones/{email} {
+      allow read: if esAdmin() || (emailVerificado() && email == miEmail());
       allow delete: if esAdmin();
+      allow create, update: if esAdmin()
+        && request.resource.data.email == email
+        && request.resource.data.rol in ['staff', 'coordinacion']
+        && (request.resource.data.rol != 'staff' || request.resource.data.get('divisiones', []).size() > 0);
     }
 
     // ---------- Estructura ----------

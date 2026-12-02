@@ -9,7 +9,7 @@ import {
   initializeTestEnvironment,
 } from "@firebase/rules-unit-testing";
 import {
-  collection, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where, writeBatch,
+  collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where, writeBatch,
 } from "firebase/firestore";
 
 let env;
@@ -153,6 +153,61 @@ describe("jugadores", () => {
     const ref = doc(db(JUG), "jugadores", "11111111");
     await assertSucceeds(updateDoc(ref, { uid: JUG.uid }));
     await assertFails(updateDoc(ref, { divisionActual: "m18" }));
+  });
+});
+
+describe("gestión de usuarios", () => {
+  const PERSONA = { uid: "u-persona", email: "persona@cuba.org.ar" };
+  const DIEGO = { uid: "u-diego", email: "diegocamps@cuba.org.ar" };
+
+  test("solo admin autoriza staff/coordinación; nunca admin; staff necesita divisiones", async () => {
+    const ref = (u) => doc(db(u), "autorizaciones", PERSONA.email);
+    await assertFails(setDoc(ref(STAFF), { email: PERSONA.email, rol: "staff", divisiones: ["mayores"] }));
+    await assertFails(setDoc(ref(ADMIN), { email: PERSONA.email, rol: "admin" }));
+    await assertFails(setDoc(ref(ADMIN), { email: PERSONA.email, rol: "staff", divisiones: [] }));
+    await assertFails(setDoc(ref(ADMIN), { email: "otro@cuba.org.ar", rol: "staff", divisiones: ["m21"] }));
+    await assertSucceeds(setDoc(ref(ADMIN), { email: PERSONA.email, nombre: "P", rol: "staff", divisiones: ["m21"] }));
+    await assertSucceeds(setDoc(doc(db(ADMIN), "autorizaciones", "c@cuba.org.ar"), { email: "c@cuba.org.ar", rol: "coordinacion" }));
+  });
+
+  test("la persona autorizada crea su perfil con el rol y divisiones autorizados", async () => {
+    await setDoc(doc(db(ADMIN), "autorizaciones", PERSONA.email), { email: PERSONA.email, rol: "staff", divisiones: ["m21"] });
+    const ref = doc(db(PERSONA), "users", PERSONA.uid);
+    await assertFails(setDoc(ref, { email: PERSONA.email, nombre: "P", rol: "staff", divisiones: ["mayores"] }));
+    await assertFails(setDoc(ref, { email: PERSONA.email, nombre: "P", rol: "coordinacion" }));
+    await assertSucceeds(setDoc(ref, { email: PERSONA.email, nombre: "P", rol: "staff", divisiones: ["m21"] }));
+  });
+
+  test("autorizado lee su autorización; otros no", async () => {
+    await setDoc(doc(db(ADMIN), "autorizaciones", PERSONA.email), { email: PERSONA.email, rol: "coordinacion" });
+    await assertSucceeds(getDoc(doc(db(PERSONA), "autorizaciones", PERSONA.email)));
+    await assertFails(getDoc(doc(db(OTRO), "autorizaciones", PERSONA.email)));
+  });
+
+  test("admin cambia rol y divisiones de otros, pero nunca a admin", async () => {
+    await assertSucceeds(updateDoc(doc(db(ADMIN), "users", STAFF.uid), { divisiones: ["mayores", "m22"] }));
+    await assertSucceeds(updateDoc(doc(db(ADMIN), "users", STAFF.uid), { rol: "coordinacion" }));
+    await assertFails(updateDoc(doc(db(ADMIN), "users", COORD.uid), { rol: "admin" }));
+  });
+
+  test("nadie toca el rol de un admin (ni el propio)", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "users", DIEGO.uid), { email: DIEGO.email, nombre: "Diego", rol: "admin" });
+    });
+    await assertFails(updateDoc(doc(db(ADMIN), "users", ADMIN.uid), { rol: "staff" }));
+    await assertFails(updateDoc(doc(db(ADMIN), "users", DIEGO.uid), { rol: "staff" }));
+    await assertFails(deleteDoc(doc(db(ADMIN), "users", DIEGO.uid)));
+    await assertFails(deleteDoc(doc(db(ADMIN), "users", ADMIN.uid)));
+  });
+
+  test("admin quita acceso a staff; staff no puede quitar a nadie", async () => {
+    await assertFails(deleteDoc(doc(db(STAFF), "users", JUG.uid)));
+    await assertSucceeds(deleteDoc(doc(db(ADMIN), "users", STAFF.uid)));
+  });
+
+  test("admin lista todos los usuarios; staff no", async () => {
+    await assertSucceeds(getDocs(collection(db(ADMIN), "users")));
+    await assertFails(getDocs(collection(db(STAFF), "users")));
   });
 });
 

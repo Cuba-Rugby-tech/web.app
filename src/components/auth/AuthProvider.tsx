@@ -22,6 +22,7 @@ const TIMEOUT_PERFIL_MS = 8000;
 
 // Si el usuario no tiene perfil, intenta crearlo:
 //  - admin inicial (email en ADMINS_SEMILLA)
+//  - staff / coordinación con autorización de un admin
 //  - jugador con invitación a su email (la invitación no envía mails: regla de oro)
 // Las Security Rules validan ambos casos.
 async function crearPerfilSiCorresponde(user: User): Promise<Perfil | null> {
@@ -32,6 +33,20 @@ async function crearPerfilSiCorresponde(user: User): Promise<Perfil | null> {
 
   if (ADMINS_SEMILLA.includes(email)) {
     const perfil: Perfil = { email, nombre, rol: "admin" };
+    await setDoc(doc(db, "users", user.uid), perfil);
+    return perfil;
+  }
+
+  // La autorización (staff/coordinación) tiene prioridad sobre la invitación de jugador
+  const autorizacion = await getDoc(doc(db, "autorizaciones", email));
+  if (autorizacion.exists()) {
+    const a = autorizacion.data();
+    const perfil: Perfil = {
+      email,
+      nombre,
+      rol: a.rol,
+      ...(Array.isArray(a.divisiones) ? { divisiones: a.divisiones } : {}),
+    };
     await setDoc(doc(db, "users", user.uid), perfil);
     return perfil;
   }
