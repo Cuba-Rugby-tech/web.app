@@ -132,6 +132,7 @@ describe("fila completa", () => {
     ]);
     assert.ok(res[0].errores.includes("Documento repetido en el archivo"));
     assert.ok(res[2].advertencias.some((a) => a.startsWith("Email compartido")));
+    assert.equal(res[2].emailCompartido, true);
   });
 });
 

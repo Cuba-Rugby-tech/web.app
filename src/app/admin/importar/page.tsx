@@ -5,12 +5,14 @@ import { useMemo, useState } from "react";
 
 import { useAuth } from "@/components/auth/AuthProvider";
 import { buscarExistentes } from "@/components/importacion/compararConFirestore";
+import { guardarImportacion, type ResumenGuardado } from "@/components/importacion/guardarEnFirestore";
 import {
   comparar,
   normalizarFilas,
   type EstadoComparacion,
   type FilaNormalizada,
 } from "@/lib/importacion/bduar";
+import { TEMPORADA_ACTUAL } from "@/lib/estructura";
 import { leerArchivo } from "@/lib/importacion/leerArchivo";
 
 interface Resultado extends FilaNormalizada {
@@ -34,6 +36,9 @@ export default function ImportarPage() {
   const [nombreArchivo, setNombreArchivo] = useState<string | null>(null);
   const [resultados, setResultados] = useState<Resultado[]>([]);
   const [filtro, setFiltro] = useState<Filtro>("todos");
+  const [archivo, setArchivo] = useState<File | null>(null);
+  const [guardando, setGuardando] = useState<string | null>(null);
+  const [guardado, setGuardado] = useState<ResumenGuardado | null>(null);
 
   const esAdmin =
     sesion.estado === "conSesion" &&
@@ -43,6 +48,7 @@ export default function ImportarPage() {
   async function procesar(archivo: File) {
     setError(null);
     setResultados([]);
+    setArchivo(archivo);
     setNombreArchivo(archivo.name);
     try {
       setProcesando("Leyendo archivo…");
@@ -56,6 +62,31 @@ export default function ImportarPage() {
       setError("No se pudo procesar el archivo. Verificá que sea la exportación de BD.UAR.");
     } finally {
       setProcesando(null);
+    }
+  }
+
+  async function guardar() {
+    if (sesion.estado !== "conSesion" || !archivo) return;
+    const n = resumen.nuevo + resumen.actualizado;
+    const ok = window.confirm(
+      `Se van a guardar ${n} jugadores en la base (${resumen.nuevo} nuevos, ${resumen.actualizado} actualizados) para la temporada ${TEMPORADA_ACTUAL}.\n\nLas filas con errores se saltean. No se envía ninguna comunicación.\n\n¿Confirmás?`,
+    );
+    if (!ok) return;
+    setError(null);
+    setGuardado(null);
+    try {
+      setGuardando("Guardando…");
+      const res = await guardarImportacion(
+        resultados,
+        { archivo: archivo.name, uid: sesion.user.uid, email: sesion.user.email ?? "" },
+        (hechas, total) => setGuardando(`Guardando… ${hechas} de ${total} escrituras`),
+      );
+      setGuardado(res);
+      await procesar(archivo); // vuelve a comparar: ahora deberían quedar "sin cambios"
+    } catch {
+      setError("No se pudo guardar. Puede que se haya guardado una parte: volvé a cargar el archivo para ver el estado.");
+    } finally {
+      setGuardando(null);
     }
   }
 
@@ -96,8 +127,8 @@ export default function ImportarPage() {
         ) : (
           <>
             <div className="mt-6 rounded-md border border-cuba-azul/30 bg-cuba-azul/5 p-4 text-sm text-cuba-azul">
-              <strong>Vista previa:</strong> no se guarda nada en la base y no se envía ninguna
-              comunicación. El archivo se procesa solo en tu navegador.
+              <strong>Vista previa:</strong> no se guarda nada hasta que confirmes con &quot;Guardar en la
+              base&quot;. Nunca se envía ninguna comunicación. El archivo se procesa solo en tu navegador.
             </div>
 
             <label className="mt-6 block">
@@ -107,13 +138,19 @@ export default function ImportarPage() {
               <input
                 type="file"
                 accept=".xls,.xlsx,.csv"
-                disabled={!!procesando}
+                disabled={!!procesando || !!guardando}
                 onChange={(e) => e.target.files?.[0] && procesar(e.target.files[0])}
                 className="mt-2 block w-full text-sm file:mr-4 file:rounded-md file:border-0 file:bg-cuba-azul file:px-4 file:py-2 file:font-semibold file:text-cuba-blanco"
               />
             </label>
 
             {procesando && <p className="mt-4 text-neutral-600">{procesando}</p>}
+            {guardado && (
+              <p className="mt-4 rounded-md bg-green-50 p-3 text-sm text-green-800">
+                Guardado: {guardado.jugadores} jugadores, {guardado.invitaciones} invitaciones (sin envío de
+                mails), {guardado.escrituras} escrituras en total.
+              </p>
+            )}
             {error && <p className="mt-4 text-red-600">{error}</p>}
 
             {resultados.length > 0 && (
@@ -142,6 +179,23 @@ export default function ImportarPage() {
                     </button>
                   ))}
                 </div>
+
+                {resumen.nuevo + resumen.actualizado > 0 && (
+                  <div className="mt-6 flex flex-col gap-3 rounded-lg border border-neutral-200 p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="text-sm text-neutral-700">
+                      Se guardarán <strong>{resumen.nuevo + resumen.actualizado}</strong> jugadores (
+                      {resumen.nuevo} nuevos, {resumen.actualizado} actualizados) en la temporada{" "}
+                      {TEMPORADA_ACTUAL}. {resumen.error > 0 && `Se saltean ${resumen.error} filas con errores.`}
+                    </p>
+                    <button
+                      onClick={guardar}
+                      disabled={!!guardando || !!procesando}
+                      className="rounded-md bg-cuba-azul px-4 py-2.5 font-semibold text-cuba-blanco hover:bg-cuba-azul/90 disabled:opacity-50"
+                    >
+                      {guardando ?? "Guardar en la base"}
+                    </button>
+                  </div>
+                )}
 
                 <div className="mt-6 overflow-x-auto rounded-lg border border-neutral-200">
                   <table className="w-full text-left text-sm">
