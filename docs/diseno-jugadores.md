@@ -12,13 +12,13 @@ Estado: **validado**, pendiente de implementación. Ver contexto en [`roadmap.md
   - El ID no se puede cambiar: si se carga mal, se crea el jugador correcto y se migran sus datos.
 - **Login:** Firebase Auth con **Google** y **link por email** (sin contraseñas). Durante la fase de diseño **solo Google**; el link por email (que envía un mail) queda deshabilitado hasta levantar la regla de oro.
 - **Admins iniciales:** `sebastian.echavarria@cuba.org.ar`, `diegocamps@cuba.org.ar`.
-- **Alcance:** foco en Mayores; también M22 a M18.
+- **Estructura del club:** ramas Plantel (divisiones Plantel y M22) y Juveniles (M19, M17, M16, M15). Ver `src/lib/estructura.ts`.
 
 ## Colecciones (Firestore)
 
 ```
 users/{uid}                     cuenta de login y rol
-divisiones/{divisionId}         mayores, m22, m21, m20, m19, m18
+divisiones/{divisionId}         plantel, m22, m19, m17, m16, m15
 temporadas/{anio}               ej.: 2026
   └ equipos/{equipoId}          división + nombre
 jugadores/{documento}           datos básicos
@@ -51,7 +51,7 @@ importaciones/{id}              registro de cada importación (auditoría)
 
 - Temporada: `anio` (number), `activa` (boolean).
 - Equipo: `divisionId`, `nombre`, `orden`.
-- Equipos de Mayores: **Primera, Intermedia, Pre A, Pre B, Pre C**. Equipos de M22–M18: _a definir_.
+- Equipos por división, editables en `/admin/divisiones/` (admin y coordinación). Plantel arranca con **Primera, Intermedia, Pre A–F**; el resto se crea según cada división.
 
 ### `jugadores/{documento}`
 
@@ -62,11 +62,12 @@ importaciones/{id}              registro de cada importación (auditoría)
 | fechaNac | string `AAAA-MM-DD` | Fecha Nac. |
 | puestoNumero | number? | Puesto ("12 - Centro" → 12) |
 | puestoNombre | string | Puesto ("Centro", "Primera línea") |
-| divisionActual | string | Categoria (`Mayores` → `mayores`, `M21` → `m21`) |
+| divisionActual | string | división del club, desde Categoria: Mayores → `plantel`; M22/M21/M20 → `m22`; M19/M18 → `m19`; M17/M16/M15 → igual |
+| categoriaUAR | string | Categoria tal cual (referencia) |
 | esReferee | boolean | Jug/Ref |
 | activo | boolean | |
 | uid | string? | se completa cuando el jugador entra a la app |
-| equipoActual | string \| null | solo Mayores: equipo habitual en la temporada actual (ej.: `mayores-primera`) |
+| equipoActual | string \| null | equipo habitual en la temporada actual, de su división (ej.: `plantel-primera`) |
 
 ### `jugadores/{documento}/privado/datos`
 
@@ -90,11 +91,12 @@ Registro inmutable de cada importación: `fecha`, `archivo`, `uid` y `email` del
 
 `divisionId` del jugador en esa temporada (historial de categorías) y, en Mayores, `equipoId`.
 
-### Equipos de Mayores
+### Equipos por división
 
 - Pantalla `/plantel/equipos/`: "Sin asignar" a la izquierda y una columna por equipo (Primera, Intermedia, Pre A, Pre B, Pre C) con resumen forwards/backs. Se mueve **arrastrando** la tarjeta (escritorio) o con el menú de la tarjeta (celular).
 - **Autoguardado** activado por defecto: guarda 1 s después del último cambio. Se puede apagar (preferencia guardada en el navegador) y vuelve el guardado manual con "Guardar cambios" / "Descartar". Ante un error, pasa a modo manual.
-- Asignan: admin, coordinación y staff de Mayores. Las reglas solo permiten cambiar `equipoActual` / `equipoId`, en jugadores de Mayores y con un equipo que exista en la temporada actual.
+- Asignan: admin, coordinación y el staff de cada división. Las reglas solo permiten cambiar `equipoActual` / `equipoId`, con un equipo que exista en la temporada actual y sea de la división del jugador.
+- Al importar, si un jugador cambia de división (ej.: de M22 a Plantel) su equipo anterior se borra.
 - Sin historial de cambios por ahora.
 - ⚠️ Cambio de temporada: actualizar `TEMPORADA_ACTUAL` (`src/lib/estructura.ts`) y `temporadaActual()` (`firestore.rules`).
 
@@ -149,3 +151,7 @@ Página de admin, todo en el navegador (sin servidor):
 - Equipos de M22–M18.
 - Teléfono de emergencia: definir cómo se completa (el jugador al entrar a la app).
 - Texto y versión del consentimiento (lo define el club).
+
+## Migración de estructura (diciembre 2026)
+
+La primera importación usó las categorías UAR como divisiones. `/admin/divisiones/` → "Aplicar nueva estructura" (solo admin) pasa los datos a las divisiones del club: jugadores (división, categoría UAR, equipo), staff y autorizaciones, equipos (`mayores-*` → `plantel-*`) y borra las divisiones viejas. Muestra antes qué cambia y es idempotente.

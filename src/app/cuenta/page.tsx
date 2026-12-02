@@ -82,7 +82,7 @@ export default function CuentaPage() {
                     href="/plantel/"
                     className="mt-6 block w-full rounded-xl bg-acento px-4 py-2.5 text-center font-semibold text-fondo hover:bg-acento/90"
                   >
-                    Ver plantel
+                    Ver jugadores
                   </Link>
                 )}
 

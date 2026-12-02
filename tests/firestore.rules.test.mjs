@@ -45,12 +45,12 @@ beforeEach(async () => {
     const d = ctx.firestore();
     await setDoc(doc(d, "users", ADMIN.uid), { email: ADMIN.email, nombre: "Admin", rol: "admin" });
     await setDoc(doc(d, "users", COORD.uid), { email: COORD.email, nombre: "Coord", rol: "coordinacion" });
-    await setDoc(doc(d, "users", STAFF.uid), { email: STAFF.email, nombre: "Staff", rol: "staff", divisiones: ["mayores"] });
+    await setDoc(doc(d, "users", STAFF.uid), { email: STAFF.email, nombre: "Staff", rol: "staff", divisiones: ["plantel"] });
     await setDoc(doc(d, "users", JUG.uid), { email: JUG.email, nombre: "Jug", rol: "jugador", jugadorId: "11111111" });
-    await setDoc(doc(d, "divisiones", "mayores"), { nombre: "Mayores", orden: 1 });
-    await setDoc(doc(d, "jugadores", "11111111"), { apellido: "Uno", nombre: "Jug", divisionActual: "mayores" });
+    await setDoc(doc(d, "divisiones", "plantel"), { nombre: "Plantel", orden: 1 });
+    await setDoc(doc(d, "jugadores", "11111111"), { apellido: "Uno", nombre: "Jug", divisionActual: "plantel" });
     await setDoc(doc(d, "jugadores", "11111111", "privado", "datos"), { email: JUG.email, obraSocial: { nombre: "X" } });
-    await setDoc(doc(d, "jugadores", "22222222"), { apellido: "Dos", nombre: "Otro", divisionActual: "m21" });
+    await setDoc(doc(d, "jugadores", "22222222"), { apellido: "Dos", nombre: "Otro", divisionActual: "m19" });
     await setDoc(doc(d, "jugadores", "22222222", "privado", "datos"), { email: "dos@ejemplo.com" });
     await setDoc(doc(d, "invitaciones", NUEVO.email), { jugadorId: "33333333" });
   });
@@ -60,7 +60,7 @@ describe("sin login", () => {
   test("no puede leer nada", async () => {
     const d = env.unauthenticatedContext().firestore();
     await assertFails(getDoc(doc(d, "jugadores", "11111111")));
-    await assertFails(getDoc(doc(d, "divisiones", "mayores")));
+    await assertFails(getDoc(doc(d, "divisiones", "plantel")));
   });
 });
 
@@ -152,7 +152,7 @@ describe("jugadores", () => {
   test("jugador solo puede vincular su uid, no cambiar su división", async () => {
     const ref = doc(db(JUG), "jugadores", "11111111");
     await assertSucceeds(updateDoc(ref, { uid: JUG.uid }));
-    await assertFails(updateDoc(ref, { divisionActual: "m18" }));
+    await assertFails(updateDoc(ref, { divisionActual: "m19" }));
   });
 });
 
@@ -162,20 +162,20 @@ describe("gestión de usuarios", () => {
 
   test("solo admin autoriza staff/coordinación; nunca admin; staff necesita divisiones", async () => {
     const ref = (u) => doc(db(u), "autorizaciones", PERSONA.email);
-    await assertFails(setDoc(ref(STAFF), { email: PERSONA.email, rol: "staff", divisiones: ["mayores"] }));
+    await assertFails(setDoc(ref(STAFF), { email: PERSONA.email, rol: "staff", divisiones: ["plantel"] }));
     await assertFails(setDoc(ref(ADMIN), { email: PERSONA.email, rol: "admin" }));
     await assertFails(setDoc(ref(ADMIN), { email: PERSONA.email, rol: "staff", divisiones: [] }));
-    await assertFails(setDoc(ref(ADMIN), { email: "otro@cuba.org.ar", rol: "staff", divisiones: ["m21"] }));
-    await assertSucceeds(setDoc(ref(ADMIN), { email: PERSONA.email, nombre: "P", rol: "staff", divisiones: ["m21"] }));
+    await assertFails(setDoc(ref(ADMIN), { email: "otro@cuba.org.ar", rol: "staff", divisiones: ["m19"] }));
+    await assertSucceeds(setDoc(ref(ADMIN), { email: PERSONA.email, nombre: "P", rol: "staff", divisiones: ["m19"] }));
     await assertSucceeds(setDoc(doc(db(ADMIN), "autorizaciones", "c@cuba.org.ar"), { email: "c@cuba.org.ar", rol: "coordinacion" }));
   });
 
   test("la persona autorizada crea su perfil con el rol y divisiones autorizados", async () => {
-    await setDoc(doc(db(ADMIN), "autorizaciones", PERSONA.email), { email: PERSONA.email, rol: "staff", divisiones: ["m21"] });
+    await setDoc(doc(db(ADMIN), "autorizaciones", PERSONA.email), { email: PERSONA.email, rol: "staff", divisiones: ["m19"] });
     const ref = doc(db(PERSONA), "users", PERSONA.uid);
-    await assertFails(setDoc(ref, { email: PERSONA.email, nombre: "P", rol: "staff", divisiones: ["mayores"] }));
+    await assertFails(setDoc(ref, { email: PERSONA.email, nombre: "P", rol: "staff", divisiones: ["plantel"] }));
     await assertFails(setDoc(ref, { email: PERSONA.email, nombre: "P", rol: "coordinacion" }));
-    await assertSucceeds(setDoc(ref, { email: PERSONA.email, nombre: "P", rol: "staff", divisiones: ["m21"] }));
+    await assertSucceeds(setDoc(ref, { email: PERSONA.email, nombre: "P", rol: "staff", divisiones: ["m19"] }));
   });
 
   test("autorizado lee su autorización; otros no", async () => {
@@ -185,7 +185,7 @@ describe("gestión de usuarios", () => {
   });
 
   test("admin cambia rol y divisiones de otros, pero nunca a admin", async () => {
-    await assertSucceeds(updateDoc(doc(db(ADMIN), "users", STAFF.uid), { divisiones: ["mayores", "m22"] }));
+    await assertSucceeds(updateDoc(doc(db(ADMIN), "users", STAFF.uid), { divisiones: ["plantel", "m22"] }));
     await assertSucceeds(updateDoc(doc(db(ADMIN), "users", STAFF.uid), { rol: "coordinacion" }));
     await assertFails(updateDoc(doc(db(ADMIN), "users", COORD.uid), { rol: "admin" }));
   });
@@ -211,49 +211,64 @@ describe("gestión de usuarios", () => {
   });
 });
 
-describe("equipos de Mayores", () => {
+describe("equipos por división", () => {
   const STAFF_M21 = { uid: "u-staff21", email: "staff21@ejemplo.com" };
 
   beforeEach(async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
       const d = ctx.firestore();
-      await setDoc(doc(d, "temporadas", "2026", "equipos", "mayores-primera"), { divisionId: "mayores", nombre: "Primera" });
-      await setDoc(doc(d, "jugadores", "11111111", "temporadas", "2026"), { divisionId: "mayores" });
-      await setDoc(doc(d, "users", STAFF_M21.uid), { email: STAFF_M21.email, nombre: "S21", rol: "staff", divisiones: ["m21"] });
+      await setDoc(doc(d, "temporadas", "2026", "equipos", "plantel-primera"), { divisionId: "plantel", nombre: "Primera" });
+      await setDoc(doc(d, "jugadores", "11111111", "temporadas", "2026"), { divisionId: "plantel" });
+      await setDoc(doc(d, "users", STAFF_M21.uid), { email: STAFF_M21.email, nombre: "S21", rol: "staff", divisiones: ["m19"] });
     });
   });
 
-  test("coordinación y staff de Mayores asignan equipo", async () => {
-    await assertSucceeds(updateDoc(doc(db(COORD), "jugadores", "11111111"), { equipoActual: "mayores-primera" }));
+  test("coordinación y staff de la división asignan equipo", async () => {
+    await assertSucceeds(updateDoc(doc(db(COORD), "jugadores", "11111111"), { equipoActual: "plantel-primera" }));
     await assertSucceeds(updateDoc(doc(db(STAFF), "jugadores", "11111111"), { equipoActual: null }));
-    await assertSucceeds(updateDoc(doc(db(STAFF), "jugadores", "11111111", "temporadas", "2026"), { equipoId: "mayores-primera" }));
+    await assertSucceeds(updateDoc(doc(db(STAFF), "jugadores", "11111111", "temporadas", "2026"), { equipoId: "plantel-primera" }));
   });
 
   test("equipo inexistente → rechazado", async () => {
-    await assertFails(updateDoc(doc(db(COORD), "jugadores", "11111111"), { equipoActual: "mayores-inventado" }));
+    await assertFails(updateDoc(doc(db(COORD), "jugadores", "11111111"), { equipoActual: "plantel-inventado" }));
   });
 
   test("no se puede cambiar otro campo al asignar", async () => {
-    await assertFails(updateDoc(doc(db(STAFF), "jugadores", "11111111"), { equipoActual: "mayores-primera", divisionActual: "m21" }));
+    await assertFails(updateDoc(doc(db(STAFF), "jugadores", "11111111"), { equipoActual: "plantel-primera", divisionActual: "m19" }));
   });
 
   test("staff de otra división no asigna", async () => {
-    await assertFails(updateDoc(doc(db(STAFF_M21), "jugadores", "11111111"), { equipoActual: "mayores-primera" }));
+    await assertFails(updateDoc(doc(db(STAFF_M21), "jugadores", "11111111"), { equipoActual: "plantel-primera" }));
   });
 
-  test("jugador que no es de Mayores no recibe equipo", async () => {
-    await assertFails(updateDoc(doc(db(COORD), "jugadores", "22222222"), { equipoActual: "mayores-primera" }));
+  test("no se asigna un equipo de otra división", async () => {
+    await assertFails(updateDoc(doc(db(COORD), "jugadores", "22222222"), { equipoActual: "plantel-primera" }));
   });
 
   test("el jugador no se asigna a sí mismo", async () => {
-    await assertFails(updateDoc(doc(db(JUG), "jugadores", "11111111"), { equipoActual: "mayores-primera" }));
+    await assertFails(updateDoc(doc(db(JUG), "jugadores", "11111111"), { equipoActual: "plantel-primera" }));
+  });
+
+  test("staff de M19 arma equipos de M19", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "temporadas", "2026", "equipos", "m19-a"), { divisionId: "m19", nombre: "M19 A" });
+    });
+    await assertSucceeds(updateDoc(doc(db(STAFF_M21), "jugadores", "22222222"), { equipoActual: "m19-a" }));
+    await assertFails(updateDoc(doc(db(STAFF_M21), "jugadores", "22222222"), { equipoActual: "plantel-primera" }));
+  });
+
+  test("equipos: los crean admin y coordinación, no el staff", async () => {
+    const ref = (u) => doc(db(u), "temporadas", "2026", "equipos", "m17-a");
+    await assertFails(setDoc(ref(STAFF), { divisionId: "m17", nombre: "M17 A", orden: 1 }));
+    await assertSucceeds(setDoc(ref(COORD), { divisionId: "m17", nombre: "M17 A", orden: 1 }));
+    await assertSucceeds(setDoc(ref(ADMIN), { divisionId: "m17", nombre: "M17 A", orden: 1 }));
   });
 
   test("temporada pasada: solo admin", async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
-      await setDoc(doc(ctx.firestore(), "jugadores", "11111111", "temporadas", "2025"), { divisionId: "mayores" });
+      await setDoc(doc(ctx.firestore(), "jugadores", "11111111", "temporadas", "2025"), { divisionId: "plantel" });
     });
-    await assertFails(updateDoc(doc(db(COORD), "jugadores", "11111111", "temporadas", "2025"), { equipoId: "mayores-primera" }));
+    await assertFails(updateDoc(doc(db(COORD), "jugadores", "11111111", "temporadas", "2025"), { equipoId: "plantel-primera" }));
   });
 });
 
@@ -265,8 +280,8 @@ describe("listado del plantel", () => {
 
   test("staff lista solo sus divisiones", async () => {
     const col = collection(db(STAFF), "jugadores");
-    await assertSucceeds(getDocs(query(col, where("divisionActual", "in", ["mayores"]))));
-    await assertFails(getDocs(query(col, where("divisionActual", "in", ["mayores", "m21"]))));
+    await assertSucceeds(getDocs(query(col, where("divisionActual", "in", ["plantel"]))));
+    await assertFails(getDocs(query(col, where("divisionActual", "in", ["plantel", "m19"]))));
     await assertFails(getDocs(col));
   });
 
@@ -311,10 +326,10 @@ describe("importación completa", () => {
     const b = writeBatch(d);
     b.set(doc(d, "divisiones", "m22"), { nombre: "M22", orden: 2 }, { merge: true });
     b.set(doc(d, "temporadas", "2026"), { anio: 2026, activa: true }, { merge: true });
-    b.set(doc(d, "temporadas", "2026", "equipos", "mayores-primera"), { divisionId: "mayores", nombre: "Primera" }, { merge: true });
-    b.set(doc(d, "jugadores", "55555555"), { apellido: "Cinco", nombre: "Test", divisionActual: "mayores", activo: true }, { merge: true });
+    b.set(doc(d, "temporadas", "2026", "equipos", "plantel-primera"), { divisionId: "plantel", nombre: "Primera" }, { merge: true });
+    b.set(doc(d, "jugadores", "55555555"), { apellido: "Cinco", nombre: "Test", divisionActual: "plantel", activo: true }, { merge: true });
     b.set(doc(d, "jugadores", "55555555", "privado", "datos"), { email: "cinco@ejemplo.com" }, { merge: true });
-    b.set(doc(d, "jugadores", "55555555", "temporadas", "2026"), { divisionId: "mayores" }, { merge: true });
+    b.set(doc(d, "jugadores", "55555555", "temporadas", "2026"), { divisionId: "plantel" }, { merge: true });
     b.set(doc(d, "jugadores", "55555555", "mediciones", "bduar-2026"), { pesoKg: 90, fecha: serverTimestamp() }, { merge: true });
     b.set(doc(d, "invitaciones", "cinco@ejemplo.com"), { jugadorId: "55555555", creada: serverTimestamp() }, { merge: true });
     b.set(doc(collection(d, "importaciones")), { archivo: "x.xls", fecha: serverTimestamp() });
@@ -333,7 +348,7 @@ describe("importación completa", () => {
   test("un staff no puede importar", async () => {
     const d = db(STAFF);
     const b = writeBatch(d);
-    b.set(doc(d, "jugadores", "66666666"), { apellido: "X", divisionActual: "mayores" });
+    b.set(doc(d, "jugadores", "66666666"), { apellido: "X", divisionActual: "plantel" });
     await assertFails(b.commit());
   });
 });

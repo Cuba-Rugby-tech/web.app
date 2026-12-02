@@ -68,15 +68,17 @@ service cloud.firestore {
       return '2026';
     }
 
-    // Asignan equipos de Mayores: admin, coordinación y staff de Mayores
-    function puedeAsignarEquipo() {
-      return esAdmin() || rol() == 'coordinacion' || esStaffDe('mayores');
+    // Asignan equipos de una división: admin, coordinación y el staff de esa división
+    function puedeAsignarEquipo(divisionId) {
+      return esAdmin() || rol() == 'coordinacion' || esStaffDe(divisionId);
     }
 
-    // null = sin asignar; si no, debe existir en la temporada actual
-    function equipoValido(equipoId) {
-      return equipoId == null
-        || exists(/databases/$(database)/documents/temporadas/$(temporadaActual())/equipos/$(equipoId));
+    // null = sin asignar; si no, debe existir en la temporada actual y ser de la misma división
+    function equipoValido(equipoId, divisionId) {
+      return equipoId == null || (
+        exists(/databases/$(database)/documents/temporadas/$(temporadaActual())/equipos/$(equipoId))
+        && get(/databases/$(database)/documents/temporadas/$(temporadaActual())/equipos/$(equipoId)).data.divisionId == divisionId
+      );
     }
 
     function soloCambia(campos) {
@@ -157,9 +159,10 @@ service cloud.firestore {
       allow read: if tienePerfil();
       allow write: if esAdmin();
 
+      // Equipos de cada división: los administran admin y coordinación (/admin/divisiones/)
       match /equipos/{equipoId} {
         allow read: if tienePerfil();
-        allow write: if esAdmin();
+        allow write: if esAdmin() || rol() == 'coordinacion';
       }
     }
 
@@ -173,15 +176,14 @@ service cloud.firestore {
       allow create, delete: if esAdmin();
 
       // El jugador solo puede vincular su cuenta (campo uid).
-      // Coordinación y staff de Mayores solo pueden asignar el equipo de un jugador de Mayores.
+      // Coordinación y staff de la división solo pueden asignar el equipo (de esa división).
       allow update: if esAdmin()
         || (esElJugador(jugadorId)
             && soloCambia(['uid'])
             && request.resource.data.uid == request.auth.uid)
-        || (puedeAsignarEquipo()
-            && resource.data.divisionActual == 'mayores'
+        || (puedeAsignarEquipo(resource.data.divisionActual)
             && soloCambia(['equipoActual'])
-            && equipoValido(request.resource.data.get('equipoActual', null)));
+            && equipoValido(request.resource.data.get('equipoActual', null), resource.data.divisionActual));
 
       // Datos sensibles
       match /privado/{docId} {
@@ -204,10 +206,9 @@ service cloud.firestore {
         allow write: if esAdmin();
         // Equipo de la temporada en curso (mismo criterio que equipoActual)
         allow update: if anio == temporadaActual()
-          && puedeAsignarEquipo()
-          && divisionDe(jugadorId) == 'mayores'
+          && puedeAsignarEquipo(divisionDe(jugadorId))
           && soloCambia(['equipoId'])
-          && equipoValido(request.resource.data.get('equipoId', null));
+          && equipoValido(request.resource.data.get('equipoId', null), divisionDe(jugadorId));
       }
 
       // Mediciones corporales (dato de salud; silo Rendimiento)

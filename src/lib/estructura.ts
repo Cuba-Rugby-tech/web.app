@@ -1,23 +1,89 @@
-// Estructura base del club (ver docs/diseno-jugadores.md)
+// Estructura del club (ver docs/diseno-jugadores.md)
 
 // Dominio de Google Workspace del club: solo estas cuentas pueden entrar (OAuth "Interno")
 export const DOMINIO_CLUB = "cuba.org.ar";
 
+// ⚠️ Cambio de temporada: actualizar también temporadaActual() en firestore.rules
 export const TEMPORADA_ACTUAL = 2026;
 
+// Divisiones del CLUB (no las categorías UAR)
 export const DIVISIONES = [
-  { id: "mayores", nombre: "Mayores", orden: 1 },
+  { id: "plantel", nombre: "Plantel", orden: 1 },
   { id: "m22", nombre: "M22", orden: 2 },
-  { id: "m21", nombre: "M21", orden: 3 },
-  { id: "m20", nombre: "M20", orden: 4 },
-  { id: "m19", nombre: "M19", orden: 5 },
-  { id: "m18", nombre: "M18", orden: 6 },
+  { id: "m19", nombre: "M19", orden: 3 },
+  { id: "m17", nombre: "M17", orden: 4 },
+  { id: "m16", nombre: "M16", orden: 5 },
+  { id: "m15", nombre: "M15", orden: 6 },
 ];
 
-export const EQUIPOS_MAYORES = [
-  { id: "mayores-primera", nombre: "Primera", orden: 1 },
-  { id: "mayores-intermedia", nombre: "Intermedia", orden: 2 },
-  { id: "mayores-pre-a", nombre: "Pre A", orden: 3 },
-  { id: "mayores-pre-b", nombre: "Pre B", orden: 4 },
-  { id: "mayores-pre-c", nombre: "Pre C", orden: 5 },
+// Ramas: agrupan las divisiones para mostrarlas ordenadas
+export const RAMAS = [
+  { id: "plantel", nombre: "Plantel", divisiones: ["plantel", "m22"] },
+  { id: "juveniles", nombre: "Juveniles", divisiones: ["m19", "m17", "m16", "m15"] },
 ];
+
+export const ramaDeDivision = (id: string) => RAMAS.find((r) => r.divisiones.includes(id));
+
+export const nombreDivision = (id: string) => DIVISIONES.find((d) => d.id === id)?.nombre ?? id.toUpperCase();
+
+// Categoría UAR (BD.UAR) → división del club
+const CATEGORIA_UAR_A_DIVISION: Record<string, string> = {
+  mayores: "plantel",
+  m22: "m22",
+  m21: "m22",
+  m20: "m22",
+  m19: "m19",
+  m18: "m19",
+  m17: "m17",
+  m16: "m16",
+  m15: "m15",
+};
+
+export function divisionDeCategoriaUAR(categoria: string): string | null {
+  return CATEGORIA_UAR_A_DIVISION[categoria.trim().toLowerCase()] ?? null;
+}
+
+// Equipos con los que arranca cada división (después se editan en /admin/divisiones/)
+export const EQUIPOS_INICIALES: Record<string, { id: string; nombre: string; orden: number }[]> = {
+  plantel: ["Primera", "Intermedia", "Pre A", "Pre B", "Pre C", "Pre D", "Pre E", "Pre F"].map((nombre, i) => ({
+    id: `plantel-${slug(nombre)}`,
+    nombre,
+    orden: i + 1,
+  })),
+};
+
+export function slug(texto: string): string {
+  return texto
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+// ---------- Migración desde la estructura anterior (categorías UAR) ----------
+// División vieja (categoría UAR usada como división) → división nueva
+export const MIGRACION_DIVISIONES: Record<string, string> = {
+  mayores: "plantel",
+  m22: "m22",
+  m21: "m22",
+  m20: "m22",
+  m19: "m19",
+  m18: "m19",
+};
+
+// Nombre de la categoría UAR a partir del id viejo
+export const CATEGORIA_UAR_DE_ID_VIEJO: Record<string, string> = {
+  mayores: "Mayores",
+  m22: "M22",
+  m21: "M21",
+  m20: "M20",
+  m19: "M19",
+  m18: "M18",
+};
+
+// Equipo viejo → equipo nuevo (mayores-pre-a → plantel-pre-a)
+export function equipoMigrado(equipoId: string | null | undefined): string | null {
+  if (!equipoId) return null;
+  return equipoId.startsWith("mayores-") ? `plantel-${equipoId.slice("mayores-".length)}` : equipoId;
+}

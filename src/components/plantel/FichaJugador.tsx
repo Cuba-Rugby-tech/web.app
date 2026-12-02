@@ -3,7 +3,8 @@
 import { collection, doc, getDoc, getDocs } from "firebase/firestore";
 import { useEffect, useState } from "react";
 
-import { EQUIPOS_MAYORES } from "@/lib/estructura";
+import { useEquipos } from "@/components/equipos/useEquipos";
+import { nombreDivision } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { edad, textoPuesto } from "@/lib/plantel";
 import type { Jugador } from "@/lib/types";
@@ -91,6 +92,7 @@ export function FichaJugador({ jugador, onCerrar }: { jugador: Jugador; onCerrar
     return () => window.removeEventListener("keydown", alPresionar);
   }, [onCerrar]);
 
+  const { deDivision, nombreEquipo } = useEquipos();
   const anios = edad(jugador.fechaNac);
   const p = detalle?.privado;
   const m = detalle?.medicion;
@@ -102,9 +104,8 @@ export function FichaJugador({ jugador, onCerrar }: { jugador: Jugador; onCerrar
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest text-tenue">
-              {jugador.divisionActual.toUpperCase()}
-              {jugador.divisionActual === "mayores" &&
-                ` · ${EQUIPOS_MAYORES.find((e) => e.id === jugador.equipoActual)?.nombre ?? "Sin equipo"}`}
+              {nombreDivision(jugador.divisionActual)}
+              {deDivision(jugador.divisionActual).length > 0 && ` · ${nombreEquipo(jugador.equipoActual) ?? "Sin equipo"}`}
             </p>
             <h2 className="text-2xl font-bold text-acento">
               {jugador.apellido}, {jugador.nombre}
@@ -120,6 +121,7 @@ export function FichaJugador({ jugador, onCerrar }: { jugador: Jugador; onCerrar
           <Dato etiqueta={jugador.tipoDocumento === "PAS" ? "Pasaporte" : "DNI"} valor={<span className="font-mono">{jugador.id}</span>} />
           <Dato etiqueta="Edad" valor={anios !== null ? `${anios} años` : null} />
           <Dato etiqueta="Fecha de nacimiento" valor={jugador.fechaNac.split("-").reverse().join("/")} />
+          <Dato etiqueta="Categoría UAR" valor={jugador.categoriaUAR} />
           <Dato etiqueta="Referee" valor={jugador.esReferee ? "Sí" : "No"} />
         </Seccion>
 
@@ -154,7 +156,7 @@ export function FichaJugador({ jugador, onCerrar }: { jugador: Jugador; onCerrar
             <Seccion titulo="Historial">
               <Dato
                 etiqueta="Divisiones por temporada"
-                valor={detalle.temporadas.map((t) => `${t.anio}: ${t.divisionId.toUpperCase()}`).join(" · ")}
+                valor={detalle.temporadas.map((t) => `${t.anio}: ${nombreDivision(t.divisionId)}`).join(" · ")}
               />
               <Dato etiqueta="Último fichaje UAR" valor={p?.ultimoFichajeUAR} />
               <Dato etiqueta="Cuenta en la app" valor={jugador.uid ? "Vinculada" : "Sin vincular"} />

@@ -87,10 +87,13 @@ describe("otros campos", () => {
     assert.deepEqual(normalizarPuesto("01 - Pilar izquierdo"), { numero: 1, nombre: "Pilar izquierdo" });
     assert.deepEqual(normalizarPuesto("Primera linea"), { numero: null, nombre: "Primera línea" });
   });
-  test("división", () => {
-    assert.equal(divisionDesdeCategoria("Mayores"), "mayores");
-    assert.equal(divisionDesdeCategoria("M21"), "m21");
-    assert.equal(divisionDesdeCategoria("M15"), null);
+  test("categoría UAR → división del club", () => {
+    assert.equal(divisionDesdeCategoria("Mayores"), "plantel");
+    for (const c of ["M22", "M21", "M20"]) assert.equal(divisionDesdeCategoria(c), "m22");
+    for (const c of ["M19", "M18"]) assert.equal(divisionDesdeCategoria(c), "m19");
+    assert.equal(divisionDesdeCategoria("M17"), "m17");
+    assert.equal(divisionDesdeCategoria("M15"), "m15");
+    assert.equal(divisionDesdeCategoria("M14"), null);
   });
   test("fecha", () => {
     assert.equal(normalizarFecha("2000-01-31"), "2000-01-31");
@@ -110,7 +113,8 @@ describe("fila completa", () => {
     assert.equal(r.jugador.id, "12345678");
     assert.equal(r.jugador.apellido, "Pérez");
     assert.equal(r.jugador.nombre, "Juan");
-    assert.equal(r.jugador.divisionActual, "mayores");
+    assert.equal(r.jugador.divisionActual, "plantel");
+    assert.equal(r.jugador.categoriaUAR, "Mayores");
     assert.equal(r.privado.email, "juan.perez@ejemplo.com");
     assert.equal(r.privado.celular, "1122334455");
     assert.deepEqual(r.medicion, { pesoKg: 95, estaturaM: 1.88 });
@@ -118,7 +122,7 @@ describe("fila completa", () => {
   });
 
   test("documento inválido o categoría desconocida → error", () => {
-    const [a, b] = normalizarFilas([{ ...filaBase, Documento: "x" }, { ...filaBase, Categoria: "M15" }]);
+    const [a, b] = normalizarFilas([{ ...filaBase, Documento: "x" }, { ...filaBase, Categoria: "M14" }]);
     assert.equal(a.jugador, null);
     assert.ok(a.errores.length > 0);
     assert.ok(b.errores.some((e) => e.startsWith("Categoría")));
@@ -148,5 +152,39 @@ describe("comparación", () => {
     const res = comparar(r, { jugador: { ...jugador, divisionActual: "m22" }, privado: r.privado });
     assert.equal(res.estado, "actualizado");
     assert.deepEqual(res.cambios, ["divisionActual"]);
+  });
+});
+
+describe("migración de estructura", async () => {
+  const { MIGRACION_DIVISIONES, equipoMigrado, EQUIPOS_INICIALES, slug } = await import("../src/lib/estructura.ts");
+  test("divisiones viejas → nuevas", () => {
+    assert.equal(MIGRACION_DIVISIONES.mayores, "plantel");
+    assert.equal(MIGRACION_DIVISIONES.m20, "m22");
+    assert.equal(MIGRACION_DIVISIONES.m18, "m19");
+  });
+  test("equipos de Mayores pasan al Plantel", () => {
+    assert.equal(equipoMigrado("mayores-pre-a"), "plantel-pre-a");
+    assert.equal(equipoMigrado(null), null);
+    assert.equal(equipoMigrado("m19-a"), "m19-a");
+  });
+  test("equipos iniciales del Plantel: Primera, Intermedia y Pre A a F", () => {
+    assert.deepEqual(EQUIPOS_INICIALES.plantel.map((e) => e.id), [
+      "plantel-primera", "plantel-intermedia", "plantel-pre-a", "plantel-pre-b",
+      "plantel-pre-c", "plantel-pre-d", "plantel-pre-e", "plantel-pre-f",
+    ]);
+    assert.equal(slug("M17 Á  B"), "m17-a-b");
+  });
+});
+
+describe("ramas", async () => {
+  const { RAMAS, DIVISIONES, ramaDeDivision } = await import("../src/lib/estructura.ts");
+  test("cada división está en una sola rama", () => {
+    const todas = RAMAS.flatMap((r) => r.divisiones);
+    assert.deepEqual([...todas].sort(), DIVISIONES.map((d) => d.id).sort());
+    assert.equal(new Set(todas).size, todas.length);
+  });
+  test("M22 en Plantel; M19 a M15 en Juveniles", () => {
+    assert.equal(ramaDeDivision("m22").id, "plantel");
+    assert.equal(ramaDeDivision("m15").id, "juveniles");
   });
 });

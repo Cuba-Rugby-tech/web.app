@@ -6,14 +6,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useAuth } from "@/components/auth/AuthProvider";
 import { BarraApp } from "@/components/navegacion/BarraApp";
+import { useEquipos } from "@/components/equipos/useEquipos";
 import { FichaJugador } from "@/components/plantel/FichaJugador";
 import { agruparPorEquipo, registrarCambio, resumenPuestos, SIN_EQUIPO } from "@/lib/equipos";
-import { EQUIPOS_MAYORES, TEMPORADA_ACTUAL } from "@/lib/estructura";
+import { DIVISIONES, RAMAS, TEMPORADA_ACTUAL } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { filtrarJugadores, PRIMERA_LINEA, textoPuesto } from "@/lib/plantel";
 import type { Jugador } from "@/lib/types";
 
-const COLUMNAS = [{ id: SIN_EQUIPO, nombre: "Sin asignar" }, ...EQUIPOS_MAYORES.map((e) => ({ id: e.id, nombre: e.nombre }))];
 const MAX_POR_LOTE = 100;
 const TIPO_ARRASTRE = "application/x-cuba-jugador";
 const CLAVE_AUTOGUARDADO = "equipos.autoguardado";
@@ -22,11 +22,28 @@ const DEMORA_AUTOGUARDADO_MS = 1000;
 export default function EquiposPage() {
   const sesion = useAuth();
   const perfil = sesion.estado === "conSesion" && sesion.perfil !== "cargando" ? sesion.perfil : null;
-  const puedeEditar =
-    !!perfil &&
-    (perfil.rol === "admin" ||
-      perfil.rol === "coordinacion" ||
-      (perfil.rol === "staff" && (perfil.divisiones ?? []).includes("mayores")));
+  // Divisiones que puede armar: admin y coordinación, todas; staff, las suyas
+  const divisionesPermitidas = useMemo(
+    () =>
+      !perfil
+        ? []
+        : perfil.rol === "admin" || perfil.rol === "coordinacion"
+          ? DIVISIONES
+          : perfil.rol === "staff"
+            ? DIVISIONES.filter((d) => (perfil.divisiones ?? []).includes(d.id))
+            : [],
+    [perfil],
+  );
+  const puedeEditar = divisionesPermitidas.length > 0;
+  const [division, setDivision] = useState("");
+  useEffect(() => {
+    if (!division && divisionesPermitidas.length) setDivision(divisionesPermitidas[0].id);
+  }, [division, divisionesPermitidas]);
+  const { deDivision, equipos } = useEquipos(puedeEditar);
+  const columnas = useMemo(
+    () => [{ id: SIN_EQUIPO, nombre: "Sin asignar" }, ...deDivision(division).map((e) => ({ id: e.id, nombre: e.nombre }))],
+    [deDivision, division],
+  );
 
   const [jugadores, setJugadores] = useState<Jugador[] | null>(null);
   const [cambios, setCambios] = useState<Map<string, string | null>>(new Map());
@@ -48,19 +65,29 @@ export default function EquiposPage() {
   const cerrarFicha = useCallback(() => setSeleccionado(null), []);
 
   const cargar = useCallback(async () => {
+    if (!division) return;
     try {
-      const snap = await getDocs(query(collection(getDb(), "jugadores"), where("divisionActual", "in", ["mayores"])));
+      const snap = await getDocs(query(collection(getDb(), "jugadores"), where("divisionActual", "in", [division])));
       setJugadores(
         snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Jugador, "id">) })).filter((j) => j.activo !== false),
       );
     } catch (e) {
       setMensaje({ tipo: "error", texto: `No se pudo cargar el plantel: ${(e as Error).message}` });
     }
-  }, []);
+  }, [division]);
 
   useEffect(() => {
-    if (puedeEditar) cargar();
+    if (puedeEditar) {
+      setJugadores(null);
+      cargar();
+    }
   }, [puedeEditar, cargar]);
+
+  function cambiarDivision(id: string) {
+    if (cambios.size > 0 && !window.confirm("Hay cambios sin guardar en esta división. ¿Descartarlos?")) return;
+    setCambios(new Map());
+    setDivision(id);
+  }
 
   // Avisar si se intenta salir con cambios sin guardar
   useEffect(() => {
@@ -75,8 +102,8 @@ export default function EquiposPage() {
     [jugadores, puesto, texto],
   );
   const grupos = useMemo(
-    () => agruparPorEquipo(filtrados, EQUIPOS_MAYORES.map((e) => e.id), cambios),
-    [filtrados, cambios],
+    () => agruparPorEquipo(filtrados, deDivision(division).map((e) => e.id), cambios),
+    [filtrados, cambios, deDivision, division],
   );
 
   // Arrastrar y soltar (escritorio). En celular se usa el menú de cada tarjeta.
@@ -155,7 +182,7 @@ export default function EquiposPage() {
                   className="mt-1 w-full rounded-lg border border-borde px-1 py-0.5 text-xs"
                   aria-label={`Equipo de ${j.apellido}`}
                 >
-                  {COLUMNAS.map((c) => (
+                  {columnas.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.nombre}
                     </option>
@@ -235,7 +262,7 @@ export default function EquiposPage() {
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="titulo text-4xl text-texto">Equipos de Mayores</h1>
+            <h1 className="titulo text-4xl text-texto">Equipos</h1>
             <p className="etiqueta mt-1 text-acento">Temporada {TEMPORADA_ACTUAL}</p>
           </div>
           {puedeEditar && jugadores && (
@@ -292,7 +319,7 @@ export default function EquiposPage() {
           <p className="mt-6 text-tenue">Cargando…</p>
         ) : !puedeEditar ? (
           <p className="mt-6 rounded-xl bg-amber-400/10 p-4 text-amber-200">
-            Los equipos de Mayores los arman admins, coordinación y el staff de Mayores.{" "}
+            Los equipos los arman admins, coordinación y el staff de cada división.{" "}
             <Link href="/cuenta/" className="underline">Ir a Mi cuenta</Link>
           </p>
         ) : !jugadores ? (
@@ -329,6 +356,43 @@ export default function EquiposPage() {
               </select>
             </div>
 
+            {/* Selector de división */}
+            <div className="mt-4 flex flex-wrap gap-2">
+              {RAMAS.map((rama) => {
+                const ds = divisionesPermitidas.filter((d) => rama.divisiones.includes(d.id));
+                if (ds.length === 0) return null;
+                return (
+                  <span key={rama.id} className="flex flex-wrap items-center gap-2">
+                    <span className="etiqueta ml-2 text-tenue">{rama.nombre}</span>
+                    {ds.map((d) => (
+                      <button
+                        key={d.id}
+                        onClick={() => cambiarDivision(d.id)}
+                        className={`etiqueta rounded-full border px-4 py-1.5 ${
+                          division === d.id ? "border-acento bg-acento text-fondo" : "border-borde text-suave hover:bg-superficie"
+                        }`}
+                      >
+                        {d.nombre}
+                      </button>
+                    ))}
+                  </span>
+                );
+              })}
+            </div>
+
+            {equipos && deDivision(division).length === 0 && (
+              <p className="mt-4 rounded-xl bg-amber-400/10 p-4 text-sm text-amber-200">
+                Esta división todavía no tiene equipos.{" "}
+                {perfil?.rol === "admin" || perfil?.rol === "coordinacion" ? (
+                  <Link href="/admin/divisiones/" className="underline">
+                    Crealos en Divisiones
+                  </Link>
+                ) : (
+                  "Pedile a coordinación que los cree."
+                )}
+              </p>
+            )}
+
             <p className="mt-4 hidden text-xs text-tenue lg:block">
               Arrastrá a cada jugador hasta su equipo (o usá el menú de su tarjeta).
             </p>
@@ -336,10 +400,10 @@ export default function EquiposPage() {
             {/* "Sin asignar" a la izquierda; equipos a la derecha */}
             <div className="mt-3 grid gap-4 lg:grid-cols-[260px_1fr]">
               <div className="lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)] lg:overflow-y-auto">
-                {columna(COLUMNAS.find((c) => c.id === SIN_EQUIPO)!)}
+                {columna(columnas[0])}
               </div>
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-                {COLUMNAS.filter((c) => c.id !== SIN_EQUIPO).map((c) => columna(c))}
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                {columnas.slice(1).map((c) => columna(c))}
               </div>
             </div>
           </>

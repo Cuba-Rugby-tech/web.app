@@ -6,13 +6,13 @@ import {
   type DocumentReference,
 } from "firebase/firestore";
 
-import { DIVISIONES, EQUIPOS_MAYORES, TEMPORADA_ACTUAL } from "@/lib/estructura";
+import { DIVISIONES, TEMPORADA_ACTUAL } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import type { EstadoComparacion, FilaNormalizada } from "@/lib/importacion/bduar";
 
 // ⚠️ Regla de oro: guardar invitaciones NO envía mails. Nada de esto comunica nada a nadie.
 
-type Fila = FilaNormalizada & { estado: EstadoComparacion };
+type Fila = FilaNormalizada & { estado: EstadoComparacion; cambios?: string[] };
 
 interface Operacion {
   ref: DocumentReference;
@@ -42,13 +42,7 @@ export async function guardarImportacion(
     ops.push({ ref: doc(db, "divisiones", d.id), datos: { nombre: d.nombre, orden: d.orden }, merge: true });
   }
   ops.push({ ref: doc(db, "temporadas", temporada), datos: { anio: TEMPORADA_ACTUAL, activa: true }, merge: true });
-  for (const e of EQUIPOS_MAYORES) {
-    ops.push({
-      ref: doc(db, "temporadas", temporada, "equipos", e.id),
-      datos: { divisionId: "mayores", nombre: e.nombre, orden: e.orden },
-      merge: true,
-    });
-  }
+  // Los equipos NO se tocan acá: se administran en /admin/divisiones/
 
   // Jugadores nuevos o actualizados (las filas con error se saltean)
   const aGuardar = filas.filter((f) => (f.estado === "nuevo" || f.estado === "actualizado") && f.jugador && f.privado);
@@ -57,11 +51,17 @@ export async function guardarImportacion(
   for (const f of aGuardar) {
     const { id, ...jugador } = f.jugador!;
     // merge: no pisa campos que no vienen de BD.UAR (uid, contacto de emergencia, consentimiento…)
-    ops.push({ ref: doc(db, "jugadores", id), datos: { ...jugador, activo: true }, merge: true });
+    // Si cambió de división (ej.: pasó de M22 a Plantel), su equipo anterior ya no aplica
+    const cambioDivision = f.cambios?.includes("divisionActual") ?? false;
+    ops.push({
+      ref: doc(db, "jugadores", id),
+      datos: { ...jugador, activo: true, ...(cambioDivision ? { equipoActual: null } : {}) },
+      merge: true,
+    });
     ops.push({ ref: doc(db, "jugadores", id, "privado", "datos"), datos: { ...f.privado! }, merge: true });
     ops.push({
       ref: doc(db, "jugadores", id, "temporadas", temporada),
-      datos: { divisionId: jugador.divisionActual },
+      datos: { divisionId: jugador.divisionActual, ...(cambioDivision ? { equipoId: null } : {}) },
       merge: true,
     });
     if (f.medicion && (f.medicion.pesoKg !== null || f.medicion.estaturaM !== null)) {

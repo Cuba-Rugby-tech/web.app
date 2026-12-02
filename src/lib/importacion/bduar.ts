@@ -2,6 +2,8 @@
 // Funciones puras (sin Firebase ni DOM) para poder testearlas con datos ficticios.
 // Ver docs/diseno-jugadores.md.
 
+import { divisionDeCategoriaUAR } from "../estructura.ts";
+
 export type FilaBDUAR = Record<string, unknown>;
 
 export interface JugadorImportado {
@@ -12,7 +14,8 @@ export interface JugadorImportado {
   fechaNac: string; // AAAA-MM-DD
   puestoNumero: number | null;
   puestoNombre: string;
-  divisionActual: string;
+  divisionActual: string; // división del club
+  categoriaUAR: string; // referencia (Mayores, M22…)
   esReferee: boolean;
 }
 
@@ -119,11 +122,15 @@ export function normalizarPuesto(valor: unknown): { numero: number | null; nombr
   return { numero: m ? Number(m[1]) : null, nombre: capitalizado };
 }
 
+// Categoría UAR → división del club (Mayores → Plantel; M20–M22 → M22; M18–M19 → M19; M15–M17 igual)
 export function divisionDesdeCategoria(valor: unknown): string | null {
-  const v = texto(valor).toLowerCase();
-  if (v === "mayores") return "mayores";
-  if (/^m(18|19|20|21|22)$/.test(v)) return v;
-  return null;
+  return divisionDeCategoriaUAR(texto(valor));
+}
+
+// Nombre prolijo de la categoría UAR ("MAYORES" → "Mayores", "m21" → "M21")
+export function nombreCategoriaUAR(valor: unknown): string {
+  const v = texto(valor);
+  return /^m\d+$/i.test(v) ? v.toUpperCase() : v.charAt(0).toUpperCase() + v.slice(1).toLowerCase();
 }
 
 export function normalizarFecha(valor: unknown): string | null {
@@ -191,6 +198,7 @@ export function normalizarFila(f: FilaBDUAR, fila: number): FilaNormalizada {
       puestoNumero: puesto.numero,
       puestoNombre: puesto.nombre,
       divisionActual: division,
+      categoriaUAR: nombreCategoriaUAR(f["Categoria"]),
       esReferee: /referee/i.test(texto(f["Jug/Ref"])),
     },
     privado: {
