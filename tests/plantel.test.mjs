@@ -55,3 +55,15 @@ describe("búsqueda y filtros", () => {
 describe("conteo", () => {
   test("por división", () => assert.deepEqual(contarPorDivision(lista), { mayores: 3, m21: 1 }));
 });
+
+describe("filtro por equipo", () => {
+  const conEquipo = [
+    { ...j("Uno", "A", "mayores", 1, "Pilar"), equipoActual: "mayores-primera" },
+    { ...j("Dos", "B", "mayores", 2, "Hooker"), equipoActual: null },
+    { ...j("Tres", "C", "m21", 3, "Pilar"), equipoActual: undefined },
+  ];
+  test("por equipo", () =>
+    assert.deepEqual(filtrarJugadores(conEquipo, { division: "", puesto: "", texto: "", equipo: "mayores-primera" }).map((x) => x.apellido), ["Uno"]));
+  test("Mayores sin asignar (excluye otras divisiones)", () =>
+    assert.deepEqual(filtrarJugadores(conEquipo, { division: "", puesto: "", texto: "", equipo: "sin-equipo" }).map((x) => x.apellido), ["Dos"]));
+});

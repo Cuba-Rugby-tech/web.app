@@ -3,6 +3,7 @@
 import { collection, doc, getDoc, getDocs } from "firebase/firestore";
 import { useEffect, useState } from "react";
 
+import { EQUIPOS_MAYORES } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { edad, textoPuesto } from "@/lib/plantel";
 import type { Jugador } from "@/lib/types";
@@ -101,6 +102,8 @@ export function FichaJugador({ jugador, onCerrar }: { jugador: Jugador; onCerrar
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest text-neutral-500">
               {jugador.divisionActual.toUpperCase()}
+              {jugador.divisionActual === "mayores" &&
+                ` · ${EQUIPOS_MAYORES.find((e) => e.id === jugador.equipoActual)?.nombre ?? "Sin equipo"}`}
             </p>
             <h2 className="text-2xl font-bold text-cuba-azul">
               {jugador.apellido}, {jugador.nombre}

@@ -9,7 +9,7 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test:rules": "firebase emulators:exec --only firestore --project demo-cuba-rugby \"node --test tests/firestore.rules.test.mjs\"",
-    "test:unit": "node --test tests/bduar.test.mjs tests/plantel.test.mjs tests/usuarios.test.mjs"
+    "test:unit": "node --test tests/bduar.test.mjs tests/plantel.test.mjs tests/usuarios.test.mjs tests/equipos.test.mjs"
   },
   "dependencies": {
     "firebase": "^13.2.0",

@@ -63,6 +63,22 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/jugadores/$(jugadorId)).data.divisionActual;
     }
 
+    // Temporada en curso: actualizar cada año (debe coincidir con TEMPORADA_ACTUAL en src/lib/estructura.ts)
+    function temporadaActual() {
+      return '2026';
+    }
+
+    // Asignan equipos de Mayores: admin, coordinación y staff de Mayores
+    function puedeAsignarEquipo() {
+      return esAdmin() || rol() == 'coordinacion' || esStaffDe('mayores');
+    }
+
+    // null = sin asignar; si no, debe existir en la temporada actual
+    function equipoValido(equipoId) {
+      return equipoId == null
+        || exists(/databases/$(database)/documents/temporadas/$(temporadaActual())/equipos/$(equipoId));
+    }
+
     function soloCambia(campos) {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campos);
     }
@@ -156,11 +172,16 @@ service cloud.firestore {
 
       allow create, delete: if esAdmin();
 
-      // El jugador solo puede vincular su cuenta (campo uid)
+      // El jugador solo puede vincular su cuenta (campo uid).
+      // Coordinación y staff de Mayores solo pueden asignar el equipo de un jugador de Mayores.
       allow update: if esAdmin()
         || (esElJugador(jugadorId)
             && soloCambia(['uid'])
-            && request.resource.data.uid == request.auth.uid);
+            && request.resource.data.uid == request.auth.uid)
+        || (puedeAsignarEquipo()
+            && resource.data.divisionActual == 'mayores'
+            && soloCambia(['equipoActual'])
+            && equipoValido(request.resource.data.get('equipoActual', null)));
 
       // Datos sensibles
       match /privado/{docId} {
@@ -181,6 +202,12 @@ service cloud.firestore {
           || esElJugador(jugadorId)
           || esStaffDe(divisionDe(jugadorId));
         allow write: if esAdmin();
+        // Equipo de la temporada en curso (mismo criterio que equipoActual)
+        allow update: if anio == temporadaActual()
+          && puedeAsignarEquipo()
+          && divisionDe(jugadorId) == 'mayores'
+          && soloCambia(['equipoId'])
+          && equipoValido(request.resource.data.get('equipoId', null));
       }
 
       // Mediciones corporales (dato de salud; silo Rendimiento)

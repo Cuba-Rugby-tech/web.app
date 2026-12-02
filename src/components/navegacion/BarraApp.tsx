@@ -9,10 +9,14 @@ import { useAuth } from "@/components/auth/AuthProvider";
 export function BarraApp() {
   const sesion = useAuth();
   const ruta = usePathname();
-  const rol = sesion.estado === "conSesion" && sesion.perfil !== "cargando" ? sesion.perfil?.rol : undefined;
+  const perfil = sesion.estado === "conSesion" && sesion.perfil !== "cargando" ? sesion.perfil : null;
+  const rol = perfil?.rol;
+  const armaEquipos =
+    rol === "admin" || rol === "coordinacion" || (rol === "staff" && (perfil?.divisiones ?? []).includes("mayores"));
 
   const links = [
     { href: "/plantel/", texto: "Plantel", visible: rol === "admin" || rol === "coordinacion" || rol === "staff" },
+    { href: "/plantel/equipos/", texto: "Equipos", visible: armaEquipos },
     { href: "/admin/usuarios/", texto: "Usuarios", visible: rol === "admin" },
     { href: "/admin/importar/", texto: "Importar", visible: rol === "admin" },
     { href: "/cuenta/", texto: "Mi cuenta", visible: true },
@@ -23,7 +27,7 @@ export function BarraApp() {
       <div className="h-2 bg-cuba-azul" />
       <div className="h-1 bg-cuba-negro" />
       <nav className="border-b border-neutral-200">
-        <div className="mx-auto flex max-w-6xl items-center gap-1 px-4 py-2">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-1 px-4 py-2">
           <Link href="/" className="mr-3 font-bold text-cuba-azul">
             Rugby CUBA
           </Link>

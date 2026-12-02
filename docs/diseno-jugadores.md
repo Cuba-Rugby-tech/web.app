@@ -66,6 +66,7 @@ importaciones/{id}              registro de cada importación (auditoría)
 | esReferee | boolean | Jug/Ref |
 | activo | boolean | |
 | uid | string? | se completa cuando el jugador entra a la app |
+| equipoActual | string \| null | solo Mayores: equipo habitual en la temporada actual (ej.: `mayores-primera`) |
 
 ### `jugadores/{documento}/privado/datos`
 
@@ -87,7 +88,14 @@ Registro inmutable de cada importación: `fecha`, `archivo`, `uid` y `email` del
 
 ### `jugadores/{documento}/temporadas/{anio}`
 
-`divisionId` del jugador en esa temporada (historial de categorías).
+`divisionId` del jugador en esa temporada (historial de categorías) y, en Mayores, `equipoId`.
+
+### Equipos de Mayores
+
+- Pantalla `/plantel/equipos/`: columnas por equipo (Primera, Intermedia, Pre A, Pre B, Pre C, Sin asignar) con resumen forwards/backs; se mueve con un selector y se guarda todo junto.
+- Asignan: admin, coordinación y staff de Mayores. Las reglas solo permiten cambiar `equipoActual` / `equipoId`, en jugadores de Mayores y con un equipo que exista en la temporada actual.
+- Sin historial de cambios por ahora.
+- ⚠️ Cambio de temporada: actualizar `TEMPORADA_ACTUAL` (`src/lib/estructura.ts`) y `temporadaActual()` (`firestore.rules`).
 
 ### `invitaciones/{email}`
 
