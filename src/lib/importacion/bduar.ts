@@ -35,6 +35,7 @@ export interface FilaNormalizada {
   jugador: JugadorImportado | null;
   privado: PrivadoImportado | null;
   medicion: MedicionImportada | null;
+  emailCompartido: boolean; // el email lo usa más de un jugador: no se crea invitación
   errores: string[]; // bloquean la importación de la fila
   advertencias: string[]; // se importa igual, pero conviene revisar
 }
@@ -174,7 +175,7 @@ export function normalizarFila(f: FilaBDUAR, fila: number): FilaNormalizada {
   if (!texto(f["Tel.Emergencia"])) advertencias.push("Sin teléfono de emergencia");
 
   if (errores.length > 0 || !doc || !division) {
-    return { fila, jugador: null, privado: null, medicion: null, errores, advertencias };
+    return { fila, jugador: null, privado: null, medicion: null, emailCompartido: false, errores, advertencias };
   }
 
   const puesto = normalizarPuesto(f["Puesto"]);
@@ -201,6 +202,7 @@ export function normalizarFila(f: FilaBDUAR, fila: number): FilaNormalizada {
       ultimoFichajeUAR: texto(f["Ult.fichaje"]),
     },
     medicion: { pesoKg: peso.valor, estaturaM: estatura.valor },
+    emailCompartido: false,
     errores,
     advertencias,
   };
@@ -223,6 +225,7 @@ export function normalizarFilas(filas: FilaBDUAR[]): FilaNormalizada[] {
       r.errores.push("Documento repetido en el archivo");
     }
     if (r.privado?.email && (porEmail.get(r.privado.email) ?? 0) > 1) {
+      r.emailCompartido = true;
       r.advertencias.push("Email compartido con otro jugador: no se creará invitación");
     }
   }

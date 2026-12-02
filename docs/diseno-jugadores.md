@@ -23,8 +23,10 @@ temporadas/{anio}               ej.: 2026
   └ equipos/{equipoId}          división + nombre
 jugadores/{documento}           datos básicos
   ├ privado/datos               datos sensibles
-  └ temporadas/{anio}           división del jugador en esa temporada
+  ├ temporadas/{anio}           división del jugador en esa temporada
+  └ mediciones/{id}             peso y estatura (silo Rendimiento)
 invitaciones/{email}            vincula el login con su jugador
+importaciones/{id}              registro de cada importación (auditoría)
 ```
 
 ### `users/{uid}`
@@ -76,7 +78,11 @@ invitaciones/{email}            vincula el login con su jugador
 | consentimiento | {fecha, version}? | se registra en la app |
 | union, club, ultimoFichajeUAR | string | Union, Club, Ult.fichaje |
 
-El **peso y la estatura** de BD.UAR se guardan como primera medición del silo Rendimiento (datos corporales), no en el jugador.
+El **peso y la estatura** de BD.UAR se guardan como primera medición del silo Rendimiento (datos corporales), no en el jugador: `jugadores/{documento}/mediciones/bduar-{anio}` con `pesoKg`, `estaturaM`, `fuente: "BD.UAR"`, `temporada`, `fecha`.
+
+### `importaciones/{id}`
+
+Registro inmutable de cada importación: `fecha`, `archivo`, `uid` y `email` del admin, `temporada`, `totales` (filas, nuevos, actualizados, sin cambios, errores, invitaciones). Solo admins lo crean y lo leen; nadie lo modifica.
 
 ### `jugadores/{documento}/temporadas/{anio}`
 
@@ -119,7 +125,10 @@ Página de admin, todo en el navegador (sin servidor):
    - Categoría → `divisionId`.
    - Emails en minúsculas; textos sin espacios sobrantes.
 3. Vista previa por documento: **nuevos / actualizados / sin cambios / con errores**.
-4. Al confirmar se escriben jugadores, `privado`, temporada, invitaciones y la medición inicial.
+4. Al confirmar se escriben divisiones, temporada y equipos de Mayores, jugadores, `privado`, temporada del jugador, invitaciones, la medición inicial y el registro de la importación.
+   - Se escribe con `merge`: no se pisan campos que no vienen de BD.UAR (uid, contacto de emergencia, consentimiento).
+   - Los jugadores que no están en el archivo no se tocan (no hay bajas automáticas).
+   - No se crea invitación si el email está compartido entre jugadores.
 5. Se puede repetir con cada exportación nueva sin duplicar.
 
 ## Pendientes

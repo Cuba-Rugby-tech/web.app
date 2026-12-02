@@ -150,6 +150,21 @@ service cloud.firestore {
           || esStaffDe(divisionDe(jugadorId));
         allow write: if esAdmin();
       }
+
+      // Mediciones corporales (dato de salud; silo Rendimiento)
+      match /mediciones/{medicionId} {
+        allow read: if veTodo()
+          || esElJugador(jugadorId)
+          || esStaffDe(divisionDe(jugadorId));
+        allow write: if esAdmin();
+      }
+    }
+
+    // ---------- Registro de importaciones (auditoría) ----------
+
+    match /importaciones/{importacionId} {
+      allow read, create: if esAdmin();
+      allow update, delete: if false;
     }
 
     // ---------- Invitaciones (no envían mails: regla de oro) ----------

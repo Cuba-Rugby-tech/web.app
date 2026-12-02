@@ -8,7 +8,7 @@ import {
   assertSucceeds,
   initializeTestEnvironment,
 } from "@firebase/rules-unit-testing";
-import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
+import { collection, doc, getDoc, serverTimestamp, setDoc, updateDoc, writeBatch } from "firebase/firestore";
 
 let env;
 
@@ -151,6 +151,63 @@ describe("jugadores", () => {
     const ref = doc(db(JUG), "jugadores", "11111111");
     await assertSucceeds(updateDoc(ref, { uid: JUG.uid }));
     await assertFails(updateDoc(ref, { divisionActual: "m18" }));
+  });
+});
+
+describe("mediciones e importaciones", () => {
+  test("mediciones: jugador ve las suyas, staff de otra división no, solo admin escribe", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const d = ctx.firestore();
+      await setDoc(doc(d, "jugadores", "11111111", "mediciones", "m1"), { pesoKg: 90 });
+      await setDoc(doc(d, "jugadores", "22222222", "mediciones", "m1"), { pesoKg: 80 });
+    });
+    await assertSucceeds(getDoc(doc(db(JUG), "jugadores", "11111111", "mediciones", "m1")));
+    await assertFails(getDoc(doc(db(JUG), "jugadores", "22222222", "mediciones", "m1")));
+    await assertSucceeds(getDoc(doc(db(STAFF), "jugadores", "11111111", "mediciones", "m1")));
+    await assertFails(getDoc(doc(db(STAFF), "jugadores", "22222222", "mediciones", "m1")));
+    await assertFails(setDoc(doc(db(JUG), "jugadores", "11111111", "mediciones", "m2"), { pesoKg: 1 }));
+    await assertSucceeds(setDoc(doc(db(ADMIN), "jugadores", "11111111", "mediciones", "m2"), { pesoKg: 91 }));
+  });
+
+  test("importaciones: solo admin crea y lee; nadie modifica", async () => {
+    await assertFails(setDoc(doc(db(COORD), "importaciones", "i1"), { archivo: "x" }));
+    await assertSucceeds(setDoc(doc(db(ADMIN), "importaciones", "i1"), { archivo: "x" }));
+    await assertSucceeds(getDoc(doc(db(ADMIN), "importaciones", "i1")));
+    await assertFails(getDoc(doc(db(STAFF), "importaciones", "i1")));
+    await assertFails(updateDoc(doc(db(ADMIN), "importaciones", "i1"), { archivo: "y" }));
+  });
+});
+
+describe("importación completa", () => {
+  test("admin guarda todo en un lote (como la página de importación)", async () => {
+    const d = db(ADMIN);
+    const b = writeBatch(d);
+    b.set(doc(d, "divisiones", "m22"), { nombre: "M22", orden: 2 }, { merge: true });
+    b.set(doc(d, "temporadas", "2026"), { anio: 2026, activa: true }, { merge: true });
+    b.set(doc(d, "temporadas", "2026", "equipos", "mayores-primera"), { divisionId: "mayores", nombre: "Primera" }, { merge: true });
+    b.set(doc(d, "jugadores", "55555555"), { apellido: "Cinco", nombre: "Test", divisionActual: "mayores", activo: true }, { merge: true });
+    b.set(doc(d, "jugadores", "55555555", "privado", "datos"), { email: "cinco@ejemplo.com" }, { merge: true });
+    b.set(doc(d, "jugadores", "55555555", "temporadas", "2026"), { divisionId: "mayores" }, { merge: true });
+    b.set(doc(d, "jugadores", "55555555", "mediciones", "bduar-2026"), { pesoKg: 90, fecha: serverTimestamp() }, { merge: true });
+    b.set(doc(d, "invitaciones", "cinco@ejemplo.com"), { jugadorId: "55555555", creada: serverTimestamp() }, { merge: true });
+    b.set(doc(collection(d, "importaciones")), { archivo: "x.xls", fecha: serverTimestamp() });
+    await assertSucceeds(b.commit());
+  });
+
+  test("merge no pisa lo que cargó el jugador", async () => {
+    await updateDoc(doc(db(JUG), "jugadores", "11111111", "privado", "datos"), {
+      contactoEmergencia: { nombre: "M", telefono: "1", vinculo: "madre" },
+    });
+    await setDoc(doc(db(ADMIN), "jugadores", "11111111", "privado", "datos"), { celular: "999" }, { merge: true });
+    const snap = await getDoc(doc(db(ADMIN), "jugadores", "11111111", "privado", "datos"));
+    if (!snap.data().contactoEmergencia) throw new Error("se perdió el contacto de emergencia");
+  });
+
+  test("un staff no puede importar", async () => {
+    const d = db(STAFF);
+    const b = writeBatch(d);
+    b.set(doc(d, "jugadores", "66666666"), { apellido: "X", divisionActual: "mayores" });
+    await assertFails(b.commit());
   });
 });
 
