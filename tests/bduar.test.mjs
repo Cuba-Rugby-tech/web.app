@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
 import {
+  capitalizarNombre,
   comparar,
   divisionDesdeCategoria,
   normalizarDocumento,
@@ -16,7 +17,7 @@ import {
 } from "../src/lib/importacion/bduar.ts";
 
 const filaBase = {
-  Union: "URBA", Club: "C.U.B.A.", Documento: "12345678", Apellido: " Pérez ", Nombre: "Juan",
+  Union: "URBA", Club: "C.U.B.A.", Documento: "12345678", Apellido: " PÉREZ ", Nombre: "juan",
   "Fecha Nac.": "2000-01-31", "Jug/Ref": "Jugador", Categoria: "Mayores", Sexo: "M",
   "O.Social": "OSDE 123 456", Peso: "95kg", Estatura: "1,88", Puesto: "12 - Centro",
   Email: "Juan.Perez@Ejemplo.com", "Tel.Emergencia": "", Celular: "11 2233-4455", "Ult.fichaje": "2026",
@@ -65,6 +66,21 @@ describe("estatura (en metros)", () => {
   });
 });
 
+describe("nombres", () => {
+  for (const [entrada, esperado] of [
+    ["ACRICH PERALTA ALVEAR", "Acrich Peralta Alvear"],
+    ["nicanor", "Nicanor"],
+    ["  juan   MARTÍN ", "Juan Martín"],
+    ["DE LA FUENTE", "De la Fuente"],
+    ["garcía del río", "García del Río"],
+    ["o'farrell", "O'Farrell"],
+    ["pérez-alvear", "Pérez-Alvear"],
+    ["ÑANCO", "Ñanco"],
+  ]) {
+    test(`"${entrada}" → "${esperado}"`, () => assert.equal(capitalizarNombre(entrada), esperado));
+  }
+});
+
 describe("otros campos", () => {
   test("puesto", () => {
     assert.deepEqual(normalizarPuesto("12 - Centro"), { numero: 12, nombre: "Centro" });
@@ -93,6 +109,7 @@ describe("fila completa", () => {
     assert.equal(r.errores.length, 0);
     assert.equal(r.jugador.id, "12345678");
     assert.equal(r.jugador.apellido, "Pérez");
+    assert.equal(r.jugador.nombre, "Juan");
     assert.equal(r.jugador.divisionActual, "mayores");
     assert.equal(r.privado.email, "juan.perez@ejemplo.com");
     assert.equal(r.privado.celular, "1122334455");

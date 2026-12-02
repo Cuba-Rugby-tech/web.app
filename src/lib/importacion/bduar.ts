@@ -89,6 +89,24 @@ export function normalizarEstatura(valor: unknown): { valor: number | null; adve
   return { valor: Math.round(metros * 100) / 100 };
 }
 
+// ---------- Nombres ----------
+
+// Partículas que van en minúscula salvo al inicio (ej.: "Juan de la Fuente")
+const PARTICULAS = new Set(["de", "del", "la", "las", "los", "y", "e", "da", "di", "van", "von"]);
+
+// "ACRICH PERALTA alvear" → "Acrich Peralta Alvear"; respeta guiones y apóstrofos (O'Farrell, Pérez-Alvear)
+export function capitalizarNombre(valor: unknown): string {
+  return texto(valor)
+    .toLocaleLowerCase("es")
+    .split(" ")
+    .map((palabra, i) =>
+      i > 0 && PARTICULAS.has(palabra)
+        ? palabra
+        : palabra.replace(/(^|[-'’])(\p{L})/gu, (_, sep: string, letra: string) => sep + letra.toLocaleUpperCase("es")),
+    )
+    .join(" ");
+}
+
 // ---------- Otros campos ----------
 
 export function normalizarPuesto(valor: unknown): { numero: number | null; nombre: string } {
@@ -134,8 +152,8 @@ export function normalizarFila(f: FilaBDUAR, fila: number): FilaNormalizada {
   const doc = normalizarDocumento(f["Documento"]);
   if (!doc) errores.push(`Documento inválido (${texto(f["Documento"]) || "vacío"})`);
 
-  const apellido = texto(f["Apellido"]);
-  const nombre = texto(f["Nombre"]);
+  const apellido = capitalizarNombre(f["Apellido"]);
+  const nombre = capitalizarNombre(f["Nombre"]);
   if (!apellido) errores.push("Falta apellido");
   if (!nombre) errores.push("Falta nombre");
 
