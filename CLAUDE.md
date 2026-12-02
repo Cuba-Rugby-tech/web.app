@@ -44,8 +44,9 @@ Identidad, escudo y colores del club en `docs/marca.md`. Escudo en `public/brand
 - `npm run lint` — ESLint
 - `npm run typecheck` — TypeScript sin emitir
 - `npm run build` — build de producción
+- `npm run test:rules` — tests de `firestore.rules` en el emulador (requiere Java)
 
-Antes de dar una tarea por terminada: `npm run lint && npm run typecheck`.
+Antes de dar una tarea por terminada: `npm run lint && npm run typecheck`. Si se tocó `firestore.rules`, también `npm run test:rules` (y agregar tests para lo nuevo).
 
 ## Estructura
 

@@ -33,9 +33,6 @@ En GitHub → repo → Settings → Secrets and variables → Actions:
 
 ## Reglas de Firestore
 
-Se despliegan a mano con la CLI de Firebase:
+Se testean con `npm run test:rules` (emulador, requiere Java). El CI también los corre en cada PR.
 
-```bash
-npx firebase-tools login
-npx firebase-tools deploy --only firestore:rules
-```
+Se publican **a mano** (no hay deploy automático de reglas): Firebase Console → Firestore Database → **Reglas** → pegar el contenido de `firestore.rules` → **Publicar**.

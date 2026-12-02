@@ -1,12 +1,162 @@
 rules_version = '2';
 
-// Reglas de seguridad de Firestore.
-// Por defecto se deniega todo; cada colección se habilita explícitamente
-// según los roles definidos en docs/roadmap.md (jugador, staff, coordinación, admin).
+// Security Rules de Firestore — silo Jugadores (ver docs/diseno-jugadores.md).
+// No hay servidor: estas reglas son la única barrera de seguridad.
+// Todo lo que no está permitido explícitamente queda denegado.
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if false;
+
+    // ---------- Helpers ----------
+
+    function logueado() {
+      return request.auth != null;
+    }
+
+    function emailVerificado() {
+      return logueado() && request.auth.token.email_verified == true;
+    }
+
+    function miEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    // Admins iniciales: pueden crear su propio perfil de admin la primera vez.
+    function esAdminSemilla() {
+      return emailVerificado()
+        && miEmail() in ['sebastian.echavarria@cuba.org.ar', 'diegocamps@cuba.org.ar'];
+    }
+
+    function rutaPerfil() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    function tienePerfil() {
+      return logueado() && exists(rutaPerfil());
+    }
+
+    function perfil() {
+      return get(rutaPerfil()).data;
+    }
+
+    function rol() {
+      return tienePerfil() ? perfil().rol : null;
+    }
+
+    function esAdmin() {
+      return rol() == 'admin';
+    }
+
+    // Admin y coordinación ven todo
+    function veTodo() {
+      return rol() in ['admin', 'coordinacion'];
+    }
+
+    function esStaffDe(divisionId) {
+      return rol() == 'staff' && divisionId in perfil().get('divisiones', []);
+    }
+
+    function esElJugador(jugadorId) {
+      return rol() == 'jugador' && perfil().get('jugadorId', '') == jugadorId;
+    }
+
+    function divisionDe(jugadorId) {
+      return get(/databases/$(database)/documents/jugadores/$(jugadorId)).data.divisionActual;
+    }
+
+    function soloCambia(campos) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campos);
+    }
+
+    // ---------- Usuarios ----------
+
+    match /users/{uid} {
+      allow read: if (logueado() && request.auth.uid == uid) || veTodo();
+
+      allow create: if esAdmin() || (
+        logueado() && request.auth.uid == uid
+        && request.resource.data.email == miEmail()
+        && (
+          // 1) Admin inicial
+          (esAdminSemilla()
+            && request.resource.data.rol == 'admin'
+            && request.resource.data.keys().hasOnly(['email', 'nombre', 'rol']))
+          ||
+          // 2) Jugador con invitación a su email
+          (emailVerificado()
+            && request.resource.data.rol == 'jugador'
+            && request.resource.data.keys().hasOnly(['email', 'nombre', 'rol', 'jugadorId'])
+            && exists(/databases/$(database)/documents/invitaciones/$(miEmail()))
+            && get(/databases/$(database)/documents/invitaciones/$(miEmail())).data.jugadorId
+                 == request.resource.data.jugadorId)
+        )
+      );
+
+      // El rol solo lo cambia un admin; el usuario solo puede cambiar su nombre
+      allow update: if esAdmin()
+        || (logueado() && request.auth.uid == uid && soloCambia(['nombre']));
+
+      allow delete: if esAdmin();
+    }
+
+    // ---------- Estructura ----------
+
+    match /divisiones/{divisionId} {
+      allow read: if tienePerfil();
+      allow write: if esAdmin();
+    }
+
+    match /temporadas/{anio} {
+      allow read: if tienePerfil();
+      allow write: if esAdmin();
+
+      match /equipos/{equipoId} {
+        allow read: if tienePerfil();
+        allow write: if esAdmin();
+      }
+    }
+
+    // ---------- Jugadores ----------
+
+    match /jugadores/{jugadorId} {
+      allow read: if veTodo()
+        || esElJugador(jugadorId)
+        || esStaffDe(resource.data.divisionActual);
+
+      allow create, delete: if esAdmin();
+
+      // El jugador solo puede vincular su cuenta (campo uid)
+      allow update: if esAdmin()
+        || (esElJugador(jugadorId)
+            && soloCambia(['uid'])
+            && request.resource.data.uid == request.auth.uid);
+
+      // Datos sensibles
+      match /privado/{docId} {
+        allow read: if veTodo()
+          || esElJugador(jugadorId)
+          || esStaffDe(divisionDe(jugadorId));
+
+        allow create, delete: if esAdmin();
+
+        allow update: if esAdmin()
+          || (esElJugador(jugadorId)
+              && soloCambia(['celular', 'contactoEmergencia', 'consentimiento']));
+      }
+
+      // División del jugador por temporada
+      match /temporadas/{anio} {
+        allow read: if veTodo()
+          || esElJugador(jugadorId)
+          || esStaffDe(divisionDe(jugadorId));
+        allow write: if esAdmin();
+      }
+    }
+
+    // ---------- Invitaciones (no envían mails: regla de oro) ----------
+
+    match /invitaciones/{email} {
+      allow read: if esAdmin() || (emailVerificado() && email == miEmail());
+      allow write: if esAdmin();
     }
   }
 }
