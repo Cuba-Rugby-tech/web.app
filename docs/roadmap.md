@@ -68,7 +68,7 @@ Información individual de cada jugador para seguir su desarrollo. **El mapa com
 
 | Módulo | Qué registra | KPIs | Carga | Estado |
 | ------ | ------------ | ---- | ----- | ------ |
-| Presentismo | Sesiones de entrenamiento y asistencia | % asistencia por jugador / división / mes | Jugador (push), valida staff | Idea |
+| Presentismo | Sesiones de entrenamiento y asistencia | % asistencia por jugador / división / mes | Staff toma lista (etapa 1) | En desarrollo |
 | Lesiones | Tipo, zona, gravedad, contexto, fecha de alta | Cantidad y tipo; días de baja; lesiones por división | Jugador, completa/valida staff | Idea |
 | Datos corporales | Peso, estatura y otras mediciones periódicas | Evolución por jugador; promedios por división | Jugador (push periódico) | Idea |
 | Nutrición | Datos nutricionales (a definir) | A definir | A definir | Idea |
@@ -117,4 +117,5 @@ Rendimiento colectivo por equipo y partido.
 - **Estados:** Presente · Ausente · Ausente justificado. La justificada es solo informativa y **cuenta como falta**.
 - **% de asistencia = presentes ÷ sesiones.** Sin tipos de sesión.
 - En el **Plantel** se toma una sola lista para todos los equipos.
+- **Datos:** `sesiones/{division}_{fecha}_{hora}` (asistencia por jugador + totales de la sesión) y `presentismoTotales/{temporada}_{division}` (totales precalculados por jugador y mes, para los KPIs).
 - **Etapa 2 (en pausa por la regla de oro):** QR en el vestuario de M17 en adelante, el jugador da su presente y responde una mini encuesta (martes: "¿cómo terminaste el partido?"; jueves: "¿cómo llegás al sábado?") con 😀 Estoy bien · 😐 Tocado · 😣 No estoy (+ zona del cuerpo). Requiere login de jugadores con Google.

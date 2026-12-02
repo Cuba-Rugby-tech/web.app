@@ -45,7 +45,7 @@ const SECCIONES: Seccion[] = [
   {
     titulo: "Rendimiento",
     items: [
-      { texto: "Presentismo", icono: "presentismo", visible: esStaffOMas },
+      { href: "/presentismo/", texto: "Presentismo", icono: "presentismo", visible: esStaffOMas },
       { texto: "Tests físicos", icono: "tests", visible: esStaffOMas },
       { texto: "Composición corporal", icono: "composicion", visible: esStaffOMas },
       { texto: "Lesiones", icono: "lesiones", visible: esStaffOMas },
