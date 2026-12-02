@@ -92,7 +92,8 @@ Registro inmutable de cada importación: `fecha`, `archivo`, `uid` y `email` del
 
 ### Equipos de Mayores
 
-- Pantalla `/plantel/equipos/`: columnas por equipo (Primera, Intermedia, Pre A, Pre B, Pre C, Sin asignar) con resumen forwards/backs; se mueve con un selector y se guarda todo junto.
+- Pantalla `/plantel/equipos/`: "Sin asignar" a la izquierda y una columna por equipo (Primera, Intermedia, Pre A, Pre B, Pre C) con resumen forwards/backs. Se mueve **arrastrando** la tarjeta (escritorio) o con el menú de la tarjeta (celular).
+- **Autoguardado** activado por defecto: guarda 1 s después del último cambio. Se puede apagar (preferencia guardada en el navegador) y vuelve el guardado manual con "Guardar cambios" / "Descartar". Ante un error, pasa a modo manual.
 - Asignan: admin, coordinación y staff de Mayores. Las reglas solo permiten cambiar `equipoActual` / `equipoId`, en jugadores de Mayores y con un equipo que exista en la temporada actual.
 - Sin historial de cambios por ahora.
 - ⚠️ Cambio de temporada: actualizar `TEMPORADA_ACTUAL` (`src/lib/estructura.ts`) y `temporadaActual()` (`firestore.rules`).

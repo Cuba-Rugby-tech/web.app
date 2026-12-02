@@ -13,8 +13,11 @@ import { getDb } from "@/lib/firebase/client";
 import { filtrarJugadores, PRIMERA_LINEA, textoPuesto } from "@/lib/plantel";
 import type { Jugador } from "@/lib/types";
 
-const COLUMNAS = [...EQUIPOS_MAYORES.map((e) => ({ id: e.id, nombre: e.nombre })), { id: SIN_EQUIPO, nombre: "Sin asignar" }];
+const COLUMNAS = [{ id: SIN_EQUIPO, nombre: "Sin asignar" }, ...EQUIPOS_MAYORES.map((e) => ({ id: e.id, nombre: e.nombre }))];
 const MAX_POR_LOTE = 100;
+const TIPO_ARRASTRE = "application/x-cuba-jugador";
+const CLAVE_AUTOGUARDADO = "equipos.autoguardado";
+const DEMORA_AUTOGUARDADO_MS = 1000;
 
 export default function EquiposPage() {
   const sesion = useAuth();
@@ -31,6 +34,16 @@ export default function EquiposPage() {
   const [puesto, setPuesto] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [mensaje, setMensaje] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
+  const [ultimoGuardado, setUltimoGuardado] = useState<Date | null>(null);
+  // Autoguardado activado por defecto; la preferencia se recuerda en este navegador
+  const [autoguardado, setAutoguardado] = useState(true);
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(CLAVE_AUTOGUARDADO) === "0") setAutoguardado(false);
+    } catch {
+      // sin almacenamiento local
+    }
+  }, []);
   const [seleccionado, setSeleccionado] = useState<Jugador | null>(null);
   const cerrarFicha = useCallback(() => setSeleccionado(null), []);
 
@@ -66,33 +79,153 @@ export default function EquiposPage() {
     [filtrados, cambios],
   );
 
+  // Arrastrar y soltar (escritorio). En celular se usa el menú de cada tarjeta.
+  const [arrastrando, setArrastrando] = useState<string | null>(null);
+  const [destinoActivo, setDestinoActivo] = useState<string | null>(null);
+
+  function soltar(destino: string, e: React.DragEvent) {
+    e.preventDefault();
+    const id = e.dataTransfer.getData(TIPO_ARRASTRE);
+    const j = jugadores?.find((x) => x.id === id);
+    if (j) mover(j, destino);
+    setArrastrando(null);
+    setDestinoActivo(null);
+  }
+
+  function columna(col: { id: string; nombre: string }) {
+    const lista = grupos[col.id] ?? [];
+    const r = resumenPuestos(lista);
+    const activo = destinoActivo === col.id;
+    return (
+      <section
+        key={col.id}
+        onDragOver={(e) => {
+          if (!e.dataTransfer.types.includes(TIPO_ARRASTRE)) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "move";
+          if (destinoActivo !== col.id) setDestinoActivo(col.id);
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node)) setDestinoActivo(null);
+        }}
+        onDrop={(e) => soltar(col.id, e)}
+        className={`flex min-h-40 flex-col overflow-hidden rounded-2xl border bg-superficie transition ${
+          activo ? "border-acento ring-2 ring-acento/50" : "border-borde"
+        }`}
+      >
+        <header
+          className={`border-b-2 px-3 py-2 ${col.id === SIN_EQUIPO ? "border-borde bg-superficie-alta" : "border-acento bg-cuba-azul"}`}
+        >
+          <p className="titulo text-texto">
+            {col.nombre} · {lista.length}
+          </p>
+          <p className="text-xs text-suave">
+            {r.forwards} forwards · {r.backs} backs{r.sinPuesto ? ` · ${r.sinPuesto} s/puesto` : ""}
+          </p>
+        </header>
+        <ul className="flex-1 space-y-2 p-2">
+          {lista.map((j) => {
+            const cambiado = cambios.has(j.id);
+            return (
+              <li
+                key={j.id}
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.setData(TIPO_ARRASTRE, j.id);
+                  e.dataTransfer.effectAllowed = "move";
+                  setArrastrando(j.id);
+                }}
+                onDragEnd={() => {
+                  setArrastrando(null);
+                  setDestinoActivo(null);
+                }}
+                className={`cursor-grab rounded-xl border bg-panel p-2 active:cursor-grabbing ${
+                  arrastrando === j.id ? "opacity-40" : ""
+                } ${cambiado ? "border-amber-400 ring-1 ring-amber-300/60" : "border-borde"}`}
+              >
+                <button onClick={() => setSeleccionado(j)} className="block w-full text-left">
+                  <span className="block text-sm font-medium text-texto">
+                    {j.apellido}, {j.nombre}
+                  </span>
+                  <span className="block text-xs text-tenue">{textoPuesto(j)}</span>
+                </button>
+                <select
+                  value={col.id}
+                  onChange={(e) => mover(j, e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-borde px-1 py-0.5 text-xs"
+                  aria-label={`Equipo de ${j.apellido}`}
+                >
+                  {COLUMNAS.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.nombre}
+                    </option>
+                  ))}
+                </select>
+              </li>
+            );
+          })}
+          {lista.length === 0 && (
+            <li className="rounded-xl border border-dashed border-borde p-4 text-center text-xs text-tenue">
+              {arrastrando ? "Soltá aquí" : "Sin jugadores"}
+            </li>
+          )}
+        </ul>
+      </section>
+    );
+  }
+
   function mover(j: Jugador, destino: string) {
     setMensaje(null);
     setCambios((c) => registrarCambio(c, j, destino === SIN_EQUIPO ? null : destino));
   }
 
-  async function guardar() {
+  const guardar = useCallback(async () => {
+    const lote = new Map(cambios);
+    if (lote.size === 0) return;
     setGuardando(true);
     setMensaje(null);
     try {
       const db = getDb();
       const temporada = String(TEMPORADA_ACTUAL);
-      const lista = [...cambios.entries()];
+      const lista = [...lote.entries()];
       for (let i = 0; i < lista.length; i += MAX_POR_LOTE / 2) {
-        const lote = writeBatch(db);
+        const batch = writeBatch(db);
         for (const [id, equipo] of lista.slice(i, i + MAX_POR_LOTE / 2)) {
-          lote.update(doc(db, "jugadores", id), { equipoActual: equipo });
-          lote.update(doc(db, "jugadores", id, "temporadas", temporada), { equipoId: equipo });
+          batch.update(doc(db, "jugadores", id), { equipoActual: equipo });
+          batch.update(doc(db, "jugadores", id, "temporadas", temporada), { equipoId: equipo });
         }
-        await lote.commit();
+        await batch.commit();
       }
-      setMensaje({ tipo: "ok", texto: `Guardado: ${lista.length} cambios de equipo.` });
-      setCambios(new Map());
-      await cargar();
+      // Aplicar lo guardado en memoria y quitar solo esos cambios (los nuevos siguen pendientes)
+      setJugadores((js) => js?.map((j) => (lote.has(j.id) ? { ...j, equipoActual: lote.get(j.id) ?? null } : j)) ?? js);
+      setCambios((c) => {
+        const resto = new Map(c);
+        for (const [id, equipo] of lote) if (resto.get(id) === equipo) resto.delete(id);
+        return resto;
+      });
+      setUltimoGuardado(new Date());
+      if (!autoguardado) setMensaje({ tipo: "ok", texto: `Guardado: ${lista.length} cambios de equipo.` });
     } catch (e) {
       setMensaje({ tipo: "error", texto: `No se pudo guardar: ${(e as Error).message}` });
+      setAutoguardado(false); // ante un error, pasa a guardado manual para no reintentar sin fin
     } finally {
       setGuardando(false);
+    }
+  }, [cambios, autoguardado]);
+
+  // Autoguardado: guarda 1 s después del último cambio
+  useEffect(() => {
+    if (!autoguardado || cambios.size === 0 || guardando) return;
+    const t = setTimeout(guardar, DEMORA_AUTOGUARDADO_MS);
+    return () => clearTimeout(t);
+  }, [autoguardado, cambios, guardando, guardar]);
+
+  function cambiarAutoguardado(valor: boolean) {
+    setAutoguardado(valor);
+    try {
+      localStorage.setItem(CLAVE_AUTOGUARDADO, valor ? "1" : "0");
+    } catch {
+      // sin almacenamiento local: se mantiene solo en esta sesión
     }
   }
 
@@ -106,23 +239,51 @@ export default function EquiposPage() {
             <p className="etiqueta mt-1 text-acento">Temporada {TEMPORADA_ACTUAL}</p>
           </div>
           {puedeEditar && jugadores && (
-            <div className="flex items-center gap-2">
-              {cambios.size > 0 && (
-                <button
-                  onClick={() => setCambios(new Map())}
-                  disabled={guardando}
-                  className="rounded-xl border border-borde px-3 py-2 text-sm text-suave hover:bg-superficie"
-                >
-                  Descartar
-                </button>
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="flex cursor-pointer items-center gap-2 text-sm text-suave">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={autoguardado}
+                  onChange={(e) => cambiarAutoguardado(e.target.checked)}
+                  className="peer sr-only"
+                />
+                <span className="relative h-6 w-11 rounded-full bg-superficie-alta transition peer-checked:bg-acento after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-texto after:transition peer-checked:after:translate-x-5" />
+                Autoguardado
+              </label>
+
+              {autoguardado ? (
+                <span className="min-w-28 text-sm" aria-live="polite">
+                  {guardando || cambios.size > 0 ? (
+                    <span className="text-amber-300">Guardando…</span>
+                  ) : ultimoGuardado ? (
+                    <span className="text-green-300">
+                      ✓ Guardado {ultimoGuardado.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" })}
+                    </span>
+                  ) : (
+                    <span className="text-tenue">Sin cambios</span>
+                  )}
+                </span>
+              ) : (
+                <>
+                  {cambios.size > 0 && (
+                    <button
+                      onClick={() => setCambios(new Map())}
+                      disabled={guardando}
+                      className="rounded-xl border border-borde px-3 py-2 text-sm text-suave hover:bg-superficie"
+                    >
+                      Descartar
+                    </button>
+                  )}
+                  <button
+                    onClick={guardar}
+                    disabled={cambios.size === 0 || guardando}
+                    className="etiqueta corte-angulo bg-acento px-5 py-2.5 text-fondo hover:bg-acento/90 disabled:opacity-40"
+                  >
+                    {guardando ? "Guardando…" : `Guardar cambios (${cambios.size})`}
+                  </button>
+                </>
               )}
-              <button
-                onClick={guardar}
-                disabled={cambios.size === 0 || guardando}
-                className="etiqueta corte-angulo bg-acento px-5 py-2.5 text-fondo hover:bg-acento/90 disabled:opacity-40"
-              >
-                {guardando ? "Guardando…" : `Guardar cambios (${cambios.size})`}
-              </button>
             </div>
           )}
         </div>
@@ -168,54 +329,18 @@ export default function EquiposPage() {
               </select>
             </div>
 
-            <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-              {COLUMNAS.map((col) => {
-                const lista = grupos[col.id] ?? [];
-                const r = resumenPuestos(lista);
-                return (
-                  <section key={col.id} className="flex flex-col overflow-hidden rounded-2xl border border-borde bg-superficie">
-                    <header className={`border-b-2 px-3 py-2 ${col.id === SIN_EQUIPO ? "border-borde bg-superficie-alta" : "border-acento bg-cuba-azul"}`}>
-                      <p className="titulo text-texto">
-                        {col.nombre} · {lista.length}
-                      </p>
-                      <p className="text-xs text-suave">
-                        {r.forwards} forwards · {r.backs} backs{r.sinPuesto ? ` · ${r.sinPuesto} s/puesto` : ""}
-                      </p>
-                    </header>
-                    <ul className="flex-1 space-y-2 p-2">
-                      {lista.map((j) => {
-                        const cambiado = cambios.has(j.id);
-                        return (
-                          <li
-                            key={j.id}
-                            className={`rounded-xl border bg-panel p-2 ${cambiado ? "border-amber-400 ring-1 ring-amber-300/60" : "border-borde"}`}
-                          >
-                            <button onClick={() => setSeleccionado(j)} className="block w-full text-left">
-                              <span className="block text-sm font-medium text-texto">
-                                {j.apellido}, {j.nombre}
-                              </span>
-                              <span className="block text-xs text-tenue">{textoPuesto(j)}</span>
-                            </button>
-                            <select
-                              value={col.id}
-                              onChange={(e) => mover(j, e.target.value)}
-                              className="mt-1 w-full rounded-lg border border-borde px-1 py-0.5 text-xs"
-                              aria-label={`Equipo de ${j.apellido}`}
-                            >
-                              {COLUMNAS.map((c) => (
-                                <option key={c.id} value={c.id}>
-                                  {c.nombre}
-                                </option>
-                              ))}
-                            </select>
-                          </li>
-                        );
-                      })}
-                      {lista.length === 0 && <li className="p-2 text-center text-xs text-tenue">Sin jugadores</li>}
-                    </ul>
-                  </section>
-                );
-              })}
+            <p className="mt-4 hidden text-xs text-tenue lg:block">
+              Arrastrá a cada jugador hasta su equipo (o usá el menú de su tarjeta).
+            </p>
+
+            {/* "Sin asignar" a la izquierda; equipos a la derecha */}
+            <div className="mt-3 grid gap-4 lg:grid-cols-[260px_1fr]">
+              <div className="lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)] lg:overflow-y-auto">
+                {columna(COLUMNAS.find((c) => c.id === SIN_EQUIPO)!)}
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+                {COLUMNAS.filter((c) => c.id !== SIN_EQUIPO).map((c) => columna(c))}
+              </div>
             </div>
           </>
         )}
