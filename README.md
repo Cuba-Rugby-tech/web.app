@@ -31,6 +31,14 @@ En GitHub → repo → Settings → Secrets and variables → Actions:
 1. **Variables** (pestaña *Variables*): cargar las 6 `NEXT_PUBLIC_FIREBASE_*` de `.env.example` con los valores de la Web app de Firebase.
 2. **Secret** `FIREBASE_SERVICE_ACCOUNT`: el JSON completo de una service account de Google Cloud (proyecto `cubaglogin`) con los roles *Firebase Hosting Admin*, *API Keys Viewer* y *Cloud Run Viewer*.
 
+## Búsqueda en el directorio de Google (gestión de usuarios)
+
+Configuración única:
+
+1. Google Cloud (`cubaglogin`) → APIs y servicios → Biblioteca → habilitar **People API**.
+2. Google Auth Platform → Acceso a los datos → agregar el permiso `https://www.googleapis.com/auth/directory.readonly`.
+3. Consola de Admin de Workspace → Directorio → Configuración del directorio → **Uso compartido de contactos** activado.
+
 ## Reglas de Firestore
 
 Se testean con `npm run test:rules` (emulador, requiere Java). El CI también los corre en cada PR.
