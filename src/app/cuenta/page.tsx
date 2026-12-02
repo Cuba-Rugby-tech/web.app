@@ -86,6 +86,15 @@ export default function CuentaPage() {
                   </Link>
                 )}
 
+              {sesion.perfil !== "cargando" && sesion.perfil?.rol === "jugador" && (
+                <Link
+                  href="/presentismo/qr/"
+                  className="mt-6 block w-full rounded-xl bg-acento px-4 py-2.5 text-center font-semibold text-fondo hover:bg-acento/90"
+                >
+                  Dar el presente
+                </Link>
+              )}
+
               {sesion.perfil !== "cargando" && sesion.perfil?.rol === "admin" && (
                 <Link
                   href="/admin/importar/"

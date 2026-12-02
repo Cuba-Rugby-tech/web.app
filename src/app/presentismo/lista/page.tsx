@@ -3,17 +3,23 @@
 import { collection, getDocs, query, where } from "firebase/firestore";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useAuth } from "@/components/auth/AuthProvider";
 import { BarraApp } from "@/components/navegacion/BarraApp";
-import { guardarCambios, leerSesion, type Sesion } from "@/components/presentismo/datos";
+import { guardarCambios, leerCheckins, leerSesion, type Checkin, type Sesion } from "@/components/presentismo/datos";
 import { useConfirmar } from "@/components/ui/Confirmacion";
 import { nombreDivision } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { diaISO, nombreDia } from "@/lib/horarios";
 import { filtrarJugadores, textoPuesto } from "@/lib/plantel";
-import { totalesSesion, type Asistencia, type EstadoAsistencia, type MarcaAsistencia } from "@/lib/presentismo";
+import {
+  OPCIONES_ENCUESTA,
+  totalesSesion,
+  type Asistencia,
+  type EstadoAsistencia,
+  type MarcaAsistencia,
+} from "@/lib/presentismo";
 import type { Jugador } from "@/lib/types";
 
 const DEMORA_GUARDADO_MS = 800;
@@ -23,6 +29,24 @@ const BOTONES: { estado: EstadoAsistencia; texto: string; corto: string; activo:
   { estado: "ausente", texto: "Ausente", corto: "✗", activo: "border-red-400 bg-red-500 text-texto" },
   { estado: "justificado", texto: "Justificado", corto: "J", activo: "border-amber-300 bg-amber-400 text-fondo" },
 ];
+
+function MarcaQR({ checkin }: { checkin: Checkin }) {
+  const e = checkin.encuesta && OPCIONES_ENCUESTA.find((o) => o.estado === checkin.encuesta?.estado);
+  const hora = checkin.momento?.toDate().toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  return (
+    <p className="mt-1 flex flex-wrap gap-1.5 text-xs">
+      <span className="rounded-full border border-acento/50 px-2 py-0.5 text-acento">QR{hora ? ` ${hora}` : ""}</span>
+      {e && (
+        <span
+          className={`rounded-full px-2 py-0.5 ${e.estado === "bien" ? "bg-green-500/15 text-green-300" : e.estado === "tocado" ? "bg-amber-400/15 text-amber-200" : "bg-red-500/15 text-red-300"}`}
+        >
+          {e.emoji} {e.texto}
+          {checkin.encuesta?.zona ? ` · ${checkin.encuesta.zona}` : ""}
+        </span>
+      )}
+    </p>
+  );
+}
 
 function Lista() {
   const params = useSearchParams();
@@ -39,6 +63,8 @@ function Lista() {
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [motivoAbierto, setMotivoAbierto] = useState<string | null>(null);
+  const [checkins, setCheckins] = useState<Record<string, Checkin>>({});
+  const checkinsAplicados = useRef(false);
 
   // Cargar sesión y jugadores de la división
   useEffect(() => {
@@ -51,12 +77,28 @@ function Lista() {
         setGuardado(s.asistencia ?? {});
         const snap = await getDocs(query(collection(getDb(), "jugadores"), where("divisionActual", "in", [s.divisionId])));
         setJugadores(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Jugador, "id">) })).filter((j) => j.activo !== false));
+        setCheckins(await leerCheckins(s.id, s.divisionId).catch(() => ({})));
       } catch (e) {
         setError((e as Error).message);
         setSesion(null);
       }
     })();
   }, [listo, id]);
+
+  // Presentes por QR: al abrir la lista se marcan como presentes los que todavía no tienen marca
+  // (el staff los valida; se guardan con el autoguardado y recién ahí cuentan para los KPIs)
+  useEffect(() => {
+    if (checkinsAplicados.current || !jugadores) return;
+    const pendientes = jugadores.filter((j) => checkins[j.id] && !guardado[j.id]);
+    if (Object.keys(checkins).length === 0) return;
+    checkinsAplicados.current = true;
+    if (pendientes.length === 0) return;
+    setCambios((c) => {
+      const sig = new Map(c);
+      for (const j of pendientes) if (!sig.has(j.id)) sig.set(j.id, { estado: "presente" });
+      return sig;
+    });
+  }, [jugadores, checkins, guardado]);
 
   // Estado actual = guardado + cambios pendientes
   const actual: Asistencia = useMemo(() => {
@@ -231,6 +273,7 @@ function Lista() {
                       {j.apellido}, {j.nombre}
                     </p>
                     <p className="text-xs text-tenue">{textoPuesto(j)}</p>
+                    {checkins[j.id] && <MarcaQR checkin={checkins[j.id]} />}
                   </div>
                   <div className="flex gap-1.5" role="group" aria-label={`Asistencia de ${j.apellido}`}>
                     {BOTONES.map((b) => {
