@@ -64,7 +64,9 @@ export default function CuentaPage() {
               <p className="text-sm text-neutral-600">{sesion.user.email}</p>
 
               <div className="mt-4">
-                {sesion.perfil ? (
+                {sesion.perfil === "cargando" ? (
+                  <p className="text-sm text-neutral-500">Verificando acceso…</p>
+                ) : sesion.perfil ? (
                   <span className="inline-block rounded-full bg-cuba-azul px-3 py-1 text-sm font-medium text-cuba-blanco">
                     {NOMBRE_ROL[sesion.perfil.rol]}
                   </span>
