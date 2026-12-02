@@ -29,4 +29,5 @@ export interface Jugador {
   esReferee: boolean;
   activo: boolean;
   uid?: string;
+  equipoActual?: string | null; // solo Mayores: id del equipo en la temporada actual
 }

@@ -211,6 +211,52 @@ describe("gestión de usuarios", () => {
   });
 });
 
+describe("equipos de Mayores", () => {
+  const STAFF_M21 = { uid: "u-staff21", email: "staff21@ejemplo.com" };
+
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const d = ctx.firestore();
+      await setDoc(doc(d, "temporadas", "2026", "equipos", "mayores-primera"), { divisionId: "mayores", nombre: "Primera" });
+      await setDoc(doc(d, "jugadores", "11111111", "temporadas", "2026"), { divisionId: "mayores" });
+      await setDoc(doc(d, "users", STAFF_M21.uid), { email: STAFF_M21.email, nombre: "S21", rol: "staff", divisiones: ["m21"] });
+    });
+  });
+
+  test("coordinación y staff de Mayores asignan equipo", async () => {
+    await assertSucceeds(updateDoc(doc(db(COORD), "jugadores", "11111111"), { equipoActual: "mayores-primera" }));
+    await assertSucceeds(updateDoc(doc(db(STAFF), "jugadores", "11111111"), { equipoActual: null }));
+    await assertSucceeds(updateDoc(doc(db(STAFF), "jugadores", "11111111", "temporadas", "2026"), { equipoId: "mayores-primera" }));
+  });
+
+  test("equipo inexistente → rechazado", async () => {
+    await assertFails(updateDoc(doc(db(COORD), "jugadores", "11111111"), { equipoActual: "mayores-inventado" }));
+  });
+
+  test("no se puede cambiar otro campo al asignar", async () => {
+    await assertFails(updateDoc(doc(db(STAFF), "jugadores", "11111111"), { equipoActual: "mayores-primera", divisionActual: "m21" }));
+  });
+
+  test("staff de otra división no asigna", async () => {
+    await assertFails(updateDoc(doc(db(STAFF_M21), "jugadores", "11111111"), { equipoActual: "mayores-primera" }));
+  });
+
+  test("jugador que no es de Mayores no recibe equipo", async () => {
+    await assertFails(updateDoc(doc(db(COORD), "jugadores", "22222222"), { equipoActual: "mayores-primera" }));
+  });
+
+  test("el jugador no se asigna a sí mismo", async () => {
+    await assertFails(updateDoc(doc(db(JUG), "jugadores", "11111111"), { equipoActual: "mayores-primera" }));
+  });
+
+  test("temporada pasada: solo admin", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "jugadores", "11111111", "temporadas", "2025"), { divisionId: "mayores" });
+    });
+    await assertFails(updateDoc(doc(db(COORD), "jugadores", "11111111", "temporadas", "2025"), { equipoId: "mayores-primera" }));
+  });
+});
+
 describe("listado del plantel", () => {
   test("coordinación lista todos los jugadores", async () => {
     await assertSucceeds(getDocs(query(collection(db(COORD), "jugadores"), where("activo", "==", true))));

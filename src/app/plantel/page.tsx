@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { BarraApp } from "@/components/navegacion/BarraApp";
 import { FichaJugador } from "@/components/plantel/FichaJugador";
-import { DIVISIONES } from "@/lib/estructura";
+import { DIVISIONES, EQUIPOS_MAYORES } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { contarPorDivision, edad, filtrarJugadores, PRIMERA_LINEA, textoPuesto } from "@/lib/plantel";
 import type { Jugador } from "@/lib/types";
@@ -18,6 +18,8 @@ const PUESTOS = [
 ];
 
 const nombreDivision = (id: string) => DIVISIONES.find((d) => d.id === id)?.nombre ?? id.toUpperCase();
+const nombreEquipo = (j: Jugador) =>
+  j.divisionActual !== "mayores" ? "" : (EQUIPOS_MAYORES.find((e) => e.id === j.equipoActual)?.nombre ?? "Sin asignar");
 
 export default function PlantelPage() {
   const sesion = useAuth();
@@ -28,6 +30,7 @@ export default function PlantelPage() {
   const [error, setError] = useState(false);
   const [division, setDivision] = useState("");
   const [puesto, setPuesto] = useState("");
+  const [equipo, setEquipo] = useState("");
   const [texto, setTexto] = useState("");
   const [seleccionado, setSeleccionado] = useState<Jugador | null>(null);
   const cerrarFicha = useCallback(() => setSeleccionado(null), []);
@@ -53,8 +56,8 @@ export default function PlantelPage() {
 
   const conteo = useMemo(() => contarPorDivision(jugadores ?? []), [jugadores]);
   const visibles = useMemo(
-    () => filtrarJugadores(jugadores ?? [], { division, puesto, texto }),
-    [jugadores, division, puesto, texto],
+    () => filtrarJugadores(jugadores ?? [], { division, puesto, texto, equipo }),
+    [jugadores, division, puesto, texto, equipo],
   );
   const divisionesVisibles = DIVISIONES.filter((d) => conteo[d.id]);
 
@@ -100,7 +103,7 @@ export default function PlantelPage() {
             </div>
 
             {/* Filtros */}
-            <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]">
+            <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto_auto]">
               <input
                 type="search"
                 value={texto}
@@ -121,6 +124,20 @@ export default function PlantelPage() {
                   </option>
                 ))}
               </select>
+              <select
+                value={equipo}
+                onChange={(e) => setEquipo(e.target.value)}
+                className="rounded-xl border border-borde bg-superficie px-3 py-2 text-sm"
+                aria-label="Equipo"
+              >
+                <option value="">Todos los equipos</option>
+                {EQUIPOS_MAYORES.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.nombre}
+                  </option>
+                ))}
+                <option value="sin-equipo">Mayores sin asignar</option>
+              </select>
             </div>
 
             <p className="mt-4 text-sm text-tenue">{visibles.length} jugadores</p>
@@ -131,6 +148,7 @@ export default function PlantelPage() {
                 <tr>
                   <th className="py-2 pr-3 font-medium">Apellido y nombre</th>
                   <th className="py-2 pr-3 font-medium">División</th>
+                  <th className="py-2 pr-3 font-medium">Equipo</th>
                   <th className="py-2 pr-3 font-medium">Puesto</th>
                   <th className="py-2 font-medium">Edad</th>
                 </tr>
@@ -146,6 +164,7 @@ export default function PlantelPage() {
                       {j.apellido}, {j.nombre}
                     </td>
                     <td className="py-2 pr-3">{nombreDivision(j.divisionActual)}</td>
+                    <td className="py-2 pr-3">{nombreEquipo(j) || "—"}</td>
                     <td className="py-2 pr-3">{textoPuesto(j)}</td>
                     <td className="py-2">{edad(j.fechaNac) ?? "—"}</td>
                   </tr>
@@ -164,7 +183,8 @@ export default function PlantelPage() {
                       {j.apellido}, {j.nombre}
                     </p>
                     <p className="text-sm text-tenue">
-                      {nombreDivision(j.divisionActual)} · {textoPuesto(j)} · {edad(j.fechaNac) ?? "—"} años
+                      {nombreDivision(j.divisionActual)}
+                      {nombreEquipo(j) ? ` · ${nombreEquipo(j)}` : ""} · {textoPuesto(j)} · {edad(j.fechaNac) ?? "—"} años
                     </p>
                   </button>
                 </li>

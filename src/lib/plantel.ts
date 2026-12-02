@@ -27,6 +27,7 @@ export interface Filtros {
   division: string; // "" = todas
   puesto: string; // "" = todos
   texto: string;
+  equipo?: string; // "" o ausente = todos; "sin-equipo" = Mayores sin asignar
 }
 
 export function filtrarJugadores(jugadores: Jugador[], f: Filtros): Jugador[] {
@@ -34,6 +35,11 @@ export function filtrarJugadores(jugadores: Jugador[], f: Filtros): Jugador[] {
   return jugadores
     .filter((j) => !f.division || j.divisionActual === f.division)
     .filter((j) => !f.puesto || clavePuesto(j) === f.puesto)
+    .filter(
+      (j) =>
+        !f.equipo ||
+        (f.equipo === "sin-equipo" ? j.divisionActual === "mayores" && !j.equipoActual : j.equipoActual === f.equipo),
+    )
     .filter((j) => !q || normalizarBusqueda(`${j.apellido} ${j.nombre}`).includes(q))
     .sort((a, b) => a.apellido.localeCompare(b.apellido, "es") || a.nombre.localeCompare(b.nombre, "es"));
 }
