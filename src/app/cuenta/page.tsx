@@ -7,6 +7,14 @@ import { ingresarConGoogle, salir } from "@/components/auth/acciones";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { NOMBRE_ROL } from "@/lib/types";
 
+const MENSAJES_ERROR: Record<string, string> = {
+  "auth/popup-closed-by-user": "Cerraste la ventana de Google antes de terminar.",
+  "auth/cancelled-popup-request": "Cerraste la ventana de Google antes de terminar.",
+  "auth/popup-blocked": "El navegador bloqueó la ventana de Google. Permití ventanas emergentes para este sitio.",
+  "auth/unauthorized-domain": "Este dominio no está autorizado en Firebase (auth/unauthorized-domain).",
+  "auth/operation-not-allowed": "El ingreso con Google no está habilitado en Firebase (auth/operation-not-allowed).",
+};
+
 export default function CuentaPage() {
   const sesion = useAuth();
   const [error, setError] = useState<string | null>(null);
@@ -15,8 +23,9 @@ export default function CuentaPage() {
     setError(null);
     try {
       await ingresarConGoogle();
-    } catch {
-      setError("No se pudo ingresar. Probá de nuevo.");
+    } catch (e) {
+      const code = (e as { code?: string }).code ?? "desconocido";
+      setError(MENSAJES_ERROR[code] ?? `No se pudo ingresar (${code}). Probá de nuevo.`);
     }
   }
 
