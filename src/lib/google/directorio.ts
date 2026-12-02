@@ -1,5 +1,6 @@
 import { GoogleAuthProvider, reauthenticateWithPopup } from "firebase/auth";
 
+import { DOMINIO_CLUB } from "@/lib/estructura";
 import { getClientAuth } from "@/lib/firebase/client";
 import { mapearPersonas, type PersonaDirectorio } from "@/lib/usuarios";
 
@@ -45,5 +46,5 @@ export async function buscarEnDirectorio(consulta: string): Promise<PersonaDirec
     const detalle = await r.json().catch(() => ({}));
     throw new Error(detalle?.error?.message ?? `Error ${r.status} al buscar en el directorio`);
   }
-  return mapearPersonas(await r.json());
+  return mapearPersonas(await r.json(), DOMINIO_CLUB);
 }

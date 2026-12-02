@@ -10,18 +10,19 @@ describe("directorio", () => {
       people: [
         {
           names: [{ displayName: "Ana Gómez" }],
-          emailAddresses: [{ value: "Ana.Gomez@Ejemplo.com" }],
+          emailAddresses: [{ value: "ana.personal@gmail.com" }, { value: "Ana.Gomez@Club.org.ar" }],
           photos: [{ url: "https://foto/default", default: true }, { url: "https://foto/real" }],
           organizations: [{ title: "Preparadora física", department: "Rugby" }],
         },
         { names: [{ displayName: "Sin email" }] },
+        { names: [{ displayName: "Externo" }], emailAddresses: [{ value: "externo@gmail.com" }] },
       ],
-    });
+    }, "club.org.ar");
     assert.deepEqual(r, [
-      { nombre: "Ana Gómez", email: "ana.gomez@ejemplo.com", foto: "https://foto/real", cargo: "Preparadora física · Rugby" },
+      { nombre: "Ana Gómez", email: "ana.gomez@club.org.ar", foto: "https://foto/real", cargo: "Preparadora física · Rugby" },
     ]);
   });
-  test("respuesta vacía", () => assert.deepEqual(mapearPersonas({}), []));
+  test("respuesta vacía", () => assert.deepEqual(mapearPersonas({}, "club.org.ar"), []));
 });
 
 describe("autorización", () => {

@@ -1,5 +1,8 @@
 // Estructura base del club (ver docs/diseno-jugadores.md)
 
+// Dominio de Google Workspace del club: solo estas cuentas pueden entrar (OAuth "Interno")
+export const DOMINIO_CLUB = "cuba.org.ar";
+
 export const TEMPORADA_ACTUAL = 2026;
 
 export const DIVISIONES = [

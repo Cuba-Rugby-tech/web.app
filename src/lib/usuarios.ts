@@ -32,9 +32,13 @@ interface PersonaAPI {
   organizations?: { title?: string; department?: string }[];
 }
 
-export function mapearPersonas(respuesta: { people?: PersonaAPI[] }): PersonaDirectorio[] {
+// Solo personas con email del club: se usa ese email aunque tengan otros (ej.: Gmail personal)
+export function mapearPersonas(respuesta: { people?: PersonaAPI[] }, dominio: string): PersonaDirectorio[] {
+  const sufijo = `@${dominio.toLowerCase()}`;
   return (respuesta.people ?? []).flatMap((p) => {
-    const email = p.emailAddresses?.[0]?.value?.toLowerCase();
+    const email = (p.emailAddresses ?? [])
+      .map((e) => e.value?.toLowerCase() ?? "")
+      .find((e) => e.endsWith(sufijo));
     if (!email) return [];
     const org = p.organizations?.[0];
     const foto = p.photos?.find((f) => !f.default)?.url;
