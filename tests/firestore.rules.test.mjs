@@ -326,6 +326,10 @@ describe("presentismo", () => {
     await assertSucceeds(getDoc(doc(db(COORD), "sesiones", ID)));
   });
 
+  test("staff comprueba si la sesión existe antes de crearla", async () => {
+    await assertSucceeds(getDoc(doc(db(STAFF), "sesiones", ID)));
+  });
+
   test("el id tiene que coincidir con división, fecha y hora", async () => {
     await assertFails(setDoc(doc(db(STAFF), "sesiones", "plantel_2026-12-09_19-30"), base));
   });

@@ -235,7 +235,8 @@ service cloud.firestore {
 
     // Sesión de entrenamiento: id = {division}_{fecha}_{hora}
     match /sesiones/{sesionId} {
-      allow read: if veTodo() || esStaffDe(resource.data.divisionId);
+      // resource == null: el staff puede comprobar si la sesión ya existe antes de crearla
+      allow read: if veTodo() || resource == null || esStaffDe(resource.data.divisionId);
       allow create: if tomaLista(request.resource.data.divisionId)
         && request.resource.data.keys().hasAll(['divisionId', 'fecha', 'hora', 'lugar', 'temporada'])
         && request.resource.data.keys().hasOnly(['divisionId', 'fecha', 'hora', 'lugar', 'temporada',
