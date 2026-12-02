@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 
 import { useAuth } from "@/components/auth/AuthProvider";
+import { BarraApp } from "@/components/navegacion/BarraApp";
 import { buscarExistentes } from "@/components/importacion/compararConFirestore";
 import { guardarImportacion, type ResumenGuardado } from "@/components/importacion/guardarEnFirestore";
 import {
@@ -105,13 +106,9 @@ export default function ImportarPage() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <div className="h-2 bg-cuba-azul" />
-      <div className="h-1 bg-cuba-negro" />
+      <BarraApp />
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10">
-        <Link href="/cuenta/" className="text-sm text-cuba-azul hover:underline">
-          ← Mi cuenta
-        </Link>
         <h1 className="mt-4 text-3xl font-bold text-cuba-azul">Importar jugadores de BD.UAR</h1>
 
         {sesion.estado === "cargando" || (sesion.estado === "conSesion" && sesion.perfil === "cargando") ? (

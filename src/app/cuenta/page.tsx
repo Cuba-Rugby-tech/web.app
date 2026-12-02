@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { ingresarConGoogle, salir } from "@/components/auth/acciones";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { BarraApp } from "@/components/navegacion/BarraApp";
 import { NOMBRE_ROL } from "@/lib/types";
 
 const MENSAJES_ERROR: Record<string, string> = {
@@ -31,13 +32,9 @@ export default function CuentaPage() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <div className="h-2 bg-cuba-azul" />
-      <div className="h-1 bg-cuba-negro" />
+      <BarraApp />
 
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 py-12">
-        <Link href="/" className="text-sm text-cuba-azul hover:underline">
-          ← Inicio
-        </Link>
         <h1 className="mt-4 text-3xl font-bold text-cuba-azul">Mi cuenta</h1>
 
         <div className="mt-8 rounded-lg border border-neutral-200 p-6">
@@ -78,10 +75,21 @@ export default function CuentaPage() {
                 )}
               </div>
 
+              {sesion.perfil !== "cargando" &&
+                sesion.perfil &&
+                ["admin", "coordinacion", "staff"].includes(sesion.perfil.rol) && (
+                  <Link
+                    href="/plantel/"
+                    className="mt-6 block w-full rounded-md bg-cuba-azul px-4 py-2.5 text-center font-semibold text-cuba-blanco hover:bg-cuba-azul/90"
+                  >
+                    Ver plantel
+                  </Link>
+                )}
+
               {sesion.perfil !== "cargando" && sesion.perfil?.rol === "admin" && (
                 <Link
                   href="/admin/importar/"
-                  className="mt-6 block w-full rounded-md bg-cuba-azul px-4 py-2.5 text-center font-semibold text-cuba-blanco hover:bg-cuba-azul/90"
+                  className="mt-3 block w-full rounded-md border border-cuba-azul px-4 py-2.5 text-center font-semibold text-cuba-azul hover:bg-cuba-azul/5"
                 >
                   Importar jugadores de BD.UAR
                 </Link>
