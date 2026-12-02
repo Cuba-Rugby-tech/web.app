@@ -29,6 +29,13 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Verificar variables de Firebase
+        run: |
+          faltan=0
+          for v in NEXT_PUBLIC_FIREBASE_API_KEY NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN NEXT_PUBLIC_FIREBASE_PROJECT_ID NEXT_PUBLIC_FIREBASE_APP_ID; do
+            if [ -z "${!v}" ]; then echo "::error::Falta la variable $v (Settings > Secrets and variables > Actions > Variables)"; faltan=1; fi
+          done
+          exit $faltan
       - run: npm ci
       - run: npm run build
       - uses: FirebaseExtended/action-hosting-deploy@v0
