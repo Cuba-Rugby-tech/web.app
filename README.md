@@ -39,6 +39,22 @@ Configuración única:
 2. Google Auth Platform → Acceso a los datos → agregar el permiso `https://www.googleapis.com/auth/directory.readonly`.
 3. Consola de Admin de Workspace → Directorio → Configuración del directorio → **Uso compartido de contactos** activado.
 
+## Desarrollo local con emuladores (datos ficticios)
+
+Para probar sin tocar la base real (regla de oro):
+
+```bash
+npx firebase emulators:start --only auth,firestore --project demo-cuba-rugby
+```
+
+Y en otra terminal, con `NEXT_PUBLIC_USE_EMULATORS=1` y `NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-cuba-rugby` en tu `.env.local`:
+
+```bash
+npm run dev
+```
+
+En modo emulador, la app expone `window.__ingresarEmulador(email, nombre)` para ingresar sin la ventana de Google (útil en tests automáticos). Nunca existe en producción.
+
 ## Reglas de Firestore
 
 Se testean con `npm run test:rules` (emulador, requiere Java). El CI también los corre en cada PR.

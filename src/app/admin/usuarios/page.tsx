@@ -43,7 +43,7 @@ function SelectorDivisiones({ valor, onChange }: { valor: string[]; onChange: (v
             key={d.id}
             type="button"
             onClick={() => onChange(activo ? valor.filter((x) => x !== d.id) : [...valor, d.id])}
-            className={`rounded-full border px-3 py-1 text-xs ${activo ? "border-cuba-azul bg-cuba-azul text-cuba-blanco" : "border-neutral-300 text-neutral-700"}`}
+            className={`rounded-full border px-3 py-1 text-xs ${activo ? "border-acento bg-acento text-fondo" : "border-borde text-suave"}`}
           >
             {d.nombre}
           </button>
@@ -108,13 +108,13 @@ function FilaUsuario({
     <li className="py-3">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <p className="font-medium text-cuba-negro">
-            {u.nombre} {esYo && <span className="text-xs text-neutral-500">(vos)</span>}
+          <p className="font-medium text-texto">
+            {u.nombre} {esYo && <span className="text-xs text-tenue">(vos)</span>}
           </p>
-          <p className="text-xs text-neutral-500">{u.email}</p>
+          <p className="text-xs text-tenue">{u.email}</p>
         </div>
         {esAdmin ? (
-          <span className="self-start rounded-full bg-cuba-azul px-3 py-1 text-xs font-medium text-cuba-blanco">
+          <span className="self-start rounded-full bg-acento px-3 py-1 text-xs font-medium text-fondo">
             Admin (lista fija)
           </span>
         ) : (
@@ -123,7 +123,7 @@ function FilaUsuario({
               <select
                 value={rol}
                 onChange={(e) => setRol(e.target.value as Rol)}
-                className="rounded-md border border-neutral-300 px-2 py-1 text-sm"
+                className="rounded-xl border border-borde px-2 py-1 text-sm bg-superficie"
                 aria-label="Rol"
               >
                 {(["jugador", "staff", "coordinacion"] as Rol[]).map((r) => (
@@ -136,7 +136,7 @@ function FilaUsuario({
                 <button
                   onClick={guardar}
                   disabled={guardando}
-                  className="rounded-md bg-cuba-azul px-3 py-1 text-sm font-medium text-cuba-blanco disabled:opacity-50"
+                  className="rounded-xl bg-acento px-3 py-1 text-sm font-medium text-fondo disabled:opacity-50"
                 >
                   Guardar
                 </button>
@@ -144,7 +144,7 @@ function FilaUsuario({
               <button
                 onClick={quitarAcceso}
                 disabled={guardando}
-                className="rounded-md border border-red-300 px-3 py-1 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50"
+                className="rounded-xl border border-red-400/50 px-3 py-1 text-sm text-red-300 hover:bg-red-500/10 disabled:opacity-50"
               >
                 Quitar acceso
               </button>
@@ -153,7 +153,7 @@ function FilaUsuario({
           </div>
         )}
       </div>
-      {error && <p className="mt-1 text-sm text-red-600">{error}</p>}
+      {error && <p className="mt-1 text-sm text-red-400">{error}</p>}
     </li>
   );
 }
@@ -225,20 +225,20 @@ export default function UsuariosPage() {
     <div className="flex min-h-screen flex-col">
       <BarraApp />
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8">
-        <h1 className="text-3xl font-bold text-cuba-azul">Usuarios</h1>
+        <h1 className="titulo text-4xl text-texto">Usuarios</h1>
 
         {sesion.estado === "cargando" || (sesion.estado === "conSesion" && sesion.perfil === "cargando") ? (
-          <p className="mt-6 text-neutral-500">Cargando…</p>
+          <p className="mt-6 text-tenue">Cargando…</p>
         ) : !esAdmin ? (
-          <p className="mt-6 rounded-md bg-amber-50 p-4 text-amber-800">
+          <p className="mt-6 rounded-xl bg-amber-400/10 p-4 text-amber-200">
             Esta página es solo para admins. <Link href="/cuenta/" className="underline">Ir a Mi cuenta</Link>
           </p>
         ) : (
           <>
             {/* Autorizar */}
-            <section className="mt-6 rounded-lg border border-neutral-200 p-5">
-              <h2 className="font-semibold text-cuba-negro">Autorizar staff o coordinación</h2>
-              <p className="mt-1 text-sm text-neutral-600">
+            <section className="mt-6 rounded-2xl border border-borde p-5 bg-superficie">
+              <h2 className="font-semibold text-texto">Autorizar staff o coordinación</h2>
+              <p className="mt-1 text-sm text-tenue">
                 Buscá a la persona en el directorio de Google del club. No se le envía ningún aviso.
               </p>
               <div className="mt-4">
@@ -251,21 +251,21 @@ export default function UsuariosPage() {
                   />
                 ) : (
                   <div className="space-y-4">
-                    <div className="flex items-center justify-between rounded-md bg-cuba-azul/5 p-3">
+                    <div className="flex items-center justify-between rounded-xl bg-superficie p-3">
                       <div>
-                        <p className="font-medium text-cuba-negro">{persona.nombre}</p>
-                        <p className="text-xs text-neutral-600">
+                        <p className="font-medium text-texto">{persona.nombre}</p>
+                        <p className="text-xs text-tenue">
                           {persona.email}
                           {persona.cargo ? ` · ${persona.cargo}` : ""}
                         </p>
                       </div>
-                      <button onClick={() => setPersona(null)} className="text-sm text-cuba-azul hover:underline">
+                      <button onClick={() => setPersona(null)} className="text-sm text-acento hover:underline">
                         Cambiar
                       </button>
                     </div>
 
                     {existente ? (
-                      <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-800">
+                      <p className="rounded-xl bg-amber-400/10 p-3 text-sm text-amber-200">
                         Ya tiene acceso como {NOMBRE_ROL[existente.rol]}. Cambiá su rol en la lista de abajo.
                       </p>
                     ) : (
@@ -280,13 +280,13 @@ export default function UsuariosPage() {
                         </div>
                         {rolNuevo === "staff" && (
                           <div>
-                            <p className="mb-2 text-sm text-neutral-700">Divisiones a cargo</p>
+                            <p className="mb-2 text-sm text-suave">Divisiones a cargo</p>
                             <SelectorDivisiones valor={divisionesNuevas} onChange={setDivisionesNuevas} />
                           </div>
                         )}
                         <button
                           onClick={autorizar}
-                          className="rounded-md bg-cuba-azul px-4 py-2.5 font-semibold text-cuba-blanco hover:bg-cuba-azul/90"
+                          className="rounded-xl bg-acento px-4 py-2.5 font-semibold text-fondo hover:bg-acento/90"
                         >
                           Autorizar
                         </button>
@@ -294,27 +294,27 @@ export default function UsuariosPage() {
                     )}
                   </div>
                 )}
-                {mensaje && <p className="mt-3 rounded-md bg-neutral-50 p-3 text-sm text-neutral-800">{mensaje}</p>}
+                {mensaje && <p className="mt-3 rounded-xl bg-superficie p-3 text-sm text-suave">{mensaje}</p>}
               </div>
             </section>
 
-            {error && <p className="mt-6 text-red-600">{error}</p>}
+            {error && <p className="mt-6 text-red-400">{error}</p>}
 
             {/* Pendientes */}
             {sinEntrar.length > 0 && (
               <section className="mt-8">
-                <h2 className="font-semibold text-cuba-negro">Autorizados que todavía no entraron</h2>
-                <ul className="mt-2 divide-y divide-neutral-100">
+                <h2 className="font-semibold text-texto">Autorizados que todavía no entraron</h2>
+                <ul className="mt-2 divide-y divide-borde">
                   {sinEntrar.map((a) => (
                     <li key={a.email} className="flex items-center justify-between py-2 text-sm">
                       <span>
                         <span className="font-medium">{a.nombre}</span>{" "}
-                        <span className="text-neutral-500">
+                        <span className="text-tenue">
                           {a.email} · {NOMBRE_ROL[a.rol]}
                           {a.divisiones?.length ? ` (${a.divisiones.join(", ").toUpperCase()})` : ""}
                         </span>
                       </span>
-                      <button onClick={() => borrarAutorizacion(a.email)} className="text-red-700 hover:underline">
+                      <button onClick={() => borrarAutorizacion(a.email)} className="text-red-300 hover:underline">
                         Borrar
                       </button>
                     </li>
@@ -326,11 +326,11 @@ export default function UsuariosPage() {
             {/* Usuarios activos */}
             <section className="mt-8">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-semibold text-cuba-negro">Usuarios con acceso</h2>
+                <h2 className="font-semibold text-texto">Usuarios con acceso</h2>
                 <select
                   value={filtroRol}
                   onChange={(e) => setFiltroRol(e.target.value as Rol | "")}
-                  className="rounded-md border border-neutral-300 px-2 py-1 text-sm"
+                  className="rounded-xl border border-borde px-2 py-1 text-sm bg-superficie"
                   aria-label="Filtrar por rol"
                 >
                   <option value="">Todos los roles</option>
@@ -342,9 +342,9 @@ export default function UsuariosPage() {
                 </select>
               </div>
               {!usuarios ? (
-                <p className="mt-3 text-neutral-500">Cargando…</p>
+                <p className="mt-3 text-tenue">Cargando…</p>
               ) : (
-                <ul className="mt-2 divide-y divide-neutral-100">
+                <ul className="mt-2 divide-y divide-borde">
                   {listado.map((u) => (
                     <FilaUsuario key={`${u.uid}-${u.rol}-${(u.divisiones ?? []).join()}`} u={u} esYo={u.uid === miUid} onCambio={cargar} />
                   ))}

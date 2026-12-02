@@ -63,28 +63,28 @@ export default function PlantelPage() {
       <BarraApp />
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
-        <h1 className="text-3xl font-bold text-cuba-azul">Plantel</h1>
+        <h1 className="titulo text-4xl text-texto">Plantel</h1>
 
         {sesion.estado === "cargando" || (sesion.estado === "conSesion" && sesion.perfil === "cargando") ? (
-          <p className="mt-6 text-neutral-500">Cargando…</p>
+          <p className="mt-6 text-tenue">Cargando…</p>
         ) : !puedeVer ? (
-          <p className="mt-6 rounded-md bg-amber-50 p-4 text-amber-800">
+          <p className="mt-6 rounded-xl bg-amber-400/10 p-4 text-amber-200">
             El plantel es para staff, coordinación y admins.{" "}
             <Link href="/cuenta/" className="underline">
               Ir a Mi cuenta
             </Link>
           </p>
         ) : error ? (
-          <p className="mt-6 text-red-600">No se pudo cargar el plantel.</p>
+          <p className="mt-6 text-red-400">No se pudo cargar el plantel.</p>
         ) : !jugadores ? (
-          <p className="mt-6 text-neutral-500">Cargando jugadores…</p>
+          <p className="mt-6 text-tenue">Cargando jugadores…</p>
         ) : (
           <>
             {/* Resumen por división */}
             <div className="mt-6 flex flex-wrap gap-2">
               <button
                 onClick={() => setDivision("")}
-                className={`rounded-full border px-4 py-1.5 text-sm ${division === "" ? "border-cuba-azul bg-cuba-azul text-cuba-blanco" : "border-neutral-300 text-neutral-700"}`}
+                className={`rounded-full border px-4 py-1.5 text-sm ${division === "" ? "border-acento bg-acento text-fondo" : "border-borde text-suave"}`}
               >
                 Todas · {jugadores.length}
               </button>
@@ -92,7 +92,7 @@ export default function PlantelPage() {
                 <button
                   key={d.id}
                   onClick={() => setDivision(division === d.id ? "" : d.id)}
-                  className={`rounded-full border px-4 py-1.5 text-sm ${division === d.id ? "border-cuba-azul bg-cuba-azul text-cuba-blanco" : "border-neutral-300 text-neutral-700"}`}
+                  className={`rounded-full border px-4 py-1.5 text-sm ${division === d.id ? "border-acento bg-acento text-fondo" : "border-borde text-suave"}`}
                 >
                   {d.nombre} · {conteo[d.id]}
                 </button>
@@ -106,12 +106,12 @@ export default function PlantelPage() {
                 value={texto}
                 onChange={(e) => setTexto(e.target.value)}
                 placeholder="Buscar por apellido o nombre"
-                className="rounded-md border border-neutral-300 px-3 py-2 text-sm"
+                className="rounded-xl border border-borde px-3 py-2 text-sm bg-superficie"
               />
               <select
                 value={puesto}
                 onChange={(e) => setPuesto(e.target.value)}
-                className="rounded-md border border-neutral-300 px-3 py-2 text-sm"
+                className="rounded-xl border border-borde px-3 py-2 text-sm bg-superficie"
                 aria-label="Puesto"
               >
                 <option value="">Todos los puestos</option>
@@ -123,11 +123,11 @@ export default function PlantelPage() {
               </select>
             </div>
 
-            <p className="mt-4 text-sm text-neutral-500">{visibles.length} jugadores</p>
+            <p className="mt-4 text-sm text-tenue">{visibles.length} jugadores</p>
 
             {/* Lista: tabla en pantallas grandes, tarjetas en celular */}
             <table className="mt-2 hidden w-full text-left text-sm sm:table">
-              <thead className="border-b border-neutral-200 text-neutral-500">
+              <thead className="border-b border-borde text-tenue">
                 <tr>
                   <th className="py-2 pr-3 font-medium">Apellido y nombre</th>
                   <th className="py-2 pr-3 font-medium">División</th>
@@ -140,9 +140,9 @@ export default function PlantelPage() {
                   <tr
                     key={j.id}
                     onClick={() => setSeleccionado(j)}
-                    className="cursor-pointer border-b border-neutral-100 hover:bg-cuba-azul/5"
+                    className="cursor-pointer border-b border-borde hover:bg-superficie"
                   >
-                    <td className="py-2 pr-3 font-medium text-cuba-negro">
+                    <td className="py-2 pr-3 font-medium text-texto">
                       {j.apellido}, {j.nombre}
                     </td>
                     <td className="py-2 pr-3">{nombreDivision(j.divisionActual)}</td>
@@ -158,12 +158,12 @@ export default function PlantelPage() {
                 <li key={j.id}>
                   <button
                     onClick={() => setSeleccionado(j)}
-                    className="w-full rounded-lg border border-neutral-200 p-3 text-left"
+                    className="w-full rounded-2xl border border-borde p-3 text-left bg-superficie"
                   >
-                    <p className="font-semibold text-cuba-negro">
+                    <p className="font-semibold text-texto">
                       {j.apellido}, {j.nombre}
                     </p>
-                    <p className="text-sm text-neutral-600">
+                    <p className="text-sm text-tenue">
                       {nombreDivision(j.divisionActual)} · {textoPuesto(j)} · {edad(j.fechaNac) ?? "—"} años
                     </p>
                   </button>

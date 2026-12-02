@@ -1,6 +1,6 @@
 import { getApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
-import { getAuth, type Auth } from "firebase/auth";
-import { getFirestore, type Firestore } from "firebase/firestore";
+import { connectAuthEmulator, getAuth, type Auth } from "firebase/auth";
+import { connectFirestoreEmulator, getFirestore, type Firestore } from "firebase/firestore";
 
 // Config pública de Firebase (Console > Project settings > Your apps > Web app).
 // Estos valores no son secretos: la seguridad la dan las Firestore Security Rules.
@@ -19,10 +19,25 @@ function app(): FirebaseApp {
   return getApps().length ? getApp() : initializeApp(firebaseConfig);
 }
 
+// Desarrollo local con datos ficticios: NEXT_PUBLIC_USE_EMULATORS=1 (ver README)
+const usarEmuladores = process.env.NEXT_PUBLIC_USE_EMULATORS === "1";
+let emuladoresConectados = false;
+
+function conectarEmuladores(auth: Auth, db: Firestore) {
+  if (!usarEmuladores || emuladoresConectados) return;
+  emuladoresConectados = true;
+  connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
+  connectFirestoreEmulator(db, "127.0.0.1", 8080);
+}
+
 export function getClientAuth(): Auth {
-  return getAuth(app());
+  const auth = getAuth(app());
+  conectarEmuladores(auth, getFirestore(app()));
+  return auth;
 }
 
 export function getDb(): Firestore {
-  return getFirestore(app());
+  const db = getFirestore(app());
+  conectarEmuladores(getAuth(app()), db);
+  return db;
 }

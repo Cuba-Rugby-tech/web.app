@@ -1,16 +1,75 @@
 @import "tailwindcss";
 
-/* Paleta del club (ver docs/marca.md) */
+/*
+ * Tema "E2 · Azul profundo" (estilo deportivo).
+ * Usar SIEMPRE estos colores con nombre en lugar de grises o blancos sueltos.
+ * Paleta del club en docs/marca.md.
+ */
 @theme {
+  /* Marca */
   --color-cuba-azul: #0b3d91;
   --color-cuba-celeste: #0099ff;
   --color-cuba-negro: #000000;
   --color-cuba-blanco: #ffffff;
+
+  /* Tema */
+  --color-fondo: #071a3d; /* fondo de la app */
+  --color-panel: #0a2049; /* paneles opacos (ficha lateral, menús) */
+  --color-superficie: rgb(255 255 255 / 0.05); /* tarjetas translúcidas */
+  --color-superficie-alta: rgb(255 255 255 / 0.1);
+  --color-borde: rgb(255 255 255 / 0.1);
+  --color-acento: #0099ff; /* botones y elementos activos */
+  --color-texto: #ffffff;
+  --color-suave: #c7cfdb; /* texto secundario */
+  --color-tenue: #9aa4b2; /* texto terciario, etiquetas */
+
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
+/* Corte en ángulo para botones y links activos (estilo camiseta) */
+@utility corte-angulo {
+  clip-path: polygon(8% 0, 100% 0, 92% 100%, 0 100%);
+}
+
+/* Títulos deportivos: mayúsculas, cursiva y peso fuerte */
+@utility titulo {
+  font-weight: 800;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: -0.02em;
+}
+
+/* Etiquetas en mayúsculas espaciadas */
+@utility etiqueta {
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+html {
+  color-scheme: dark;
+}
+
 body {
-  background: var(--color-cuba-blanco);
-  color: #111111;
+  background: var(--color-fondo);
+  color: var(--color-texto);
+}
+
+/* Campos de formulario coherentes con el tema oscuro */
+input,
+select,
+textarea {
+  background-color: var(--color-superficie);
+  color: var(--color-texto);
+}
+
+input::placeholder {
+  color: var(--color-tenue);
+}
+
+option {
+  background-color: var(--color-panel);
+  color: var(--color-texto);
 }

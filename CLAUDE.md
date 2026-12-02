@@ -22,7 +22,14 @@ Proyecto del departamento de Tecnología de la capitanía de Rugby del CUBA. Equ
 
 ### Marca
 
-Identidad, escudo y colores del club en `docs/marca.md`. Escudo en `public/brand/cuba-escudo.png`. Usar siempre esa paleta (azul `#0B3D91`, negro, blanco) en la UI.
+Identidad, escudo y colores del club en `docs/marca.md`. Escudo (fondo transparente) en `public/brand/cuba-escudo.png`.
+
+**Tema visual "E2 · Azul profundo" (estilo deportivo)**, definido en `src/app/globals.css`:
+
+- Usar SIEMPRE los colores con nombre: `bg-fondo`, `bg-panel`, `bg-superficie` / `bg-superficie-alta` (tarjetas translúcidas), `border-borde`, `bg-acento` / `text-acento` (celeste, botones y activos), `text-texto`, `text-suave`, `text-tenue`. No usar grises sueltos (`neutral-*`) ni blanco/negro directos.
+- Botón principal: `bg-acento text-fondo`. Tarjetas: `rounded-2xl border border-borde bg-superficie`.
+- Títulos: clase `titulo` (mayúsculas, cursiva, peso fuerte). Etiquetas: `etiqueta`. Corte en ángulo: `corte-angulo`.
+- Pantallas internas: usar `<BarraApp />` como barra superior.
 
 ### Cómo se agrega un módulo
 

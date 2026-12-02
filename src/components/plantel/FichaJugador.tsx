@@ -31,8 +31,8 @@ interface Detalle {
 function Dato({ etiqueta, valor }: { etiqueta: string; valor: React.ReactNode }) {
   return (
     <div className="py-1.5">
-      <dt className="text-xs uppercase tracking-wide text-neutral-500">{etiqueta}</dt>
-      <dd className="text-sm text-cuba-negro">{valor || "—"}</dd>
+      <dt className="text-xs uppercase tracking-wide text-tenue">{etiqueta}</dt>
+      <dd className="text-sm text-texto">{valor || "—"}</dd>
     </div>
   );
 }
@@ -40,7 +40,7 @@ function Dato({ etiqueta, valor }: { etiqueta: string; valor: React.ReactNode })
 function Seccion({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
     <section className="mt-6">
-      <h3 className="border-b border-neutral-200 pb-1 text-sm font-semibold text-cuba-azul">{titulo}</h3>
+      <h3 className="border-b border-borde pb-1 text-sm font-semibold text-acento">{titulo}</h3>
       <dl className="mt-2 grid grid-cols-2 gap-x-4">{children}</dl>
     </section>
   );
@@ -95,19 +95,19 @@ export function FichaJugador({ jugador, onCerrar }: { jugador: Jugador; onCerrar
 
   return (
     <div className="fixed inset-0 z-40 flex justify-end" role="dialog" aria-modal="true" aria-label="Ficha del jugador">
-      <button aria-label="Cerrar" onClick={onCerrar} className="absolute inset-0 bg-black/30" />
-      <aside className="relative h-full w-full max-w-md overflow-y-auto bg-cuba-blanco p-6 shadow-xl">
+      <button aria-label="Cerrar" onClick={onCerrar} className="absolute inset-0 bg-black/60" />
+      <aside className="relative h-full w-full max-w-md overflow-y-auto bg-panel p-6 shadow-xl">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-neutral-500">
+            <p className="text-xs font-semibold uppercase tracking-widest text-tenue">
               {jugador.divisionActual.toUpperCase()}
             </p>
-            <h2 className="text-2xl font-bold text-cuba-azul">
+            <h2 className="text-2xl font-bold text-acento">
               {jugador.apellido}, {jugador.nombre}
             </h2>
-            <p className="text-sm text-neutral-600">{textoPuesto(jugador)}</p>
+            <p className="text-sm text-tenue">{textoPuesto(jugador)}</p>
           </div>
-          <button onClick={onCerrar} className="rounded-md px-2 py-1 text-xl text-neutral-500 hover:bg-neutral-100" aria-label="Cerrar">
+          <button onClick={onCerrar} className="rounded-xl px-2 py-1 text-xl text-tenue hover:bg-superficie-alta" aria-label="Cerrar">
             ×
           </button>
         </div>
@@ -119,8 +119,8 @@ export function FichaJugador({ jugador, onCerrar }: { jugador: Jugador; onCerrar
           <Dato etiqueta="Referee" valor={jugador.esReferee ? "Sí" : "No"} />
         </Seccion>
 
-        {error && <p className="mt-6 text-sm text-red-600">No se pudo cargar el resto de la ficha.</p>}
-        {!detalle && !error && <p className="mt-6 text-sm text-neutral-500">Cargando…</p>}
+        {error && <p className="mt-6 text-sm text-red-400">No se pudo cargar el resto de la ficha.</p>}
+        {!detalle && !error && <p className="mt-6 text-sm text-tenue">Cargando…</p>}
 
         {detalle && (
           <>
@@ -132,7 +132,7 @@ export function FichaJugador({ jugador, onCerrar }: { jugador: Jugador; onCerrar
                 valor={
                   p?.contactoEmergencia?.telefono
                     ? `${p.contactoEmergencia.nombre ?? ""} (${p.contactoEmergencia.vinculo ?? ""}) ${p.contactoEmergencia.telefono}`
-                    : <span className="text-amber-700">Sin cargar</span>
+                    : <span className="text-amber-300">Sin cargar</span>
                 }
               />
               <Dato etiqueta="Obra social" valor={[p?.obraSocial?.nombre, p?.obraSocial?.numero].filter(Boolean).join(" · ")} />
