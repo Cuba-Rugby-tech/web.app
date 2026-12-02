@@ -30,9 +30,10 @@ interface Detalle {
 
 function Dato({ etiqueta, valor }: { etiqueta: string; valor: React.ReactNode }) {
   return (
-    <div className="py-1.5">
+    <div className="min-w-0 py-1.5">
       <dt className="text-xs uppercase tracking-wide text-tenue">{etiqueta}</dt>
-      <dd className="text-sm text-texto">{valor || "—"}</dd>
+      {/* Textos largos (emails, números) se cortan dentro de su columna */}
+      <dd className="text-sm text-texto [overflow-wrap:anywhere]">{valor || "—"}</dd>
     </div>
   );
 }
