@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useAuth } from "@/components/auth/AuthProvider";
+import { useEquipos } from "@/components/equipos/useEquipos";
 import { BarraApp } from "@/components/navegacion/BarraApp";
 import { guardarCambios, leerCheckins, leerSesion, type Checkin, type Sesion } from "@/components/presentismo/datos";
 import { useConfirmar } from "@/components/ui/Confirmacion";
@@ -14,8 +15,11 @@ import { getDb } from "@/lib/firebase/client";
 import { diaISO, nombreDia } from "@/lib/horarios";
 import { filtrarJugadores, textoPuesto } from "@/lib/plantel";
 import {
+  grupoDePuesto,
   OPCIONES_ENCUESTA,
+  ordenarParaLista,
   totalesSesion,
+  type Grupo,
   type Asistencia,
   type EstadoAsistencia,
   type MarcaAsistencia,
@@ -23,6 +27,26 @@ import {
 import type { Jugador } from "@/lib/types";
 
 const DEMORA_GUARDADO_MS = 800;
+// Al marcar, el jugador baja en la lista un rato después (si se mueve al instante es fácil tocar al de abajo)
+const DEMORA_REORDEN_MS = 500;
+
+const GRUPOS: { id: Grupo | ""; texto: string }[] = [
+  { id: "", texto: "Todos" },
+  { id: "forwards", texto: "Forwards" },
+  { id: "backs", texto: "Backs" },
+];
+
+function Chip({ activo, onClick, children }: { activo: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      onClick={onClick}
+      aria-pressed={activo}
+      className={`rounded-full border px-3 py-1 text-sm ${activo ? "border-acento bg-acento text-fondo" : "border-borde text-suave hover:bg-superficie-alta"}`}
+    >
+      {children}
+    </button>
+  );
+}
 
 const BOTONES: { estado: EstadoAsistencia; texto: string; corto: string; activo: string }[] = [
   { estado: "presente", texto: "Presente", corto: "✓", activo: "border-green-400 bg-green-500 text-fondo" },
@@ -65,6 +89,9 @@ function Lista() {
   const [motivoAbierto, setMotivoAbierto] = useState<string | null>(null);
   const [checkins, setCheckins] = useState<Record<string, Checkin>>({});
   const checkinsAplicados = useRef(false);
+  const [grupo, setGrupo] = useState<Grupo | "">("");
+  const [equipo, setEquipo] = useState("");
+  const { deDivision } = useEquipos(listo);
 
   // Cargar sesión y jugadores de la división
   useEffect(() => {
@@ -111,10 +138,36 @@ function Lista() {
   }, [guardado, cambios]);
 
   const ids = useMemo(() => (jugadores ?? []).map((j) => j.id), [jugadores]);
-  const totales = totalesSesion(actual, ids);
+
+  // Filtros opcionales (solo para ver): grupo y equipo. Contadores y "Todos presentes" usan lo filtrado.
+  const filtrados = useMemo(
+    () =>
+      (jugadores ?? []).filter(
+        (j) => (!grupo || grupoDePuesto(j.puestoNumero) === grupo) && (!equipo || j.equipoActual === equipo),
+      ),
+    [jugadores, grupo, equipo],
+  );
+  const idsFiltro = useMemo(() => filtrados.map((j) => j.id), [filtrados]);
+  const totales = totalesSesion(actual, idsFiltro);
+
+  // El orden (sin marcar → ausentes → presentes) se actualiza con demora
+  // (al abrir la lista, sin demora: lo ya marcado aparece directamente abajo)
+  const [paraOrdenar, setParaOrdenar] = useState<Asistencia>({});
+  const ordenInicial = useRef(false);
+  useEffect(() => {
+    if (!jugadores) return;
+    if (!ordenInicial.current) {
+      ordenInicial.current = true;
+      setParaOrdenar(actual);
+      return;
+    }
+    const t = setTimeout(() => setParaOrdenar(actual), DEMORA_REORDEN_MS);
+    return () => clearTimeout(t);
+  }, [actual, jugadores]);
+
   const visibles = useMemo(
-    () => filtrarJugadores(jugadores ?? [], { division: "", puesto: "", texto }),
-    [jugadores, texto],
+    () => ordenarParaLista(filtrarJugadores(filtrados, { division: "", puesto: "", texto }), paraOrdenar),
+    [filtrados, texto, paraOrdenar],
   );
 
   function marcar(jid: string, marca: MarcaAsistencia | null) {
@@ -162,8 +215,8 @@ function Lista() {
   }, [cambios.size]);
 
   async function todosPresentes() {
-    const sinMarcar = ids.filter((jid) => !actual[jid]);
-    const conOtro = ids.filter((jid) => actual[jid] && actual[jid].estado !== "presente");
+    const sinMarcar = idsFiltro.filter((jid) => !actual[jid]);
+    const conOtro = idsFiltro.filter((jid) => actual[jid] && actual[jid].estado !== "presente");
     let pisar = false;
     if (conOtro.length) {
       pisar = await confirmar({
@@ -181,7 +234,7 @@ function Lista() {
     setError(null);
     setCambios((c) => {
       const sig = new Map(c);
-      for (const jid of pisar ? ids : sinMarcar) {
+      for (const jid of pisar ? idsFiltro : sinMarcar) {
         if (guardado[jid]?.estado === "presente" && !guardado[jid]?.motivo) sig.delete(jid);
         else sig.set(jid, { estado: "presente" });
       }
@@ -252,12 +305,38 @@ function Lista() {
         />
         <button
           onClick={todosPresentes}
-          disabled={!jugadores?.length}
+          disabled={!filtrados.length}
           className="etiqueta corte-angulo bg-acento px-4 py-2 text-fondo hover:bg-acento/90 disabled:opacity-40"
         >
           Todos presentes
         </button>
       </div>
+
+      {/* Filtros opcionales */}
+      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+        {GRUPOS.map((g) => (
+          <Chip key={g.id || "todos"} activo={grupo === g.id} onClick={() => setGrupo(g.id)}>
+            {g.texto}
+          </Chip>
+        ))}
+      </div>
+      {deDivision(sesion.divisionId).length > 0 && (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <Chip activo={!equipo} onClick={() => setEquipo("")}>
+            Todos los equipos
+          </Chip>
+          {deDivision(sesion.divisionId).map((e) => (
+            <Chip key={e.id} activo={equipo === e.id} onClick={() => setEquipo(e.id)}>
+              {e.nombre}
+            </Chip>
+          ))}
+        </div>
+      )}
+      {(grupo || equipo) && jugadores && (
+        <p className="mt-2 text-xs text-tenue">
+          Mostrando {filtrados.length} de {jugadores.length}. Los contadores y &quot;Todos presentes&quot; se aplican a los que se ven.
+        </p>
+      )}
 
       {!jugadores ? (
         <p className="mt-6 text-tenue">Cargando jugadores…</p>
