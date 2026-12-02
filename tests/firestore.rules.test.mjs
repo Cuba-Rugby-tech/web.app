@@ -306,6 +306,51 @@ describe("horarios de entrenamiento", () => {
   });
 });
 
+describe("presentismo", () => {
+  const base = { divisionId: "plantel", fecha: "2026-12-08", hora: "19:30", lugar: "VDM", temporada: "2026" };
+  const ID = "plantel_2026-12-08_19-30";
+  const STAFF_M19 = { uid: "u-staffm19", email: "staffm19@ejemplo.com" };
+
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "users", STAFF_M19.uid), { email: STAFF_M19.email, nombre: "S", rol: "staff", divisiones: ["m19"] });
+    });
+  });
+
+  test("staff de la división crea y actualiza la sesión; otro staff no", async () => {
+    await assertFails(setDoc(doc(db(STAFF_M19), "sesiones", ID), base));
+    await assertSucceeds(setDoc(doc(db(STAFF), "sesiones", ID), base));
+    await assertSucceeds(updateDoc(doc(db(STAFF), "sesiones", ID), { "asistencia.11111111": { estado: "presente" } }));
+    await assertFails(updateDoc(doc(db(STAFF_M19), "sesiones", ID), { "asistencia.11111111": { estado: "ausente" } }));
+    await assertFails(getDoc(doc(db(STAFF_M19), "sesiones", ID)));
+    await assertSucceeds(getDoc(doc(db(COORD), "sesiones", ID)));
+  });
+
+  test("el id tiene que coincidir con división, fecha y hora", async () => {
+    await assertFails(setDoc(doc(db(STAFF), "sesiones", "plantel_2026-12-09_19-30"), base));
+  });
+
+  test("no se puede cambiar la división ni la fecha de una sesión", async () => {
+    await setDoc(doc(db(STAFF), "sesiones", ID), base);
+    await assertFails(updateDoc(doc(db(STAFF), "sesiones", ID), { fecha: "2026-12-09" }));
+  });
+
+  test("jugador no toma lista ni ve sesiones", async () => {
+    await assertFails(setDoc(doc(db(JUG), "sesiones", ID), base));
+    await setDoc(doc(db(ADMIN), "sesiones", ID), base);
+    await assertFails(getDoc(doc(db(JUG), "sesiones", ID)));
+  });
+
+  test("totales por división: staff de la división escribe, otro no", async () => {
+    const t = { divisionId: "plantel", temporada: "2026", jugadores: { 11111111: { sesiones: 1, presentes: 1, justificados: 0 } } };
+    await assertFails(setDoc(doc(db(STAFF_M19), "presentismoTotales", "2026_plantel"), t));
+    await assertFails(setDoc(doc(db(STAFF), "presentismoTotales", "2026_m19"), t));
+    await assertSucceeds(setDoc(doc(db(STAFF), "presentismoTotales", "2026_plantel"), t));
+    await assertSucceeds(updateDoc(doc(db(STAFF), "presentismoTotales", "2026_plantel"), { "jugadores.11111111.sesiones": 2 }));
+    await assertFails(updateDoc(doc(db(STAFF), "presentismoTotales", "2026_plantel"), { divisionId: "m19" }));
+  });
+});
+
 describe("listado del plantel", () => {
   test("coordinación lista todos los jugadores", async () => {
     await assertSucceeds(getDocs(query(collection(db(COORD), "jugadores"), where("activo", "==", true))));

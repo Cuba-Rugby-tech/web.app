@@ -68,7 +68,7 @@ Información individual de cada jugador para seguir su desarrollo. **El mapa com
 
 | Módulo | Qué registra | KPIs | Carga | Estado |
 | ------ | ------------ | ---- | ----- | ------ |
-| Presentismo | Sesiones de entrenamiento y asistencia | % asistencia por jugador / división / mes | Jugador (push), valida staff | Idea |
+| Presentismo | Sesiones de entrenamiento y asistencia | % asistencia por jugador / división / mes | Staff toma lista (etapa 1) | En desarrollo |
 | Lesiones | Tipo, zona, gravedad, contexto, fecha de alta | Cantidad y tipo; días de baja; lesiones por división | Jugador, completa/valida staff | Idea |
 | Datos corporales | Peso, estatura y otras mediciones periódicas | Evolución por jugador; promedios por división | Jugador (push periódico) | Idea |
 | Nutrición | Datos nutricionales (a definir) | A definir | A definir | Idea |

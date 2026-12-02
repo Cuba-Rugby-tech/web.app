@@ -1,0 +1,290 @@
+"use client";
+
+import { collection, getDocs, query, where } from "firebase/firestore";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+
+import { useAuth } from "@/components/auth/AuthProvider";
+import { BarraApp } from "@/components/navegacion/BarraApp";
+import { guardarCambios, leerSesion, type Sesion } from "@/components/presentismo/datos";
+import { useConfirmar } from "@/components/ui/Confirmacion";
+import { nombreDivision } from "@/lib/estructura";
+import { getDb } from "@/lib/firebase/client";
+import { diaISO, nombreDia } from "@/lib/horarios";
+import { filtrarJugadores, textoPuesto } from "@/lib/plantel";
+import { totalesSesion, type Asistencia, type EstadoAsistencia, type MarcaAsistencia } from "@/lib/presentismo";
+import type { Jugador } from "@/lib/types";
+
+const DEMORA_GUARDADO_MS = 800;
+
+const BOTONES: { estado: EstadoAsistencia; texto: string; corto: string; activo: string }[] = [
+  { estado: "presente", texto: "Presente", corto: "✓", activo: "border-green-400 bg-green-500 text-fondo" },
+  { estado: "ausente", texto: "Ausente", corto: "✗", activo: "border-red-400 bg-red-500 text-texto" },
+  { estado: "justificado", texto: "Justificado", corto: "J", activo: "border-amber-300 bg-amber-400 text-fondo" },
+];
+
+function Lista() {
+  const params = useSearchParams();
+  const id = params.get("s") ?? "";
+  const sesionAuth = useAuth();
+  const confirmar = useConfirmar();
+  const listo = sesionAuth.estado === "conSesion" && sesionAuth.perfil !== "cargando";
+
+  const [sesion, setSesion] = useState<Sesion | null | undefined>(undefined);
+  const [jugadores, setJugadores] = useState<Jugador[] | null>(null);
+  const [guardado, setGuardado] = useState<Asistencia>({}); // lo que está en la base
+  const [cambios, setCambios] = useState<Map<string, MarcaAsistencia | null>>(new Map());
+  const [texto, setTexto] = useState("");
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [motivoAbierto, setMotivoAbierto] = useState<string | null>(null);
+
+  // Cargar sesión y jugadores de la división
+  useEffect(() => {
+    if (!listo || !id) return;
+    (async () => {
+      try {
+        const s = await leerSesion(id);
+        setSesion(s);
+        if (!s) return;
+        setGuardado(s.asistencia ?? {});
+        const snap = await getDocs(query(collection(getDb(), "jugadores"), where("divisionActual", "in", [s.divisionId])));
+        setJugadores(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Jugador, "id">) })).filter((j) => j.activo !== false));
+      } catch (e) {
+        setError((e as Error).message);
+        setSesion(null);
+      }
+    })();
+  }, [listo, id]);
+
+  // Estado actual = guardado + cambios pendientes
+  const actual: Asistencia = useMemo(() => {
+    const a = { ...guardado };
+    for (const [jid, m] of cambios) {
+      if (m) a[jid] = m;
+      else delete a[jid];
+    }
+    return a;
+  }, [guardado, cambios]);
+
+  const ids = useMemo(() => (jugadores ?? []).map((j) => j.id), [jugadores]);
+  const totales = totalesSesion(actual, ids);
+  const visibles = useMemo(
+    () => filtrarJugadores(jugadores ?? [], { division: "", puesto: "", texto }),
+    [jugadores, texto],
+  );
+
+  function marcar(jid: string, marca: MarcaAsistencia | null) {
+    setError(null);
+    setCambios((c) => {
+      const sig = new Map(c);
+      const enBase = guardado[jid] ?? null;
+      if (JSON.stringify(enBase) === JSON.stringify(marca)) sig.delete(jid);
+      else sig.set(jid, marca);
+      return sig;
+    });
+  }
+
+  // Autoguardado
+  const guardar = useCallback(async () => {
+    if (!sesion || cambios.size === 0) return;
+    const lote = new Map(cambios);
+    setGuardando(true);
+    try {
+      const nuevo = await guardarCambios(sesion, lote, ids);
+      setGuardado(nuevo);
+      setCambios((c) => {
+        const resto = new Map(c);
+        for (const [jid, m] of lote) if (JSON.stringify(resto.get(jid)) === JSON.stringify(m)) resto.delete(jid);
+        return resto;
+      });
+    } catch (e) {
+      setError(`No se pudo guardar: ${(e as Error).message}. Se reintenta con el próximo cambio.`);
+    } finally {
+      setGuardando(false);
+    }
+  }, [sesion, cambios, ids]);
+
+  useEffect(() => {
+    if (cambios.size === 0 || guardando || error) return;
+    const t = setTimeout(guardar, DEMORA_GUARDADO_MS);
+    return () => clearTimeout(t);
+  }, [cambios, guardando, guardar, error]);
+
+  useEffect(() => {
+    if (cambios.size === 0) return;
+    const aviso = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", aviso);
+    return () => window.removeEventListener("beforeunload", aviso);
+  }, [cambios.size]);
+
+  async function todosPresentes() {
+    const sinMarcar = ids.filter((jid) => !actual[jid]);
+    const conOtro = ids.filter((jid) => actual[jid] && actual[jid].estado !== "presente");
+    let pisar = false;
+    if (conOtro.length) {
+      pisar = await confirmar({
+        titulo: "Todos presentes",
+        mensaje: (
+          <p>
+            Hay {conOtro.length} jugadores marcados como ausentes o justificados. ¿Los pasamos también a presentes, o solo
+            marcamos a los {sinMarcar.length} sin marcar?
+          </p>
+        ),
+        confirmar: "Todos presentes",
+        cancelar: "Solo los sin marcar",
+      });
+    }
+    setError(null);
+    setCambios((c) => {
+      const sig = new Map(c);
+      for (const jid of pisar ? ids : sinMarcar) {
+        if (guardado[jid]?.estado === "presente" && !guardado[jid]?.motivo) sig.delete(jid);
+        else sig.set(jid, { estado: "presente" });
+      }
+      return sig;
+    });
+  }
+
+  if (!listo) return <p className="mt-6 text-tenue">Cargando…</p>;
+  if (sesion === undefined) return <p className="mt-6 text-tenue">Cargando lista…</p>;
+  if (sesion === null)
+    return (
+      <p className="mt-6 rounded-xl bg-amber-400/10 p-4 text-amber-200">
+        {error ? `No se pudo abrir la lista (${error}).` : "La sesión no existe."}{" "}
+        <Link href="/presentismo/" className="underline">
+          Volver a Presentismo
+        </Link>
+      </p>
+    );
+
+  const [a, m, d] = sesion.fecha.split("-").map(Number);
+
+  return (
+    <>
+      <Link href="/presentismo/" className="text-sm text-acento hover:underline">
+        ← Presentismo
+      </Link>
+      <div className="mt-2 flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h1 className="titulo text-4xl text-texto">{nombreDivision(sesion.divisionId)}</h1>
+          <p className="etiqueta mt-1 text-acento">
+            {nombreDia(diaISO(new Date(a, m - 1, d)))} {sesion.fecha.split("-").reverse().join("/")} · {sesion.hora} · {sesion.lugar}
+          </p>
+        </div>
+        <span className="text-sm" aria-live="polite">
+          {guardando || cambios.size > 0 ? (
+            <span className="text-amber-300">Guardando…</span>
+          ) : (
+            <span className="text-green-300">✓ Guardado</span>
+          )}
+        </span>
+      </div>
+
+      {/* Contadores */}
+      <div className="sticky top-14 z-20 -mx-4 mt-4 grid grid-cols-3 gap-2 bg-fondo/90 px-4 py-2 backdrop-blur lg:top-0">
+        <div className="rounded-xl border border-green-400/40 bg-green-500/10 p-2 text-center">
+          <b className="titulo block text-2xl text-green-300">{totales.presentes}</b>
+          <span className="text-xs text-suave">Presentes</span>
+        </div>
+        <div className="rounded-xl border border-red-400/40 bg-red-500/10 p-2 text-center">
+          <b className="titulo block text-2xl text-red-300">{totales.ausentes}</b>
+          <span className="text-xs text-suave">Ausentes{totales.justificados ? ` (${totales.justificados} J)` : ""}</span>
+        </div>
+        <div className="rounded-xl border border-borde bg-superficie p-2 text-center">
+          <b className="titulo block text-2xl text-texto">{totales.sinMarcar}</b>
+          <span className="text-xs text-suave">Sin marcar</span>
+        </div>
+      </div>
+
+      {error && <p className="mt-3 rounded-xl bg-red-500/15 p-3 text-sm text-red-300">{error}</p>}
+
+      <div className="mt-3 flex flex-wrap gap-2">
+        <input
+          type="search"
+          value={texto}
+          onChange={(e) => setTexto(e.target.value)}
+          placeholder="Buscar jugador"
+          className="min-w-0 flex-1 rounded-xl border border-borde px-3 py-2 text-sm"
+        />
+        <button
+          onClick={todosPresentes}
+          disabled={!jugadores?.length}
+          className="etiqueta corte-angulo bg-acento px-4 py-2 text-fondo hover:bg-acento/90 disabled:opacity-40"
+        >
+          Todos presentes
+        </button>
+      </div>
+
+      {!jugadores ? (
+        <p className="mt-6 text-tenue">Cargando jugadores…</p>
+      ) : (
+        <ul className="mt-3 space-y-2">
+          {visibles.map((j) => {
+            const marca = actual[j.id];
+            return (
+              <li key={j.id} className="rounded-2xl border border-borde bg-superficie p-3">
+                <div className="flex items-center gap-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium text-texto">
+                      {j.apellido}, {j.nombre}
+                    </p>
+                    <p className="text-xs text-tenue">{textoPuesto(j)}</p>
+                  </div>
+                  <div className="flex gap-1.5" role="group" aria-label={`Asistencia de ${j.apellido}`}>
+                    {BOTONES.map((b) => {
+                      const on = marca?.estado === b.estado;
+                      return (
+                        <button
+                          key={b.estado}
+                          onClick={() => {
+                            if (on) marcar(j.id, null);
+                            else marcar(j.id, { estado: b.estado, ...(b.estado === "justificado" && marca?.motivo ? { motivo: marca.motivo } : {}) });
+                            setMotivoAbierto(b.estado === "justificado" && !on ? j.id : null);
+                          }}
+                          title={b.texto}
+                          aria-pressed={on}
+                          className={`h-11 w-11 rounded-xl border text-lg font-bold transition ${
+                            on ? b.activo : "border-borde text-suave hover:bg-superficie-alta"
+                          }`}
+                        >
+                          {b.corto}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                {marca?.estado === "justificado" && (
+                  <input
+                    autoFocus={motivoAbierto === j.id}
+                    defaultValue={marca.motivo ?? ""}
+                    onBlur={(e) => {
+                      const motivo = e.target.value.trim();
+                      if (motivo !== (marca.motivo ?? "")) marcar(j.id, { estado: "justificado", ...(motivo ? { motivo } : {}) });
+                    }}
+                    placeholder="Motivo (opcional): lesión, estudio, trabajo…"
+                    className="mt-2 w-full rounded-lg border border-amber-300/40 px-2 py-1 text-sm"
+                  />
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </>
+  );
+}
+
+export default function ListaPage() {
+  return (
+    <div className="flex min-h-screen flex-col">
+      <BarraApp />
+      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6">
+        <Suspense fallback={<p className="mt-6 text-tenue">Cargando…</p>}>
+          <Lista />
+        </Suspense>
+      </main>
+    </div>
+  );
+}

@@ -226,6 +226,39 @@ service cloud.firestore {
       }
     }
 
+    // ---------- Presentismo ----------
+
+    // Toman lista: admin, coordinación y el staff de esa división
+    function tomaLista(divisionId) {
+      return esAdmin() || rol() == 'coordinacion' || esStaffDe(divisionId);
+    }
+
+    // Sesión de entrenamiento: id = {division}_{fecha}_{hora}
+    match /sesiones/{sesionId} {
+      allow read: if veTodo() || esStaffDe(resource.data.divisionId);
+      allow create: if tomaLista(request.resource.data.divisionId)
+        && request.resource.data.keys().hasAll(['divisionId', 'fecha', 'hora', 'lugar', 'temporada'])
+        && request.resource.data.keys().hasOnly(['divisionId', 'fecha', 'hora', 'lugar', 'temporada',
+             'creadaPor', 'creada', 'actualizada', 'asistencia', 'totales'])
+        && sesionId == request.resource.data.divisionId + '_' + request.resource.data.fecha + '_'
+             + request.resource.data.hora.replace(':', '-');
+      allow update: if tomaLista(resource.data.divisionId)
+        && soloCambia(['asistencia', 'totales', 'actualizada', 'lugar']);
+      allow delete: if esAdmin();
+    }
+
+    // Totales precalculados por jugador, en un documento por división y temporada
+    // (uno solo, para no superar el límite de verificaciones de reglas con 100+ jugadores)
+    match /presentismoTotales/{totalesId} {
+      allow read: if veTodo() || esStaffDe(resource.data.divisionId);
+      allow create: if tomaLista(request.resource.data.divisionId)
+        && totalesId == request.resource.data.temporada + '_' + request.resource.data.divisionId
+        && request.resource.data.keys().hasOnly(['divisionId', 'temporada', 'jugadores']);
+      allow update: if tomaLista(resource.data.divisionId)
+        && soloCambia(['jugadores']);
+      allow delete: if esAdmin();
+    }
+
     // ---------- Registro de importaciones (auditoría) ----------
 
     match /importaciones/{importacionId} {
