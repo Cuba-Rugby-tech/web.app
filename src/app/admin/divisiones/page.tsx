@@ -13,6 +13,7 @@ import {
 } from "@/components/divisiones/migrarEstructura";
 import { useEquipos, type Equipo } from "@/components/equipos/useEquipos";
 import { BarraApp } from "@/components/navegacion/BarraApp";
+import { useConfirmar } from "@/components/ui/Confirmacion";
 import { DIVISIONES, EQUIPOS_INICIALES, nombreDivision, RAMAS, slug, TEMPORADA_ACTUAL } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 
@@ -27,6 +28,7 @@ function EquiposDeDivision({
   equipos: Equipo[];
   onCambio: () => Promise<void>;
 }) {
+  const confirmar = useConfirmar();
   const [nuevo, setNuevo] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -70,8 +72,14 @@ function EquiposDeDivision({
     });
   }
 
-  function borrar(e: Equipo) {
-    if (!window.confirm(`¿Borrar el equipo "${e.nombre}"? Sus jugadores van a quedar "Sin asignar".`)) return;
+  async function borrar(e: Equipo) {
+    const ok = await confirmar({
+      titulo: `Borrar ${e.nombre}`,
+      mensaje: <p>Sus jugadores van a quedar &quot;Sin asignar&quot;.</p>,
+      confirmar: "Borrar equipo",
+      peligro: true,
+    });
+    if (!ok) return;
     ejecutar(() => deleteDoc(rutaEquipo(e.id)));
   }
 
@@ -157,6 +165,7 @@ function EquiposDeDivision({
 }
 
 function Migracion() {
+  const confirmar = useConfirmar();
   const [plan, setPlan] = useState<PlanMigracion | null>(null);
   const [estado, setEstado] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -175,7 +184,17 @@ function Migracion() {
 
   async function aplicar() {
     if (!plan) return;
-    if (!window.confirm("Se van a actualizar los datos reales de la base. No se envía ninguna comunicación. ¿Confirmás?")) return;
+    const ok = await confirmar({
+      titulo: "Aplicar nueva estructura",
+      mensaje: (
+        <>
+          <p>Se van a actualizar los datos reales de la base.</p>
+          <p className="text-acento">No se envía ninguna comunicación.</p>
+        </>
+      ),
+      confirmar: "Aplicar",
+    });
+    if (!ok) return;
     setError(null);
     try {
       const total = await aplicarMigracion(plan, (h, t) => setEstado(`Aplicando… ${h} de ${t}`));

@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 
 import { useAuth } from "@/components/auth/AuthProvider";
 import { BarraApp } from "@/components/navegacion/BarraApp";
+import { useConfirmar } from "@/components/ui/Confirmacion";
 import { buscarExistentes } from "@/components/importacion/compararConFirestore";
 import { guardarImportacion, type ResumenGuardado } from "@/components/importacion/guardarEnFirestore";
 import {
@@ -32,6 +33,7 @@ const ETIQUETAS: Record<EstadoComparacion, { texto: string; clase: string }> = {
 
 export default function ImportarPage() {
   const sesion = useAuth();
+  const confirmar = useConfirmar();
   const [procesando, setProcesando] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [nombreArchivo, setNombreArchivo] = useState<string | null>(null);
@@ -69,9 +71,20 @@ export default function ImportarPage() {
   async function guardar() {
     if (sesion.estado !== "conSesion" || !archivo) return;
     const n = resumen.nuevo + resumen.actualizado;
-    const ok = window.confirm(
-      `Se van a guardar ${n} jugadores en la base (${resumen.nuevo} nuevos, ${resumen.actualizado} actualizados) para la temporada ${TEMPORADA_ACTUAL}.\n\nLas filas con errores se saltean. No se envía ninguna comunicación.\n\n¿Confirmás?`,
-    );
+    const ok = await confirmar({
+      titulo: `Guardar ${n} jugadores`,
+      mensaje: (
+        <>
+          <p>
+            <b className="text-texto">{resumen.nuevo}</b> nuevos y <b className="text-texto">{resumen.actualizado}</b>{" "}
+            actualizados, en la temporada {TEMPORADA_ACTUAL}.
+          </p>
+          {resumen.error > 0 && <p>Se saltean {resumen.error} filas con errores.</p>}
+          <p className="text-acento">No se envía ninguna comunicación.</p>
+        </>
+      ),
+      confirmar: "Guardar",
+    });
     if (!ok) return;
     setError(null);
     setGuardado(null);

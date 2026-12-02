@@ -16,6 +16,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useAuth } from "@/components/auth/AuthProvider";
 import { BarraApp } from "@/components/navegacion/BarraApp";
+import { useConfirmar } from "@/components/ui/Confirmacion";
 import { BuscadorDirectorio } from "@/components/usuarios/BuscadorDirectorio";
 import { DIVISIONES, RAMAS } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
@@ -67,6 +68,7 @@ function FilaUsuario({
   esYo: boolean;
   onCambio: () => void;
 }) {
+  const confirmar = useConfirmar();
   const [rol, setRol] = useState<Rol>(u.rol);
   const [divisiones, setDivisiones] = useState<string[]>(u.divisiones ?? []);
   const [guardando, setGuardando] = useState(false);
@@ -92,7 +94,20 @@ function FilaUsuario({
   }
 
   async function quitarAcceso() {
-    if (!window.confirm(`¿Quitarle el acceso a ${u.nombre} (${u.email})? No se le avisa nada.`)) return;
+    const ok = await confirmar({
+      titulo: "Quitar acceso",
+      mensaje: (
+        <>
+          <p>
+            <b className="text-texto">{u.nombre}</b> ({u.email}) va a dejar de poder entrar a la app.
+          </p>
+          <p>No se le avisa nada.</p>
+        </>
+      ),
+      confirmar: "Quitar acceso",
+      peligro: true,
+    });
+    if (!ok) return;
     setGuardando(true);
     try {
       const db = getDb();
@@ -168,6 +183,7 @@ export default function UsuariosPage() {
   const esAdmin =
     sesion.estado === "conSesion" && sesion.perfil !== "cargando" && sesion.perfil?.rol === "admin";
   const miUid = sesion.estado === "conSesion" ? sesion.user.uid : "";
+  const confirmar = useConfirmar();
 
   const [usuarios, setUsuarios] = useState<UsuarioListado[] | null>(null);
   const [autorizaciones, setAutorizaciones] = useState<Autorizacion[]>([]);
@@ -215,7 +231,13 @@ export default function UsuariosPage() {
   }
 
   async function borrarAutorizacion(email: string) {
-    if (!window.confirm(`¿Borrar la autorización de ${email}?`)) return;
+    const ok = await confirmar({
+      titulo: "Borrar autorización",
+      mensaje: <p>{email} ya no va a recibir acceso al entrar.</p>,
+      confirmar: "Borrar",
+      peligro: true,
+    });
+    if (!ok) return;
     await deleteDoc(doc(getDb(), "autorizaciones", email));
     cargar();
   }

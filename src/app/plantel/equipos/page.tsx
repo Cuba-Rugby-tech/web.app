@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useAuth } from "@/components/auth/AuthProvider";
 import { BarraApp } from "@/components/navegacion/BarraApp";
+import { useConfirmar } from "@/components/ui/Confirmacion";
 import { useEquipos } from "@/components/equipos/useEquipos";
 import { FichaJugador } from "@/components/plantel/FichaJugador";
 import { agruparPorEquipo, registrarCambio, resumenPuestos, SIN_EQUIPO } from "@/lib/equipos";
@@ -21,6 +22,7 @@ const DEMORA_AUTOGUARDADO_MS = 1000;
 
 export default function EquiposPage() {
   const sesion = useAuth();
+  const confirmar = useConfirmar();
   const perfil = sesion.estado === "conSesion" && sesion.perfil !== "cargando" ? sesion.perfil : null;
   // Divisiones que puede armar: admin y coordinación, todas; staff, las suyas
   const divisionesPermitidas = useMemo(
@@ -83,8 +85,17 @@ export default function EquiposPage() {
     }
   }, [puedeEditar, cargar]);
 
-  function cambiarDivision(id: string) {
-    if (cambios.size > 0 && !window.confirm("Hay cambios sin guardar en esta división. ¿Descartarlos?")) return;
+  async function cambiarDivision(id: string) {
+    if (
+      cambios.size > 0 &&
+      !(await confirmar({
+        titulo: "Cambios sin guardar",
+        mensaje: <p>Hay cambios sin guardar en esta división. Si cambiás de división se descartan.</p>,
+        confirmar: "Descartar y cambiar",
+        peligro: true,
+      }))
+    )
+      return;
     setCambios(new Map());
     setDivision(id);
   }
