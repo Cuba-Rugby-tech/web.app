@@ -78,6 +78,15 @@ export default function CuentaPage() {
                 )}
               </div>
 
+              {sesion.perfil !== "cargando" && sesion.perfil?.rol === "admin" && (
+                <Link
+                  href="/admin/importar/"
+                  className="mt-6 block w-full rounded-md bg-cuba-azul px-4 py-2.5 text-center font-semibold text-cuba-blanco hover:bg-cuba-azul/90"
+                >
+                  Importar jugadores de BD.UAR
+                </Link>
+              )}
+
               <button
                 onClick={() => salir()}
                 className="mt-6 w-full rounded-md border border-neutral-300 px-4 py-2.5 font-medium text-neutral-700 hover:bg-neutral-50"
