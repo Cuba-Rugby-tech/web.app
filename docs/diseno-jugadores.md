@@ -10,7 +10,7 @@ Estado: **validado**, pendiente de implementación. Ver contexto en [`roadmap.md
   - Argentinos: DNI, solo números, sin puntos → `46700452`.
   - Extranjeros: `PAS-` + pasaporte, en mayúsculas y sin espacios → `PAS-AB123456`.
   - El ID no se puede cambiar: si se carga mal, se crea el jugador correcto y se migran sus datos.
-- **Login:** Firebase Auth con **Google** y **link por email** (sin contraseñas). Durante la fase de diseño **solo Google**; el link por email (que envía un mail) queda deshabilitado hasta levantar la regla de oro.
+- **Login:** Firebase Auth con **Google** y **link por email** (sin contraseñas). Durante la fase de diseño **solo Google**; el link por email (que envía un mail) queda deshabilitado hasta levantar la regla de oro. Los jugadores entran solo con invitación **habilitada por un admin** desde la ficha (autorizado por los admins para el presentismo por QR).
 - **Admins iniciales:** `sebastian.echavarria@cuba.org.ar`, `diegocamps@cuba.org.ar`.
 - **Estructura del club:** ramas Plantel (divisiones Plantel y M22) y Juveniles (M19, M17, M16, M15). Ver `src/lib/estructura.ts`.
 

@@ -8,7 +8,8 @@ Proyecto del departamento de Tecnología de la capitanía de Rugby del CUBA. Equ
 
 - No usar `sendSignInLinkToEmail`, `sendEmailVerification`, `sendPasswordResetEmail` ni ninguna función que envíe mails.
 - No enviar push (FCM), no instalar extensiones de envío de mails (ej.: "Trigger Email") ni integrar servicios de mensajería.
-- El login por **link por email queda deshabilitado**; solo Google, y solo para el equipo de Tecnología.
+- El login por **link por email queda deshabilitado**; solo Google.
+- **Excepción autorizada por los admins (12/2026):** los jugadores pueden entrar con Google (cualquier cuenta, pantalla de OAuth "Externo") **solo si un admin habilitó su invitación** desde la ficha (`invitaciones/{email}.habilitada`), y solo para el presentismo (QR + encuesta). Habilitar no envía nada: se avisa en persona. Las importaciones crean invitaciones **sin habilitar**.
 - Probar con datos ficticios y cuentas del equipo, nunca con emails o teléfonos de jugadores.
 - Esta regla solo se levanta con autorización explícita de los admins (ver `docs/diseno-jugadores.md`).
 

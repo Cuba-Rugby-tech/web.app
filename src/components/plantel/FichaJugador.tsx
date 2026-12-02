@@ -3,7 +3,9 @@
 import { collection, doc, getDoc, getDocs } from "firebase/firestore";
 import { useEffect, useState } from "react";
 
+import { useAuth } from "@/components/auth/AuthProvider";
 import { useEquipos } from "@/components/equipos/useEquipos";
+import { AccesoJugador } from "@/components/plantel/AccesoJugador";
 import { nombreDivision } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { edad, textoPuesto } from "@/lib/plantel";
@@ -93,6 +95,8 @@ export function FichaJugador({ jugador, onCerrar }: { jugador: Jugador; onCerrar
   }, [onCerrar]);
 
   const { deDivision, nombreEquipo } = useEquipos();
+  const sesion = useAuth();
+  const esAdmin = sesion.estado === "conSesion" && sesion.perfil !== "cargando" && sesion.perfil?.rol === "admin";
   const anios = edad(jugador.fechaNac);
   const p = detalle?.privado;
   const m = detalle?.medicion;
@@ -159,8 +163,10 @@ export function FichaJugador({ jugador, onCerrar }: { jugador: Jugador; onCerrar
                 valor={detalle.temporadas.map((t) => `${t.anio}: ${nombreDivision(t.divisionId)}`).join(" · ")}
               />
               <Dato etiqueta="Último fichaje UAR" valor={p?.ultimoFichajeUAR} />
-              <Dato etiqueta="Cuenta en la app" valor={jugador.uid ? "Vinculada" : "Sin vincular"} />
+              {!esAdmin && <Dato etiqueta="Cuenta en la app" valor={jugador.uid ? "Vinculada" : "Sin vincular"} />}
             </Seccion>
+
+            {esAdmin && <AccesoJugador jugador={jugador} emailFicha={p?.email} />}
           </>
         )}
       </aside>

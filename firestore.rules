@@ -115,11 +115,12 @@ service cloud.firestore {
             && request.resource.data.rol == get(rutaAutorizacion()).data.rol
             && request.resource.data.get('divisiones', []) == get(rutaAutorizacion()).data.get('divisiones', []))
           ||
-          // 3) Jugador con invitación a su email
+          // 3) Jugador con invitación habilitada por un admin (desde la ficha)
           (emailVerificado()
             && request.resource.data.rol == 'jugador'
             && request.resource.data.keys().hasOnly(['email', 'nombre', 'rol', 'jugadorId'])
             && exists(/databases/$(database)/documents/invitaciones/$(miEmail()))
+            && get(/databases/$(database)/documents/invitaciones/$(miEmail())).data.get('habilitada', false) == true
             && get(/databases/$(database)/documents/invitaciones/$(miEmail())).data.jugadorId
                  == request.resource.data.jugadorId)
         )
@@ -233,6 +234,7 @@ service cloud.firestore {
     }
 
     // ---------- Invitaciones (no envían mails: regla de oro) ----------
+    // La importación las crea sin habilitar; un admin las habilita desde la ficha.
 
     match /invitaciones/{email} {
       allow read: if esAdmin() || (emailVerificado() && email == miEmail());

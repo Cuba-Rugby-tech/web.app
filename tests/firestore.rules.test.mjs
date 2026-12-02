@@ -52,7 +52,7 @@ beforeEach(async () => {
     await setDoc(doc(d, "jugadores", "11111111", "privado", "datos"), { email: JUG.email, obraSocial: { nombre: "X" } });
     await setDoc(doc(d, "jugadores", "22222222"), { apellido: "Dos", nombre: "Otro", divisionActual: "m19" });
     await setDoc(doc(d, "jugadores", "22222222", "privado", "datos"), { email: "dos@ejemplo.com" });
-    await setDoc(doc(d, "invitaciones", NUEVO.email), { jugadorId: "33333333" });
+    await setDoc(doc(d, "invitaciones", NUEVO.email), { jugadorId: "33333333", habilitada: true });
   });
 });
 
@@ -109,6 +109,28 @@ describe("usuarios y roles", () => {
         email: OTRO.email, nombre: "X", rol: "jugador", jugadorId: "22222222",
       }),
     );
+  });
+
+  test("invitación sin habilitar (importada) no da acceso", async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), "invitaciones", OTRO.email), { jugadorId: "22222222" }),
+    );
+    await assertFails(
+      setDoc(doc(db(OTRO), "users", OTRO.uid), {
+        email: OTRO.email, nombre: "X", rol: "jugador", jugadorId: "22222222",
+      }),
+    );
+  });
+
+  test("jugador con perfil vincula su cuenta (uid) en su ficha", async () => {
+    await setDoc(doc(db(NUEVO), "users", NUEVO.uid), {
+      email: NUEVO.email, nombre: "Nuevo", rol: "jugador", jugadorId: "33333333",
+    });
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), "jugadores", "33333333"), { apellido: "Tres", nombre: "N", divisionActual: "plantel" }),
+    );
+    await assertSucceeds(updateDoc(doc(db(NUEVO), "jugadores", "33333333"), { uid: NUEVO.uid }));
+    await assertFails(updateDoc(doc(db(NUEVO), "jugadores", "33333333"), { apellido: "Otro" }));
   });
 
   test("email no verificado no puede usar invitación", async () => {
@@ -370,6 +392,12 @@ describe("invitaciones", () => {
     await assertSucceeds(getDoc(doc(db(NUEVO), "invitaciones", NUEVO.email)));
     await assertFails(getDoc(doc(db(OTRO), "invitaciones", NUEVO.email)));
     await assertSucceeds(getDoc(doc(db(ADMIN), "invitaciones", NUEVO.email)));
+  });
+
+  test("solo admin habilita invitaciones", async () => {
+    await assertFails(setDoc(doc(db(STAFF), "invitaciones", "x@ejemplo.com"), { jugadorId: "1", habilitada: true }));
+    await assertFails(updateDoc(doc(db(NUEVO), "invitaciones", NUEVO.email), { habilitada: true }));
+    await assertSucceeds(setDoc(doc(db(ADMIN), "invitaciones", "x@ejemplo.com"), { jugadorId: "1", habilitada: true }));
   });
 
   test("solo admin crea invitaciones", async () => {
