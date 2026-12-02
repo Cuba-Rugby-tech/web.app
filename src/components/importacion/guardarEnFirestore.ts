@@ -20,7 +20,9 @@ interface Operacion {
   merge: boolean;
 }
 
-const MAX_POR_LOTE = 450; // límite de Firestore: 500 operaciones por lote
+// Lotes chicos: además del máximo de 500 operaciones, Firestore limita cuántas
+// evaluaciones de reglas hace por pedido (el emulador no aplica ese límite).
+const MAX_POR_LOTE = 100;
 
 export interface ResumenGuardado {
   jugadores: number;

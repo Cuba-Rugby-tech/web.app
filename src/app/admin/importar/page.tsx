@@ -83,8 +83,11 @@ export default function ImportarPage() {
       );
       setGuardado(res);
       await procesar(archivo); // vuelve a comparar: ahora deberían quedar "sin cambios"
-    } catch {
-      setError("No se pudo guardar. Puede que se haya guardado una parte: volvé a cargar el archivo para ver el estado.");
+    } catch (e) {
+      const { code, message } = e as { code?: string; message?: string };
+      setError(
+        `No se pudo guardar (${code ?? "error"}: ${message ?? "sin detalle"}). Puede que se haya guardado una parte: volvé a cargar el archivo para ver el estado.`,
+      );
     } finally {
       setGuardando(null);
     }
