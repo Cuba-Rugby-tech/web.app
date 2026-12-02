@@ -4,7 +4,7 @@ import { doc, updateDoc } from "firebase/firestore";
 import { useEffect, useState } from "react";
 
 import { getDb } from "@/lib/firebase/client";
-import { DIAS, horarioValido, LUGARES_SUGERIDOS, ordenarHorarios, type Horario } from "@/lib/horarios";
+import { DIAS, horarioValido, LUGARES, ordenarHorarios, type Horario } from "@/lib/horarios";
 
 // Editor de entrenamientos (día, hora y lugar) de una división. Lo usan admin y coordinación.
 export function HorariosDeDivision({ divisionId, horarios }: { divisionId: string; horarios: Horario[] }) {
@@ -24,7 +24,7 @@ export function HorariosDeDivision({ divisionId, horarios }: { divisionId: strin
     if (error) return setEstado({ tipo: "error", texto: error });
     setGuardando(true);
     try {
-      const ordenados = ordenarHorarios(lista.map((h) => ({ ...h, lugar: h.lugar.trim() })));
+      const ordenados = ordenarHorarios(lista);
       await updateDoc(doc(getDb(), "divisiones", divisionId), { horarios: ordenados });
       setLista(ordenados);
       setEstado({ tipo: "ok", texto: "✓ Horarios guardados" });
@@ -37,11 +37,6 @@ export function HorariosDeDivision({ divisionId, horarios }: { divisionId: strin
 
   return (
     <div>
-      <datalist id="lugares-sugeridos">
-        {LUGARES_SUGERIDOS.map((l) => (
-          <option key={l} value={l} />
-        ))}
-      </datalist>
       {lista.length === 0 && <p className="text-sm text-tenue">Sin entrenamientos cargados.</p>}
       <ul className="space-y-3">
         {lista.map((h, i) => (
@@ -65,14 +60,19 @@ export function HorariosDeDivision({ divisionId, horarios }: { divisionId: strin
               aria-label="Hora"
               className="rounded-lg border border-borde px-2 py-1 text-sm"
             />
-            <input
-              list="lugares-sugeridos"
+            <select
               value={h.lugar}
               onChange={(e) => cambiar(i, { lugar: e.target.value })}
-              placeholder="Lugar"
               aria-label="Lugar"
               className="col-span-3 row-start-2 min-w-0 rounded-lg border border-borde px-2 py-1 text-sm"
-            />
+            >
+              <option value="">Elegí el lugar…</option>
+              {LUGARES.map((l) => (
+                <option key={l} value={l}>
+                  {l}
+                </option>
+              ))}
+            </select>
             <button
               onClick={() => setLista((l) => l.filter((_, j) => j !== i))}
               aria-label="Quitar entrenamiento"
@@ -85,7 +85,7 @@ export function HorariosDeDivision({ divisionId, horarios }: { divisionId: strin
       </ul>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <button
-          onClick={() => setLista((l) => [...l, { dia: 2, hora: "19:30", lugar: "" }])}
+          onClick={() => setLista((l) => [...l, { dia: 2, hora: "19:30", lugar: l.at(-1)?.lugar ?? "" }])}
           className="rounded-lg border border-borde px-3 py-1 text-sm text-suave hover:bg-superficie-alta"
         >
           + Entrenamiento

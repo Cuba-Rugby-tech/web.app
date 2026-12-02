@@ -113,7 +113,7 @@ Rendimiento colectivo por equipo y partido.
 
 ## Presentismo (definiciones)
 
-- **Etapa 1 (actual):** el staff toma lista. Horarios de entrenamiento por división (día, hora, lugar) en `/admin/divisiones/`, editables por admin y coordinación.
+- **Etapa 1 (actual):** el staff toma lista. Horarios de entrenamiento por división (día, hora y lugar: Núñez, 202 o VDM) en `/admin/divisiones/`, editables por admin y coordinación.
 - **Estados:** Presente · Ausente · Ausente justificado. La justificada es solo informativa y **cuenta como falta**.
 - **% de asistencia = presentes ÷ sesiones.** Sin tipos de sesión.
 - En el **Plantel** se toma una sola lista para todos los equipos.

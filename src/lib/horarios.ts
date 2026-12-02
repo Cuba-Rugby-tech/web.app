@@ -10,20 +10,13 @@ export const DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sáb
 
 export const nombreDia = (dia: number) => DIAS[dia - 1] ?? "?";
 
-// Sugerencias de lugares (sedes del club); se puede escribir otro
-export const LUGARES_SUGERIDOS = [
-  "Villa de Mayo · Cancha principal",
-  "Villa de Mayo · Cancha Dumas",
-  "Villa de Mayo · Cancha Bernie Miguens",
-  "Villa de Mayo · Gimnasio",
-  "Sede Viamonte · Gimnasio",
-  "Sede Palermo",
-];
+// Lugares de entrenamiento (lista fija para que los reportes no tengan variantes escritas a mano)
+export const LUGARES = ["Núñez", "202", "VDM"];
 
 export function horarioValido(h: Horario): string | null {
   if (!Number.isInteger(h.dia) || h.dia < 1 || h.dia > 7) return "Elegí el día";
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(h.hora)) return "Hora inválida (HH:MM)";
-  if (!h.lugar.trim()) return "Completá el lugar";
+  if (!LUGARES.includes(h.lugar)) return "Elegí el lugar";
   return null;
 }
 

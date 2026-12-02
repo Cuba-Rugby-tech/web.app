@@ -5,9 +5,9 @@ import { describe, test } from "node:test";
 import { diaISO, entrenamientosDelDia, horarioValido, ordenarHorarios, textoHorario } from "../src/lib/horarios.ts";
 
 const hs = [
-  { dia: 4, hora: "19:30", lugar: "Villa de Mayo · Cancha principal" },
-  { dia: 2, hora: "19:30", lugar: "Villa de Mayo · Cancha principal" },
-  { dia: 2, hora: "08:00", lugar: "Sede Viamonte · Gimnasio" },
+  { dia: 4, hora: "19:30", lugar: "VDM" },
+  { dia: 2, hora: "19:30", lugar: "VDM" },
+  { dia: 2, hora: "08:00", lugar: "Núñez" },
 ];
 
 describe("horarios", () => {
@@ -15,7 +15,8 @@ describe("horarios", () => {
     assert.equal(horarioValido(hs[0]), null);
     assert.ok(horarioValido({ dia: 0, hora: "19:30", lugar: "X" }));
     assert.ok(horarioValido({ dia: 2, hora: "25:00", lugar: "X" }));
-    assert.ok(horarioValido({ dia: 2, hora: "19:30", lugar: "  " }));
+    assert.ok(horarioValido({ dia: 2, hora: "19:30", lugar: "" }));
+    assert.ok(horarioValido({ dia: 2, hora: "19:30", lugar: "Otro lugar" }));
   });
   test("orden por día y hora", () =>
     assert.deepEqual(ordenarHorarios(hs).map((h) => `${h.dia} ${h.hora}`), ["2 08:00", "2 19:30", "4 19:30"]));
@@ -25,5 +26,5 @@ describe("horarios", () => {
   });
   test("entrenamientos del martes", () =>
     assert.deepEqual(entrenamientosDelDia(hs, new Date(2026, 11, 8)).map((h) => h.hora), ["08:00", "19:30"]));
-  test("texto", () => assert.equal(textoHorario(hs[0]), "Jueves 19:30 · Villa de Mayo · Cancha principal"));
+  test("texto", () => assert.equal(textoHorario(hs[0]), "Jueves 19:30 · VDM"));
 });
