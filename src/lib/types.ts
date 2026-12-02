@@ -15,3 +15,18 @@ export const NOMBRE_ROL: Record<Rol, string> = {
   coordinacion: "Coordinación",
   admin: "Admin",
 };
+
+// Documento jugadores/{documento} (ver docs/diseno-jugadores.md)
+export interface Jugador {
+  id: string; // documento (ID del documento en Firestore)
+  tipoDocumento: "DNI" | "PAS";
+  apellido: string;
+  nombre: string;
+  fechaNac: string;
+  puestoNumero: number | null;
+  puestoNombre: string;
+  divisionActual: string;
+  esReferee: boolean;
+  activo: boolean;
+  uid?: string;
+}

@@ -1,0 +1,57 @@
+// Tests de utilidades del plantel con datos ficticios.
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
+
+import {
+  clavePuesto,
+  contarPorDivision,
+  edad,
+  filtrarJugadores,
+  normalizarBusqueda,
+  PRIMERA_LINEA,
+} from "../src/lib/plantel.ts";
+
+const j = (apellido, nombre, divisionActual, puestoNumero, puestoNombre) => ({
+  id: apellido, tipoDocumento: "DNI", apellido, nombre, fechaNac: "2000-01-01",
+  puestoNumero, puestoNombre, divisionActual, esReferee: false, activo: true,
+});
+
+const lista = [
+  j("Zárate", "Ana", "mayores", 12, "Centro"),
+  j("Pérez", "Juan", "m21", 9, "Medio scrum"),
+  j("Alonso", "Pedro", "mayores", null, "Primera línea"),
+  j("Pereyra", "Luis", "mayores", 9, "Medio scrum"),
+];
+
+describe("edad", () => {
+  const hoy = new Date(2026, 11, 2); // 2 de diciembre de 2026
+  test("ya cumplió", () => assert.equal(edad("2000-06-15", hoy), 26));
+  test("todavía no cumplió", () => assert.equal(edad("2000-12-20", hoy), 25));
+  test("cumple hoy", () => assert.equal(edad("2000-12-02", hoy), 26));
+  test("fecha inválida", () => assert.equal(edad("", hoy), null));
+});
+
+describe("búsqueda y filtros", () => {
+  test("ignora acentos y mayúsculas", () => assert.equal(normalizarBusqueda("PÉREZ "), "perez"));
+  test("ordena por apellido", () =>
+    assert.deepEqual(filtrarJugadores(lista, { division: "", puesto: "", texto: "" }).map((x) => x.apellido),
+      ["Alonso", "Pereyra", "Pérez", "Zárate"]));
+  test("por división", () =>
+    assert.equal(filtrarJugadores(lista, { division: "m21", puesto: "", texto: "" }).length, 1));
+  test("por puesto", () =>
+    assert.deepEqual(filtrarJugadores(lista, { division: "", puesto: "9", texto: "" }).map((x) => x.apellido),
+      ["Pereyra", "Pérez"]));
+  test("primera línea genérica", () => {
+    assert.equal(clavePuesto(lista[2]), PRIMERA_LINEA);
+    assert.equal(filtrarJugadores(lista, { division: "", puesto: PRIMERA_LINEA, texto: "" })[0].apellido, "Alonso");
+  });
+  test("búsqueda por texto sin acento", () =>
+    assert.deepEqual(filtrarJugadores(lista, { division: "", puesto: "", texto: "perez" }).map((x) => x.apellido),
+      ["Pérez"]));
+  test("filtros combinados", () =>
+    assert.equal(filtrarJugadores(lista, { division: "mayores", puesto: "9", texto: "luis" }).length, 1));
+});
+
+describe("conteo", () => {
+  test("por división", () => assert.deepEqual(contarPorDivision(lista), { mayores: 3, m21: 1 }));
+});

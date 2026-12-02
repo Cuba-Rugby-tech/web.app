@@ -8,7 +8,9 @@ import {
   assertSucceeds,
   initializeTestEnvironment,
 } from "@firebase/rules-unit-testing";
-import { collection, doc, getDoc, serverTimestamp, setDoc, updateDoc, writeBatch } from "firebase/firestore";
+import {
+  collection, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where, writeBatch,
+} from "firebase/firestore";
 
 let env;
 
@@ -151,6 +153,30 @@ describe("jugadores", () => {
     const ref = doc(db(JUG), "jugadores", "11111111");
     await assertSucceeds(updateDoc(ref, { uid: JUG.uid }));
     await assertFails(updateDoc(ref, { divisionActual: "m18" }));
+  });
+});
+
+describe("listado del plantel", () => {
+  test("coordinación lista todos los jugadores", async () => {
+    await assertSucceeds(getDocs(query(collection(db(COORD), "jugadores"), where("activo", "==", true))));
+    await assertSucceeds(getDocs(collection(db(COORD), "jugadores")));
+  });
+
+  test("staff lista solo sus divisiones", async () => {
+    const col = collection(db(STAFF), "jugadores");
+    await assertSucceeds(getDocs(query(col, where("divisionActual", "in", ["mayores"]))));
+    await assertFails(getDocs(query(col, where("divisionActual", "in", ["mayores", "m21"]))));
+    await assertFails(getDocs(col));
+  });
+
+  test("jugador no puede listar el plantel", async () => {
+    await assertFails(getDocs(collection(db(JUG), "jugadores")));
+  });
+
+  test("subcolecciones de la ficha: staff de su división", async () => {
+    await assertSucceeds(getDocs(collection(db(STAFF), "jugadores", "11111111", "mediciones")));
+    await assertSucceeds(getDocs(collection(db(STAFF), "jugadores", "11111111", "temporadas")));
+    await assertFails(getDocs(collection(db(STAFF), "jugadores", "22222222", "mediciones")));
   });
 });
 

@@ -1,0 +1,49 @@
+// Utilidades puras del plantel (testeables sin Firebase).
+import type { Jugador } from "./types";
+
+export function edad(fechaNac: string, hoy: Date = new Date()): number | null {
+  const m = fechaNac.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return null;
+  const [anio, mes, dia] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  let e = hoy.getFullYear() - anio;
+  if (hoy.getMonth() + 1 < mes || (hoy.getMonth() + 1 === mes && hoy.getDate() < dia)) e--;
+  return e;
+}
+
+// Sin acentos y en minúsculas, para buscar "perez" y encontrar "Pérez"
+export function normalizarBusqueda(t: string): string {
+  return t.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
+}
+
+export const PRIMERA_LINEA = "primera-linea";
+
+// Valor del filtro de puesto: número 1–15 o "primera-linea" (genérico sin número)
+export function clavePuesto(j: Pick<Jugador, "puestoNumero" | "puestoNombre">): string {
+  if (j.puestoNumero !== null) return String(j.puestoNumero);
+  return /primera l[ií]nea/i.test(j.puestoNombre) ? PRIMERA_LINEA : "";
+}
+
+export interface Filtros {
+  division: string; // "" = todas
+  puesto: string; // "" = todos
+  texto: string;
+}
+
+export function filtrarJugadores(jugadores: Jugador[], f: Filtros): Jugador[] {
+  const q = normalizarBusqueda(f.texto);
+  return jugadores
+    .filter((j) => !f.division || j.divisionActual === f.division)
+    .filter((j) => !f.puesto || clavePuesto(j) === f.puesto)
+    .filter((j) => !q || normalizarBusqueda(`${j.apellido} ${j.nombre}`).includes(q))
+    .sort((a, b) => a.apellido.localeCompare(b.apellido, "es") || a.nombre.localeCompare(b.nombre, "es"));
+}
+
+export function contarPorDivision(jugadores: Jugador[]): Record<string, number> {
+  const c: Record<string, number> = {};
+  for (const j of jugadores) c[j.divisionActual] = (c[j.divisionActual] ?? 0) + 1;
+  return c;
+}
+
+export function textoPuesto(j: Pick<Jugador, "puestoNumero" | "puestoNombre">): string {
+  return j.puestoNumero !== null ? `${j.puestoNumero} · ${j.puestoNombre}` : j.puestoNombre || "—";
+}
