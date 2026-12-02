@@ -102,8 +102,8 @@ export default function EquiposPage() {
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-3xl font-bold text-cuba-azul">Equipos de Mayores</h1>
-            <p className="text-sm text-neutral-600">Temporada {TEMPORADA_ACTUAL}</p>
+            <h1 className="titulo text-4xl text-texto">Equipos de Mayores</h1>
+            <p className="etiqueta mt-1 text-acento">Temporada {TEMPORADA_ACTUAL}</p>
           </div>
           {puedeEditar && jugadores && (
             <div className="flex items-center gap-2">
@@ -111,7 +111,7 @@ export default function EquiposPage() {
                 <button
                   onClick={() => setCambios(new Map())}
                   disabled={guardando}
-                  className="rounded-md border border-neutral-300 px-3 py-2 text-sm text-neutral-700"
+                  className="rounded-xl border border-borde px-3 py-2 text-sm text-suave hover:bg-superficie"
                 >
                   Descartar
                 </button>
@@ -119,7 +119,7 @@ export default function EquiposPage() {
               <button
                 onClick={guardar}
                 disabled={cambios.size === 0 || guardando}
-                className="rounded-md bg-cuba-azul px-4 py-2 text-sm font-semibold text-cuba-blanco disabled:opacity-40"
+                className="etiqueta corte-angulo bg-acento px-5 py-2.5 text-fondo hover:bg-acento/90 disabled:opacity-40"
               >
                 {guardando ? "Guardando…" : `Guardar cambios (${cambios.size})`}
               </button>
@@ -128,18 +128,18 @@ export default function EquiposPage() {
         </div>
 
         {sesion.estado === "cargando" || (sesion.estado === "conSesion" && sesion.perfil === "cargando") ? (
-          <p className="mt-6 text-neutral-500">Cargando…</p>
+          <p className="mt-6 text-tenue">Cargando…</p>
         ) : !puedeEditar ? (
-          <p className="mt-6 rounded-md bg-amber-50 p-4 text-amber-800">
+          <p className="mt-6 rounded-xl bg-amber-400/10 p-4 text-amber-200">
             Los equipos de Mayores los arman admins, coordinación y el staff de Mayores.{" "}
             <Link href="/cuenta/" className="underline">Ir a Mi cuenta</Link>
           </p>
         ) : !jugadores ? (
-          <p className="mt-6 text-neutral-500">Cargando jugadores…</p>
+          <p className="mt-6 text-tenue">Cargando jugadores…</p>
         ) : (
           <>
             {mensaje && (
-              <p className={`mt-4 rounded-md p-3 text-sm ${mensaje.tipo === "ok" ? "bg-green-50 text-green-800" : "bg-red-50 text-red-700"}`}>
+              <p className={`mt-4 rounded-xl p-3 text-sm ${mensaje.tipo === "ok" ? "bg-green-500/15 text-green-200" : "bg-red-500/15 text-red-300"}`}>
                 {mensaje.texto}
               </p>
             )}
@@ -150,12 +150,12 @@ export default function EquiposPage() {
                 value={texto}
                 onChange={(e) => setTexto(e.target.value)}
                 placeholder="Buscar por apellido o nombre"
-                className="rounded-md border border-neutral-300 px-3 py-2 text-sm"
+                className="rounded-xl border border-borde bg-superficie px-3 py-2 text-sm"
               />
               <select
                 value={puesto}
                 onChange={(e) => setPuesto(e.target.value)}
-                className="rounded-md border border-neutral-300 px-3 py-2 text-sm"
+                className="rounded-xl border border-borde bg-superficie px-3 py-2 text-sm"
                 aria-label="Puesto"
               >
                 <option value="">Todos los puestos</option>
@@ -173,12 +173,12 @@ export default function EquiposPage() {
                 const lista = grupos[col.id] ?? [];
                 const r = resumenPuestos(lista);
                 return (
-                  <section key={col.id} className="flex flex-col rounded-lg border border-neutral-200 bg-neutral-50">
-                    <header className={`rounded-t-lg px-3 py-2 ${col.id === SIN_EQUIPO ? "bg-neutral-200" : "bg-cuba-azul text-cuba-blanco"}`}>
-                      <p className="font-semibold">
+                  <section key={col.id} className="flex flex-col overflow-hidden rounded-2xl border border-borde bg-superficie">
+                    <header className={`border-b-2 px-3 py-2 ${col.id === SIN_EQUIPO ? "border-borde bg-superficie-alta" : "border-acento bg-cuba-azul"}`}>
+                      <p className="titulo text-texto">
                         {col.nombre} · {lista.length}
                       </p>
-                      <p className="text-xs opacity-80">
+                      <p className="text-xs text-suave">
                         {r.forwards} forwards · {r.backs} backs{r.sinPuesto ? ` · ${r.sinPuesto} s/puesto` : ""}
                       </p>
                     </header>
@@ -188,18 +188,18 @@ export default function EquiposPage() {
                         return (
                           <li
                             key={j.id}
-                            className={`rounded-md border bg-cuba-blanco p-2 ${cambiado ? "border-amber-400 ring-1 ring-amber-300" : "border-neutral-200"}`}
+                            className={`rounded-xl border bg-panel p-2 ${cambiado ? "border-amber-400 ring-1 ring-amber-300/60" : "border-borde"}`}
                           >
                             <button onClick={() => setSeleccionado(j)} className="block w-full text-left">
-                              <span className="block text-sm font-medium text-cuba-negro">
+                              <span className="block text-sm font-medium text-texto">
                                 {j.apellido}, {j.nombre}
                               </span>
-                              <span className="block text-xs text-neutral-500">{textoPuesto(j)}</span>
+                              <span className="block text-xs text-tenue">{textoPuesto(j)}</span>
                             </button>
                             <select
                               value={col.id}
                               onChange={(e) => mover(j, e.target.value)}
-                              className="mt-1 w-full rounded border border-neutral-300 px-1 py-0.5 text-xs"
+                              className="mt-1 w-full rounded-lg border border-borde px-1 py-0.5 text-xs"
                               aria-label={`Equipo de ${j.apellido}`}
                             >
                               {COLUMNAS.map((c) => (
@@ -211,7 +211,7 @@ export default function EquiposPage() {
                           </li>
                         );
                       })}
-                      {lista.length === 0 && <li className="p-2 text-center text-xs text-neutral-400">Sin jugadores</li>}
+                      {lista.length === 0 && <li className="p-2 text-center text-xs text-tenue">Sin jugadores</li>}
                     </ul>
                   </section>
                 );

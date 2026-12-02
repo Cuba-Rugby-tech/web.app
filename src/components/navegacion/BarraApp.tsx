@@ -1,11 +1,12 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { useAuth } from "@/components/auth/AuthProvider";
 
-// Barra superior de las pantallas internas
+// Barra superior de las pantallas internas (tema E2: translúcida, borde celeste)
 export function BarraApp() {
   const sesion = useAuth();
   const ruta = usePathname();
@@ -23,29 +24,26 @@ export function BarraApp() {
   ];
 
   return (
-    <>
-      <div className="h-2 bg-cuba-azul" />
-      <div className="h-1 bg-cuba-negro" />
-      <nav className="border-b border-neutral-200">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-1 px-4 py-2">
-          <Link href="/" className="mr-3 font-bold text-cuba-azul">
-            Rugby CUBA
-          </Link>
-          {links
-            .filter((l) => l.visible)
-            .map((l) => (
-              <Link
-                key={l.href}
-                href={l.href}
-                className={`rounded-md px-3 py-1.5 text-sm font-medium ${
-                  ruta === l.href ? "bg-cuba-azul text-cuba-blanco" : "text-neutral-700 hover:bg-neutral-100"
-                }`}
-              >
-                {l.texto}
-              </Link>
-            ))}
-        </div>
-      </nav>
-    </>
+    <nav className="sticky top-0 z-30 border-b-2 border-acento bg-[#030c1e]/70 backdrop-blur-md">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-1 px-4 py-2">
+        <Link href="/" className="mr-4 flex items-center gap-2">
+          <Image src="/brand/cuba-escudo.png" alt="" width={22} height={33} />
+          <span className="titulo text-sm tracking-widest text-texto">Rugby CUBA</span>
+        </Link>
+        {links
+          .filter((l) => l.visible)
+          .map((l) => (
+            <Link
+              key={l.href}
+              href={l.href}
+              className={`etiqueta px-3 py-1.5 ${
+                ruta === l.href ? "corte-angulo bg-acento text-fondo" : "text-tenue hover:text-texto"
+              }`}
+            >
+              {l.texto}
+            </Link>
+          ))}
+      </div>
+    </nav>
   );
 }

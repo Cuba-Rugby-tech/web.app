@@ -49,14 +49,14 @@ export function BuscadorDirectorio({ onSeleccionar }: { onSeleccionar: (p: Perso
       <div>
         <button
           onClick={conectar}
-          className="rounded-md bg-cuba-azul px-4 py-2.5 font-semibold text-cuba-blanco hover:bg-cuba-azul/90"
+          className="rounded-xl bg-acento px-4 py-2.5 font-semibold text-fondo hover:bg-acento/90"
         >
           Buscar en el directorio del club
         </button>
-        <p className="mt-2 text-xs text-neutral-500">
+        <p className="mt-2 text-xs text-tenue">
           Google te va a pedir permiso de solo lectura del directorio de cuba.org.ar.
         </p>
-        {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+        {error && <p className="mt-2 text-sm text-red-400">{error}</p>}
       </div>
     );
   }
@@ -69,31 +69,31 @@ export function BuscadorDirectorio({ onSeleccionar }: { onSeleccionar: (p: Perso
         value={consulta}
         onChange={(e) => setConsulta(e.target.value)}
         placeholder="Nombre, apellido o email (mínimo 2 letras)"
-        className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm"
+        className="w-full rounded-xl border border-borde px-3 py-2 text-sm bg-superficie"
       />
-      {buscando && <p className="mt-2 text-sm text-neutral-500">Buscando…</p>}
-      {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+      {buscando && <p className="mt-2 text-sm text-tenue">Buscando…</p>}
+      {error && <p className="mt-2 text-sm text-red-400">{error}</p>}
       {!buscando && consulta.trim().length >= 2 && resultados.length === 0 && !error && (
-        <p className="mt-2 text-sm text-neutral-500">Sin resultados.</p>
+        <p className="mt-2 text-sm text-tenue">Sin resultados.</p>
       )}
-      <ul className="mt-2 divide-y divide-neutral-100 rounded-md border border-neutral-200 empty:hidden">
+      <ul className="mt-2 divide-y divide-borde rounded-xl border border-borde empty:hidden bg-superficie">
         {resultados.map((p) => (
           <li key={p.email}>
             <button
               onClick={() => onSeleccionar(p)}
-              className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-cuba-azul/5"
+              className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-superficie"
             >
               {p.foto ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={p.foto} alt="" className="h-9 w-9 rounded-full" referrerPolicy="no-referrer" />
               ) : (
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-cuba-azul text-sm font-bold text-cuba-blanco">
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-acento text-sm font-bold text-fondo">
                   {p.nombre.charAt(0)}
                 </span>
               )}
               <span>
-                <span className="block text-sm font-medium text-cuba-negro">{p.nombre}</span>
-                <span className="block text-xs text-neutral-500">
+                <span className="block text-sm font-medium text-texto">{p.nombre}</span>
+                <span className="block text-xs text-tenue">
                   {p.email}
                   {p.cargo ? ` · ${p.cargo}` : ""}
                 </span>
