@@ -11,6 +11,7 @@ export interface DivisionDoc {
   nombre: string;
   orden: number;
   horarios?: Horario[];
+  qr?: boolean; // presente por QR (sin definir = valor por defecto, ver usaQR)
 }
 
 // Documentos de divisiones/{id} (nombre, orden, horarios)

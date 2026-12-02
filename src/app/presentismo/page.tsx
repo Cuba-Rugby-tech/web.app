@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { useDivisiones } from "@/components/divisiones/useDivisiones";
 import { BarraApp } from "@/components/navegacion/BarraApp";
-import { abrirSesion, leerSesion, type Sesion } from "@/components/presentismo/datos";
+import { abrirSesion, leerCheckins, leerSesion, type Sesion } from "@/components/presentismo/datos";
 import { DIVISIONES, nombreDivision, RAMAS } from "@/lib/estructura";
 import { entrenamientosDelDia, LUGARES, nombreDia, diaISO, type Horario } from "@/lib/horarios";
 import { fechaLocal, idSesion } from "@/lib/presentismo";
@@ -39,6 +39,7 @@ export default function PresentismoPage() {
 
   const [fecha, setFecha] = useState(fechaLocal());
   const [estado, setEstado] = useState<Record<string, Sesion | null>>({});
+  const [porQR, setPorQR] = useState<Record<string, number>>({});
   const [abriendo, setAbriendo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -64,6 +65,9 @@ export default function PresentismoPage() {
     Promise.all(programados.map(async (p) => [p.id, await leerSesion(p.id).catch(() => null)] as const)).then(
       (pares) => vigente && setEstado(Object.fromEntries(pares)),
     );
+    Promise.all(
+      programados.map(async (p) => [p.id, Object.keys(await leerCheckins(p.id, p.divisionId).catch(() => ({}))).length] as const),
+    ).then((pares) => vigente && setPorQR(Object.fromEntries(pares)));
     return () => {
       vigente = false;
     };
@@ -117,6 +121,11 @@ export default function PresentismoPage() {
                 aria-label="Fecha"
                 className="rounded-xl border border-borde px-3 py-1.5 text-sm"
               />
+              {(perfil?.rol === "admin" || perfil?.rol === "coordinacion") && (
+                <Link href="/presentismo/cartel/" className="ml-auto text-sm text-acento hover:underline">
+                  Cartel QR para el vestuario
+                </Link>
+              )}
               {!esHoy && (
                 <button onClick={() => setFecha(fechaLocal())} className="text-sm text-acento hover:underline">
                   Volver a hoy
@@ -161,6 +170,9 @@ export default function PresentismoPage() {
                             <span className="text-amber-300">Lista sin tomar</span>
                           )}
                         </p>
+                        {!!porQR[p.id] && (
+                          <p className="mt-1 text-sm text-acento">📱 {porQR[p.id]} dieron el presente por QR</p>
+                        )}
                         <button
                           onClick={() => tomarLista({ divisionId: p.divisionId, fecha, hora: p.hora, lugar: p.lugar })}
                           disabled={!!abriendo}

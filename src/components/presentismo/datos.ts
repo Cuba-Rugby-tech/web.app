@@ -1,7 +1,11 @@
 import {
+  collection,
   deleteField,
   doc,
   getDoc,
+  getDocs,
+  query,
+  where,
   increment,
   runTransaction,
   serverTimestamp,
@@ -17,6 +21,7 @@ import {
   mesDe,
   totalesSesion,
   type Asistencia,
+  type Encuesta,
   type MarcaAsistencia,
   type TotalesSesion,
 } from "@/lib/presentismo";
@@ -99,5 +104,47 @@ export async function guardarCambios(
       tx.set(refTotales, { divisionId: sesion.divisionId, temporada, jugadores }, { merge: true });
     }
     return enBase;
+  });
+}
+
+// ---------- Presente por QR ----------
+
+export interface Checkin {
+  jugadorId: string;
+  divisionId: string;
+  hora: string;
+  momento?: { toDate: () => Date };
+  encuesta?: Encuesta;
+}
+
+// Presentes por QR de una sesión (el filtro por división lo exigen las reglas para el staff)
+export async function leerCheckins(sesionId: string, divisionId: string): Promise<Record<string, Checkin>> {
+  const snap = await getDocs(
+    query(collection(getDb(), "sesiones", sesionId, "checkins"), where("divisionId", "==", divisionId)),
+  );
+  return Object.fromEntries(snap.docs.map((d) => [d.id, d.data() as Checkin]));
+}
+
+export async function leerMiCheckin(sesionId: string, jugadorId: string): Promise<Checkin | null> {
+  const snap = await getDoc(doc(getDb(), "sesiones", sesionId, "checkins", jugadorId));
+  return snap.exists() ? (snap.data() as Checkin) : null;
+}
+
+// El jugador da su presente. No toca la sesión ni los totales: cuenta cuando el staff lo valida.
+export async function darPresente(datos: {
+  sesionId: string;
+  jugadorId: string;
+  divisionId: string;
+  hora: string;
+  uid: string;
+  encuesta: Encuesta | null;
+}) {
+  await setDoc(doc(getDb(), "sesiones", datos.sesionId, "checkins", datos.jugadorId), {
+    jugadorId: datos.jugadorId,
+    uid: datos.uid,
+    divisionId: datos.divisionId,
+    hora: datos.hora,
+    momento: serverTimestamp(),
+    ...(datos.encuesta ? { encuesta: datos.encuesta } : {}),
   });
 }

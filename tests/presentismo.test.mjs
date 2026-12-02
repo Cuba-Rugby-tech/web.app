@@ -31,3 +31,38 @@ describe("totales del jugador", () => {
     assert.equal(porcentaje(0, 0), null);
   });
 });
+
+import { encuestaValida, preguntaEncuesta, sesionEnVentana, usaQR } from "../src/lib/presentismo.ts";
+
+describe("presente por QR", () => {
+  // 2026-12-08 es martes
+  const hs = [
+    { dia: 2, hora: "19:30", lugar: "Núñez" },
+    { dia: 4, hora: "19:30", lugar: "Núñez" },
+  ];
+  test("QR por defecto de M17 en adelante", () => {
+    assert.equal(usaQR("m17"), true);
+    assert.equal(usaQR("m16"), false);
+    assert.equal(usaQR("plantel", false), false);
+    assert.equal(usaQR("m15", true), true);
+  });
+  test("ventana: 1 h antes hasta 2 h después", () => {
+    assert.equal(sesionEnVentana(hs, new Date(2026, 11, 8, 18, 29)), null);
+    assert.equal(sesionEnVentana(hs, new Date(2026, 11, 8, 18, 30))?.hora, "19:30");
+    assert.equal(sesionEnVentana(hs, new Date(2026, 11, 8, 21, 30))?.hora, "19:30");
+    assert.equal(sesionEnVentana(hs, new Date(2026, 11, 8, 21, 31)), null);
+    assert.equal(sesionEnVentana(hs, new Date(2026, 11, 9, 19, 30)), null); // miércoles
+  });
+  test("encuesta martes y jueves", () => {
+    assert.equal(preguntaEncuesta(new Date(2026, 11, 8)), "¿Cómo terminaste el partido?");
+    assert.equal(preguntaEncuesta(new Date(2026, 11, 10)), "¿Cómo llegás al sábado?");
+    assert.equal(preguntaEncuesta(new Date(2026, 11, 9)), null);
+  });
+  test("encuesta válida", () => {
+    assert.equal(encuestaValida({ estado: "bien" }, true), true);
+    assert.equal(encuestaValida({ estado: "tocado" }, true), false); // falta zona
+    assert.equal(encuestaValida({ estado: "tocado", zona: "Rodilla" }, true), true);
+    assert.equal(encuestaValida(null, true), false);
+    assert.equal(encuestaValida(null, false), true);
+  });
+});

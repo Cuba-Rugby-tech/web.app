@@ -68,7 +68,7 @@ Información individual de cada jugador para seguir su desarrollo. **El mapa com
 
 | Módulo | Qué registra | KPIs | Carga | Estado |
 | ------ | ------------ | ---- | ----- | ------ |
-| Presentismo | Sesiones de entrenamiento y asistencia | % asistencia por jugador / división / mes | Staff toma lista (etapa 1) | En desarrollo |
+| Presentismo | Sesiones de entrenamiento y asistencia | % asistencia por jugador / división / mes | Staff toma lista; jugador por QR (M17 en adelante), valida staff | En desarrollo |
 | Lesiones | Tipo, zona, gravedad, contexto, fecha de alta | Cantidad y tipo; días de baja; lesiones por división | Jugador, completa/valida staff | Idea |
 | Datos corporales | Peso, estatura y otras mediciones periódicas | Evolución por jugador; promedios por división | Jugador (push periódico) | Idea |
 | Nutrición | Datos nutricionales (a definir) | A definir | A definir | Idea |
@@ -117,4 +117,7 @@ Rendimiento colectivo por equipo y partido.
 - **Estados:** Presente · Ausente · Ausente justificado. La justificada es solo informativa y **cuenta como falta**.
 - **% de asistencia = presentes ÷ sesiones.** Sin tipos de sesión.
 - En el **Plantel** se toma una sola lista para todos los equipos.
-- **Etapa 2 (login de jugadores autorizado por los admins; acceso por invitación habilitada en la ficha):** QR en el vestuario de M17 en adelante, el jugador da su presente y responde una mini encuesta (martes: "¿cómo terminaste el partido?"; jueves: "¿cómo llegás al sábado?") con 😀 Estoy bien · 😐 Tocado · 😣 No estoy (+ zona del cuerpo). Requiere login de jugadores con Google.
+- **Etapa 2 · QR:** un solo QR en el vestuario (`/presentismo/cartel/`) que lleva a `/presentismo/qr/`. El jugador habilitado entra con Google y da su presente desde 1 h antes hasta 2 h después del inicio. Martes ("¿cómo terminaste el partido?") y jueves ("¿cómo llegás al sábado?") responde 😀 Estoy bien · 😐 Tocado · 😣 No estoy (+ zona del cuerpo).
+  - Divisiones con QR: configurable en `/admin/divisiones/` (por defecto Plantel, M22, M19 y M17).
+  - Se guarda en `sesiones/{id}/checkins/{jugadorId}`. Al abrir la lista, el staff ve esos jugadores ya marcados como presentes (con la respuesta de la encuesta) y los valida; recién ahí cuentan para los KPIs.
+  - No se envía ninguna comunicación (regla de oro).

@@ -228,6 +228,22 @@ service cloud.firestore {
 
     // ---------- Presentismo ----------
 
+    // Divisiones con presente por QR (por defecto, de M17 en adelante: igual que en src/lib/presentismo.ts)
+    function usaQR(divisionId) {
+      let d = get(/databases/$(database)/documents/divisiones/$(divisionId)).data;
+      return d.get('qr', divisionId in ['plantel', 'm22', 'm19', 'm17']) == true;
+    }
+
+    function dosDigitos(n) {
+      return n < 10 ? '0' + string(n) : string(n);
+    }
+
+    // Fecha de hoy en Argentina (UTC-3, sin horario de verano) como AAAA-MM-DD
+    function hoyArgentina() {
+      let t = request.time - duration.value(3, 'h');
+      return string(t.year()) + '-' + dosDigitos(t.month()) + '-' + dosDigitos(t.day());
+    }
+
     // Toman lista: admin, coordinación y el staff de esa división
     function tomaLista(divisionId) {
       return esAdmin() || rol() == 'coordinacion' || esStaffDe(divisionId);
@@ -246,6 +262,22 @@ service cloud.firestore {
       allow update: if tomaLista(resource.data.divisionId)
         && soloCambia(['asistencia', 'totales', 'actualizada', 'lugar']);
       allow delete: if esAdmin();
+
+      // Presente por QR: el jugador registra solo el suyo, de su división y del día (hora argentina).
+      // No cuenta para los KPIs hasta que el staff lo valida en la lista.
+      match /checkins/{jugadorId} {
+        allow read: if esElJugador(jugadorId) || veTodo() || esStaffDe(resource.data.divisionId);
+        allow create: if esElJugador(jugadorId)
+          && request.resource.data.keys().hasOnly(['jugadorId', 'uid', 'divisionId', 'hora', 'momento', 'encuesta'])
+          && request.resource.data.jugadorId == jugadorId
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.divisionId == divisionDe(jugadorId)
+          && usaQR(request.resource.data.divisionId)
+          && request.resource.data.momento == request.time
+          && sesionId == request.resource.data.divisionId + '_' + hoyArgentina() + '_'
+               + request.resource.data.hora.replace(':', '-');
+        allow delete: if esAdmin();
+      }
     }
 
     // Totales precalculados por jugador, en un documento por división y temporada

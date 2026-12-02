@@ -12,6 +12,7 @@ import {
   type PlanMigracion,
 } from "@/components/divisiones/migrarEstructura";
 import { HorariosDeDivision } from "@/components/divisiones/HorariosDeDivision";
+import { QRDeDivision } from "@/components/divisiones/QRDeDivision";
 import { useDivisiones } from "@/components/divisiones/useDivisiones";
 import { useEquipos, type Equipo } from "@/components/equipos/useEquipos";
 import { BarraApp } from "@/components/navegacion/BarraApp";
@@ -304,7 +305,11 @@ export default function DivisionesPage() {
                       <EquiposDeDivision divisionId={d.id} equipos={deDivision(d.id)} onCambio={recargar} />
                       <p className="etiqueta mt-6 mb-3 text-tenue">Entrenamientos</p>
                       {divisiones?.[d.id] ? (
-                        <HorariosDeDivision divisionId={d.id} horarios={divisiones[d.id].horarios ?? SIN_HORARIOS} />
+                        <>
+                          <HorariosDeDivision divisionId={d.id} horarios={divisiones[d.id].horarios ?? SIN_HORARIOS} />
+                          <p className="etiqueta mt-6 mb-2 text-tenue">Presente por QR</p>
+                          <QRDeDivision divisionId={d.id} qr={divisiones[d.id].qr} editable={perfil?.rol === "admin"} />
+                        </>
                       ) : (
                         <p className="text-sm text-tenue">
                           {divisiones ? "Primero aplicá la nueva estructura (abajo)." : "Cargando…"}

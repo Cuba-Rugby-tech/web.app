@@ -454,3 +454,47 @@ describe("invitaciones", () => {
     await assertSucceeds(setDoc(doc(db(ADMIN), "invitaciones", "x@ejemplo.com"), { jugadorId: "1" }));
   });
 });
+
+describe("presente por QR", () => {
+  // Fecha de hoy en Argentina (UTC-3), como en las reglas
+  const hoy = new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
+  const ayer = new Date(Date.now() - 27 * 3600 * 1000).toISOString().slice(0, 10);
+  const ID = `plantel_${hoy}_19-30`;
+  const checkin = (extra = {}) => ({
+    jugadorId: "11111111", uid: JUG.uid, divisionId: "plantel", hora: "19:30", momento: serverTimestamp(), ...extra,
+  });
+
+  test("el jugador da su presente de hoy, con encuesta", async () => {
+    await assertSucceeds(setDoc(doc(db(JUG), "sesiones", ID, "checkins", "11111111"), checkin({ encuesta: { estado: "tocado", zona: "Rodilla" } })));
+    await assertSucceeds(getDoc(doc(db(JUG), "sesiones", ID, "checkins", "11111111")));
+  });
+
+  test("no puede dar el presente de otro, de otra división ni de otro día", async () => {
+    await assertFails(setDoc(doc(db(JUG), "sesiones", ID, "checkins", "22222222"), checkin({ jugadorId: "22222222" })));
+    await assertFails(setDoc(doc(db(JUG), "sesiones", `m19_${hoy}_19-30`, "checkins", "11111111"), checkin({ divisionId: "m19" })));
+    await assertFails(setDoc(doc(db(JUG), "sesiones", `plantel_${ayer}_19-30`, "checkins", "11111111"), checkin()));
+    await assertFails(setDoc(doc(db(JUG), "sesiones", ID, "checkins", "11111111"), checkin({ momento: new Date() })));
+    await assertFails(setDoc(doc(db(OTRO), "sesiones", ID, "checkins", "11111111"), checkin({ uid: OTRO.uid })));
+  });
+
+  test("no se puede cambiar una vez dado; staff tampoco lo crea", async () => {
+    await setDoc(doc(db(JUG), "sesiones", ID, "checkins", "11111111"), checkin());
+    await assertFails(updateDoc(doc(db(JUG), "sesiones", ID, "checkins", "11111111"), { hora: "20:00" }));
+    await assertFails(setDoc(doc(db(STAFF), "sesiones", ID, "checkins", "33333333"), checkin({ jugadorId: "33333333", uid: STAFF.uid })));
+  });
+
+  test("división sin QR no acepta presentes", async () => {
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "divisiones", "plantel"), { qr: false }, { merge: true }));
+    await assertFails(setDoc(doc(db(JUG), "sesiones", ID, "checkins", "11111111"), checkin()));
+  });
+
+  test("staff de la división ve los presentes; otro staff no", async () => {
+    await setDoc(doc(db(JUG), "sesiones", ID, "checkins", "11111111"), checkin());
+    const q = (u) => getDocs(query(collection(db(u), "sesiones", ID, "checkins"), where("divisionId", "==", "plantel")));
+    await assertSucceeds(q(STAFF));
+    await assertSucceeds(q(COORD));
+    const m19 = { uid: "u-staffm19b", email: "m19b@ejemplo.com" };
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "users", m19.uid), { email: m19.email, nombre: "S", rol: "staff", divisiones: ["m19"] }));
+    await assertFails(q(m19));
+  });
+});
