@@ -3,48 +3,219 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 
+import { salir } from "@/components/auth/acciones";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { NOMBRE_ROL, type Perfil } from "@/lib/types";
 
-// Barra superior de las pantallas internas (tema E2: translúcida, borde celeste)
+// Navegación de las pantallas internas:
+//  - Computadora: barra lateral izquierda angosta (solo íconos) que se despliega al pasar el mouse.
+//  - Celular: barra superior con botón ☰ que abre la barra lateral completa.
+// El espacio a la izquierda del contenido lo reserva globals.css (body:has(.barra-lateral)).
+
+type Icono = keyof typeof ICONOS;
+
+interface Item {
+  href?: string; // sin href = "Próximamente"
+  texto: string;
+  icono: Icono;
+  visible: (p: Perfil | null) => boolean;
+}
+
+interface Seccion {
+  titulo: string;
+  items: Item[];
+}
+
+const esStaffOMas = (p: Perfil | null) => p?.rol === "admin" || p?.rol === "coordinacion" || p?.rol === "staff";
+const esAdminOCoord = (p: Perfil | null) => p?.rol === "admin" || p?.rol === "coordinacion";
+const esAdmin = (p: Perfil | null) => p?.rol === "admin";
+const armaEquipos = (p: Perfil | null) =>
+  esAdminOCoord(p) || (p?.rol === "staff" && (p.divisiones ?? []).length > 0);
+
+const SECCIONES: Seccion[] = [
+  {
+    titulo: "Jugadores",
+    items: [
+      { href: "/plantel/", texto: "Lista", icono: "jugadores", visible: esStaffOMas },
+      { href: "/plantel/equipos/", texto: "Equipos", icono: "equipos", visible: armaEquipos },
+    ],
+  },
+  {
+    titulo: "Rendimiento",
+    items: [
+      { texto: "Presentismo", icono: "presentismo", visible: esStaffOMas },
+      { texto: "Tests físicos", icono: "tests", visible: esStaffOMas },
+      { texto: "Composición corporal", icono: "composicion", visible: esStaffOMas },
+      { texto: "Lesiones", icono: "lesiones", visible: esStaffOMas },
+    ],
+  },
+  {
+    titulo: "Estadística",
+    items: [
+      { texto: "Partidos", icono: "partidos", visible: esStaffOMas },
+      { texto: "GPS", icono: "gps", visible: esStaffOMas },
+    ],
+  },
+  {
+    titulo: "Administración",
+    items: [
+      { href: "/admin/divisiones/", texto: "Divisiones", icono: "divisiones", visible: esAdminOCoord },
+      { href: "/admin/usuarios/", texto: "Usuarios", icono: "usuarios", visible: esAdmin },
+      { href: "/admin/importar/", texto: "Importar", icono: "importar", visible: esAdmin },
+    ],
+  },
+];
+
+// Íconos de trazo simples (24×24)
+const ICONOS = {
+  jugadores: "M16 7a4 4 0 11-8 0 4 4 0 018 0zM4 21a8 8 0 0116 0",
+  equipos: "M8 3l-5 3 2 4 2-1v11h10V9l2 1 2-4-5-3a4 4 0 01-8 0z",
+  presentismo: "M8 2v3m8-3v3M4 8h16M5 5h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1zm4 9l2 2 4-4",
+  tests: "M6 7v10M18 7v10M3 9v6m18-6v6M6 12h12",
+  composicion: "M12 3a3 3 0 100 6 3 3 0 000-6zm-6 9l6-2 6 2m-6-2v11m-4-6h8",
+  lesiones: "M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z",
+  partidos: "M4 20V10m6 10V4m6 16v-8m4 8H2",
+  gps: "M12 21s-7-6.5-7-12a7 7 0 0114 0c0 5.5-7 12-7 12zm0-9a3 3 0 100-6 3 3 0 000 6z",
+  divisiones: "M4 5h16M4 12h16M4 19h16M8 3v4m8 3v4m-4 3v4",
+  usuarios: "M15 7a3 3 0 11-6 0 3 3 0 016 0zM3 20a6 6 0 0112 0m3-9v6m3-3h-6",
+  importar: "M12 3v12m0 0l-4-4m4 4l4-4M4 17v3h16v-3",
+  cuenta: "M12 12a4 4 0 100-8 4 4 0 000 8zm-8 9a8 8 0 0116 0",
+  salir: "M15 4h4v16h-4M10 8l-4 4 4 4m-4-4h11",
+  menu: "M4 6h16M4 12h16M4 18h16",
+  cerrar: "M6 6l12 12M18 6L6 18",
+};
+
+function Svg({ icono, className = "h-5 w-5" }: { icono: Icono; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className={`shrink-0 ${className}`} aria-hidden="true">
+      <path d={ICONOS[icono]} />
+    </svg>
+  );
+}
+
+function Contenido({ perfil, ruta, expandida, onNavegar }: { perfil: Perfil | null; ruta: string; expandida: boolean; onNavegar?: () => void }) {
+  // Clase para textos que solo se ven con la barra expandida (hover en escritorio, siempre en celular)
+  const txt = expandida ? "" : "lg:opacity-0 lg:group-hover:opacity-100";
+  return (
+    <div className="flex h-full flex-col">
+      <Link href="/" onClick={onNavegar} className="flex h-16 items-center gap-3 px-5">
+        <Image src="/brand/cuba-escudo.png" alt="" width={22} height={33} />
+        <span className={`titulo whitespace-nowrap text-sm tracking-widest text-texto transition-opacity ${txt}`}>Rugby CUBA</span>
+      </Link>
+
+      <nav className="flex-1 overflow-y-auto overflow-x-hidden px-3 pb-4">
+        {SECCIONES.map((s) => {
+          const items = s.items.filter((i) => i.visible(perfil));
+          if (items.length === 0) return null;
+          return (
+            <div key={s.titulo} className="mt-4">
+              <p className={`etiqueta mb-1 whitespace-nowrap px-2 text-tenue transition-opacity ${txt}`}>{s.titulo}</p>
+              <ul className="space-y-0.5">
+                {items.map((i) => {
+                  const activo = i.href && ruta === i.href;
+                  const base = "flex items-center gap-3 rounded-xl px-2.5 py-2 text-sm whitespace-nowrap";
+                  return (
+                    <li key={i.texto}>
+                      {i.href ? (
+                        <Link
+                          href={i.href}
+                          onClick={onNavegar}
+                          title={i.texto}
+                          className={`${base} ${activo ? "bg-acento font-semibold text-fondo" : "text-suave hover:bg-superficie-alta hover:text-texto"}`}
+                        >
+                          <Svg icono={i.icono} />
+                          <span className={`transition-opacity ${txt}`}>{i.texto}</span>
+                        </Link>
+                      ) : (
+                        <span title={`${i.texto} · Próximamente`} className={`${base} cursor-default text-tenue/60`}>
+                          <Svg icono={i.icono} />
+                          <span className={`transition-opacity ${txt}`}>
+                            {i.texto} <span className="ml-1 rounded-full border border-borde px-1.5 text-[10px]">Pronto</span>
+                          </span>
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          );
+        })}
+      </nav>
+
+      {/* Cuenta */}
+      <div className="border-t border-borde px-3 py-3">
+        <Link
+          href="/cuenta/"
+          onClick={onNavegar}
+          title="Mi cuenta"
+          className={`flex items-center gap-3 rounded-xl px-2.5 py-2 text-sm ${ruta === "/cuenta/" ? "bg-acento text-fondo" : "text-suave hover:bg-superficie-alta hover:text-texto"}`}
+        >
+          <Svg icono="cuenta" />
+          <span className={`min-w-0 transition-opacity ${txt}`}>
+            <span className="block truncate font-medium">{perfil?.nombre ?? "Mi cuenta"}</span>
+            {perfil && <span className="block text-xs opacity-70">{NOMBRE_ROL[perfil.rol]}</span>}
+          </span>
+        </Link>
+        {perfil && (
+          <button
+            onClick={() => salir()}
+            title="Salir"
+            className="mt-1 flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-sm text-tenue hover:bg-superficie-alta hover:text-texto"
+          >
+            <Svg icono="salir" />
+            <span className={`transition-opacity ${txt}`}>Salir</span>
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function BarraApp() {
   const sesion = useAuth();
   const ruta = usePathname();
   const perfil = sesion.estado === "conSesion" && sesion.perfil !== "cargando" ? sesion.perfil : null;
-  const rol = perfil?.rol;
-  const armaEquipos =
-    rol === "admin" || rol === "coordinacion" || (rol === "staff" && (perfil?.divisiones ?? []).length > 0);
+  const [abierta, setAbierta] = useState(false); // menú en celular
 
-  const links = [
-    { href: "/plantel/", texto: "Jugadores", visible: rol === "admin" || rol === "coordinacion" || rol === "staff" },
-    { href: "/plantel/equipos/", texto: "Equipos", visible: armaEquipos },
-    { href: "/admin/divisiones/", texto: "Divisiones", visible: rol === "admin" || rol === "coordinacion" },
-    { href: "/admin/usuarios/", texto: "Usuarios", visible: rol === "admin" },
-    { href: "/admin/importar/", texto: "Importar", visible: rol === "admin" },
-    { href: "/cuenta/", texto: "Mi cuenta", visible: true },
-  ];
+  // Cerrar el menú del celular con Escape
+  useEffect(() => {
+    if (!abierta) return;
+    const f = (e: KeyboardEvent) => e.key === "Escape" && setAbierta(false);
+    window.addEventListener("keydown", f);
+    return () => window.removeEventListener("keydown", f);
+  }, [abierta]);
 
   return (
-    <nav className="sticky top-0 z-30 border-b-2 border-acento bg-[#030c1e]/70 backdrop-blur-md">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-1 px-4 py-2">
-        <Link href="/" className="mr-4 flex items-center gap-2">
-          <Image src="/brand/cuba-escudo.png" alt="" width={22} height={33} />
+    <>
+      {/* Computadora: barra lateral que se despliega al pasar el mouse */}
+      <aside className="barra-lateral group fixed inset-y-0 left-0 z-40 hidden w-[72px] border-r border-borde bg-[#030c1e]/90 backdrop-blur-md transition-[width] duration-200 hover:w-64 hover:shadow-2xl hover:shadow-black/50 lg:block">
+        <Contenido perfil={perfil} ruta={ruta} expandida={false} />
+      </aside>
+
+      {/* Celular: barra superior + menú desplegable */}
+      <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b-2 border-acento bg-[#030c1e]/80 px-4 backdrop-blur-md lg:hidden">
+        <button onClick={() => setAbierta(true)} aria-label="Abrir menú" className="rounded-lg p-1.5 text-texto hover:bg-superficie-alta">
+          <Svg icono="menu" className="h-6 w-6" />
+        </button>
+        <Link href="/" className="flex items-center gap-2">
+          <Image src="/brand/cuba-escudo.png" alt="" width={18} height={27} />
           <span className="titulo text-sm tracking-widest text-texto">Rugby CUBA</span>
         </Link>
-        {links
-          .filter((l) => l.visible)
-          .map((l) => (
-            <Link
-              key={l.href}
-              href={l.href}
-              className={`etiqueta px-3 py-1.5 ${
-                ruta === l.href ? "corte-angulo bg-acento text-fondo" : "text-tenue hover:text-texto"
-              }`}
-            >
-              {l.texto}
-            </Link>
-          ))}
-      </div>
-    </nav>
+      </header>
+      {abierta && (
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menú">
+          <button aria-label="Cerrar menú" onClick={() => setAbierta(false)} className="absolute inset-0 bg-black/60" />
+          <aside className="absolute inset-y-0 left-0 w-72 max-w-[85%] border-r border-borde bg-panel">
+            <button onClick={() => setAbierta(false)} aria-label="Cerrar menú" className="absolute right-3 top-4 rounded-lg p-1 text-suave hover:bg-superficie-alta">
+              <Svg icono="cerrar" />
+            </button>
+            <Contenido perfil={perfil} ruta={ruta} expandida onNavegar={() => setAbierta(false)} />
+          </aside>
+        </div>
+      )}
+    </>
   );
 }

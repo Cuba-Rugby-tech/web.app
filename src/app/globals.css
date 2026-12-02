@@ -73,3 +73,10 @@ option {
   background-color: var(--color-panel);
   color: var(--color-texto);
 }
+
+/* Espacio para la barra lateral (solo en pantallas grandes y en páginas que la usan) */
+@media (min-width: 1024px) {
+  body:has(.barra-lateral) {
+    padding-left: 72px;
+  }
+}
