@@ -1,6 +1,7 @@
 // Presentismo: funciones puras (testeables sin Firebase). Ver docs/roadmap.md.
 //  - Estados: presente · ausente · justificado (la justificada es informativa y cuenta como falta).
-//  - % de asistencia = presentes ÷ sesiones (solo sesiones en las que el jugador fue marcado).
+//  - Justificado por lesión (lesion: true): no cuenta, ni como presente ni como falta.
+//  - % de asistencia = presentes ÷ sesiones (solo sesiones en las que el jugador fue marcado y que cuentan).
 
 import { diaISO, entrenamientosDelDia, type Horario } from "./horarios.ts";
 
@@ -9,14 +10,21 @@ export type EstadoAsistencia = "presente" | "ausente" | "justificado";
 export interface MarcaAsistencia {
   estado: EstadoAsistencia;
   motivo?: string;
+  lesion?: boolean; // solo con "justificado": ausente por lesión, no cuenta para el %
 }
+
+export const MOTIVO_LESION = "Lesión";
+
+// ¿La marca cuenta para el % de asistencia?
+export const cuenta = (m: MarcaAsistencia | undefined) => !!m && !(m.estado === "justificado" && m.lesion);
 
 export type Asistencia = Record<string, MarcaAsistencia>; // jugadorId → marca
 
 export interface TotalesSesion {
   presentes: number;
-  ausentes: number; // incluye justificados
+  ausentes: number; // incluye justificados (no los lesionados)
   justificados: number;
+  lesionados: number; // justificados por lesión: no cuentan
   sinMarcar: number;
 }
 
@@ -31,10 +39,12 @@ export const idSesion = (divisionId: string, fecha: string, hora: string) =>
   `${divisionId}_${fecha}_${hora.replace(":", "-")}`;
 
 export function totalesSesion(asistencia: Asistencia, jugadorIds: string[]): TotalesSesion {
-  const t: TotalesSesion = { presentes: 0, ausentes: 0, justificados: 0, sinMarcar: 0 };
+  const t: TotalesSesion = { presentes: 0, ausentes: 0, justificados: 0, lesionados: 0, sinMarcar: 0 };
   for (const id of jugadorIds) {
-    const e = asistencia[id]?.estado;
-    if (e === "presente") t.presentes++;
+    const m = asistencia[id];
+    const e = m?.estado;
+    if (m && !cuenta(m)) t.lesionados++;
+    else if (e === "presente") t.presentes++;
     else if (e === "ausente") t.ausentes++;
     else if (e === "justificado") {
       t.ausentes++;
@@ -50,13 +60,15 @@ export interface Delta {
   justificados: number;
 }
 
-// Cambio en los totales de un jugador al pasar de un estado a otro (undefined = sin marcar)
-export function deltaJugador(antes: EstadoAsistencia | undefined, despues: EstadoAsistencia | undefined): Delta {
-  const valor = (e: EstadoAsistencia | undefined): Delta => ({
-    sesiones: e ? 1 : 0,
-    presentes: e === "presente" ? 1 : 0,
-    justificados: e === "justificado" ? 1 : 0,
-  });
+// Cambio en los totales de un jugador al pasar de una marca a otra (undefined = sin marcar).
+// Acepta el estado solo o la marca completa (con lesion: true no cuenta).
+type Entrada = EstadoAsistencia | MarcaAsistencia | undefined;
+export function deltaJugador(antes: Entrada, despues: Entrada): Delta {
+  const valor = (x: Entrada): Delta => {
+    const m = typeof x === "string" ? { estado: x } : x;
+    if (!cuenta(m)) return { sesiones: 0, presentes: 0, justificados: 0 };
+    return { sesiones: 1, presentes: m!.estado === "presente" ? 1 : 0, justificados: m!.estado === "justificado" ? 1 : 0 };
+  };
   const a = valor(antes);
   const d = valor(despues);
   return { sesiones: d.sesiones - a.sesiones, presentes: d.presentes - a.presentes, justificados: d.justificados - a.justificados };

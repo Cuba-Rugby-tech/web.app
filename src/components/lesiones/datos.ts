@@ -39,6 +39,12 @@ export async function leerLesiones(perfil: Perfil): Promise<Lesion[]> {
   return snap.docs.map((d) => aLesion(d.id, d.data()));
 }
 
+// Lesiones de una división (desde la lista de presentismo; las reglas exigen el filtro por división al staff)
+export async function leerLesionesDeDivision(divisionId: string): Promise<Lesion[]> {
+  const snap = await getDocs(query(col(), where("divisionId", "==", divisionId)));
+  return snap.docs.map((d) => aLesion(d.id, d.data()));
+}
+
 // Inicio: las de la temporada y las abiertas (aunque sean de otra temporada), sin repetir
 export async function leerLesionesInicio(perfil: Perfil): Promise<Lesion[]> {
   const [temporada, abiertas] = await Promise.all([

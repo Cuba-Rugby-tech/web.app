@@ -19,7 +19,7 @@ import { BarraApp } from "@/components/navegacion/BarraApp";
 import { useConfirmar } from "@/components/ui/Confirmacion";
 import { DIVISIONES, nombreDivision } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
-import { gestionaLesiones, ordenarLesiones, textoZona, type EstadoLesion, type Lesion } from "@/lib/lesiones";
+import { CONTEXTOS, gestionaLesiones, ordenarLesiones, textoZona, ZONAS_CUERPO, type Contexto, type EstadoLesion, type Lesion } from "@/lib/lesiones";
 import type { Jugador, Perfil } from "@/lib/types";
 
 // Lesiones: las cargan y revisan el staff de la división, el médico / kine, coordinación y admin.
@@ -36,7 +36,7 @@ const FILTROS: { valor: Filtro; texto: string }[] = [
 
 type Panel =
   | { tipo: "elegir" }
-  | { tipo: "nueva"; jugador: Jugador }
+  | { tipo: "nueva"; jugador: Jugador; zona?: string; contexto?: Contexto }
   | { tipo: "editar"; lesion: Lesion; notas: string };
 
 const nombreDe = (j?: Jugador) => (j ? `${j.apellido}, ${j.nombre}` : "Jugador sin acceso o dado de baja");
@@ -110,14 +110,20 @@ export default function LesionesPage() {
     if (puede) cargar();
   }, [puede, cargar]);
 
-  // ?jugador=ID (desde la ficha): abre el registro para ese jugador
+  // Desde la ficha o la lista de presentismo:
+  //  ?jugador=ID[&zona=…&contexto=…] abre el registro para ese jugador (con la zona de la encuesta)
+  //  ?lesion=ID abre esa lesión
   useEffect(() => {
-    if (!jugadores || deLaUrl.current) return;
+    if (!jugadores || !lesiones || deLaUrl.current) return;
     deLaUrl.current = true;
-    const id = new URLSearchParams(window.location.search).get("jugador");
-    const j = id ? jugadores.get(id) : undefined;
-    if (j) setPanel({ tipo: "nueva", jugador: j });
-  }, [jugadores]);
+    const p = new URLSearchParams(window.location.search);
+    const l = lesiones.find((x) => x.id === p.get("lesion"));
+    const j = jugadores.get(p.get("jugador") ?? "");
+    const zona = ZONAS_CUERPO.find((z) => z === p.get("zona"));
+    const contexto = CONTEXTOS.find((c) => c.valor === p.get("contexto"))?.valor;
+    if (l) abrir(l);
+    else if (j) setPanel({ tipo: "nueva", jugador: j, zona, contexto });
+  }, [jugadores, lesiones]);
 
   const divisionesConLesiones = useMemo(
     () => DIVISIONES.filter((d) => (lesiones ?? []).some((l) => l.divisionId === d.id)),
@@ -282,6 +288,8 @@ export default function LesionesPage() {
                 </p>
                 <FormLesion
                   modo="staff"
+                  zonaInicial={panel.zona}
+                  contextoInicial={panel.contexto}
                   onCancelar={cerrar}
                   onGuardar={async (datos, notas) => {
                     await registrarLesion({ jugadorId: panel.jugador.id, divisionId: panel.jugador.divisionActual, uid, datos, notas });

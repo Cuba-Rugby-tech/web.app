@@ -128,7 +128,7 @@ Al ingresar, cada uno ve el resumen de lo que su perfil tiene habilitado: admin 
 ## Presentismo (definiciones)
 
 - **Etapa 1 (actual):** el staff toma lista. Horarios de entrenamiento por división (día, hora y lugar: Núñez, 202 o VDM) en `/admin/divisiones/`, editables por admin y coordinación.
-- **Estados:** Presente · Ausente · Ausente justificado. La justificada es solo informativa y **cuenta como falta**.
+- **Estados:** Presente · Ausente · Ausente justificado. La justificada es solo informativa y **cuenta como falta**, salvo la **justificada por lesión** (`lesion: true`), que **no cuenta** (ni presente ni falta) en el % ni en jugadores en riesgo.
 - **% de asistencia = presentes ÷ sesiones.** Sin tipos de sesión.
 - En el **Plantel** se toma una sola lista para todos los equipos.
 - **Datos:** `sesiones/{division}_{fecha}_{hora}` (asistencia de la sesión), `presentismoTotales/{temporada}_{division}` (totales por jugador y mes de toda la división, para los KPIs) y `presentismoJugador/{temporada}_{jugadorId}` (copia por jugador: cada uno ve solo su %; el staff lo ve en la ficha). Las dos últimas se actualizan al guardar la lista.
@@ -144,7 +144,8 @@ Al ingresar, cada uno ve el resumen de lo que su perfil tiene habilitado: admin 
 - **Campos:** fecha, contexto (partido / entrenamiento / fuera del rugby), zona (las de la encuesta) y lado, tipo (muscular, ligamentaria / articular, ósea, contusión, conmoción, otra), estado (avisada · activa · de alta), fecha de alta, comentario (lo ve el jugador).
 - **Gravedad** por días de baja: leve 1–7, moderada 8–28, grave más de 28. Los días se guardan al dar el alta; si sigue activa, se cuentan hasta hoy.
 - **Notas médicas** en `lesiones/{id}/privado/notas`: el jugador nunca las ve (las reglas no ocultan campos, por eso van aparte).
-- **Datos:** `lesiones/{id}` (con `jugadorId` y `divisionId` de la lesión). Próximo: `lesionesTotales/{temporada}_{division}` para las tarjetas del Inicio y la integración con la encuesta y la lista de presentismo.
+- **Datos:** `lesiones/{id}` (con `jugadorId` y `divisionId` de la lesión). Próximo: `lesionesTotales/{temporada}_{division}` para las tarjetas del Inicio.
+- **Integración con presentismo:** en la lista, 🩹 junto a quien tiene una lesión activa o avisada (abre la lesión); al marcarle **J** queda "Justificado · lesión" (no cuenta para el %; se puede destildar). Si respondió 😐 / 😣 en la encuesta, link **"Registrar lesión"** con la zona y el contexto (martes = partido) ya completados.
 - **KPIs:** lesionados activos, días de baja (total y promedio), zonas y tipos más frecuentes. Lesiones cada 1000 h: cuando exista Partidos.
 - No se envía ninguna comunicación (regla de oro).
 
