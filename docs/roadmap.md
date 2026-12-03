@@ -6,6 +6,22 @@ Documento vivo: se actualiza a medida que se definen módulos y KPIs.
 
 Generar información valiosa para la toma de decisiones en el rugby del CUBA, organizado en dos ramas: **Plantel** (Plantel y M22) y **Juveniles** (M19, M17, M16, M15).
 
+## Visión: plataforma integral del plantel superior (12/2026)
+
+Pedido de la capitanía: **centralizar toda la información deportiva, física, nutricional y médica de cada jugador en una sola plataforma**, para que el staff (entrenadores, preparadores físicos, nutricionistas y médicos) trabaje sobre los mismos datos. Referencia funcional: la app que se usa hoy (Spectrum Coach); se construye con diseño y datos propios (R-360), no como copia.
+
+| # | Módulo | Ya está | Falta |
+| - | ------ | ------- | ----- |
+| 1 | **Calendario y planificación** | Horarios de entrenamiento por división (presentismo) | Calendario anual (entrenamientos, semanas libres, descansos), fixture (fecha, rival, horario), planificación de la temporada |
+| 2 | **Preparación física y gimnasio** | Tests físicos (evolución y estándares por división) | Rutinas de gimnasio, registro de pesos por ejercicio, seguimiento de cargas |
+| 3 | **Nutrición y evaluaciones** | — (issue #17, composición corporal) | Rol nutricionista, citaciones y mediciones programadas, resultados en el perfil, evolución |
+| 4 | **Perfil del jugador** | Ficha: datos, puesto, asistencia, lesiones, tests | Peso y altura mensuales con historial; evolución general |
+| 5 | **Área médica** | Lesiones, notas médicas, tiempo estimado, alta | Historial / informe médico, tratamientos, **disponibilidad** (disponible / lesionado / en recuperación), **aptitud** para entrenar y competir |
+| 6 | **Estadísticas** | — | Partidos (resultados, estadística individual y colectiva); GPS más adelante |
+| 7 | **Día de partido** | — | Convocados, formación, cambios, minuto a minuto, resultado en vivo |
+
+**Acceso de los jugadores:** la excepción vigente (`CLAUDE.md`) solo cubre presentismo, lesiones propias y tests propios. Que el jugador **registre pesos del gimnasio**, vea su perfil o sus citaciones requiere una **nueva autorización de los admins**. Las citaciones se ven en la app; no se envía nada (regla de oro).
+
 ## Decisiones generales
 
 - ⚠️ **Regla de oro (fase de diseño):** no sale ninguna comunicación (email, push, SMS, WhatsApp) a jugadores ni a sus contactos. Ver `CLAUDE.md`.
@@ -108,10 +124,17 @@ Al ingresar, cada uno ve el resumen de lo que su perfil tiene habilitado: admin 
 
 ## Orden de implementación
 
-1. Silo Jugadores (base común: temporadas, divisiones, equipos, jugadores, usuarios y roles) + importación de BD.UAR.
-2. Rendimiento: presentismo → lesiones → datos corporales.
-3. Estadística: partidos → estadística de juego.
-4. Resto de módulos a medida que se definan (nutrición, planes, destrezas, video, GPS).
+Hecho: Silo Jugadores (temporadas, divisiones, equipos, jugadores, usuarios y roles, importación de BD.UAR), presentismo, lesiones y tests físicos, con sus tarjetas en el Inicio.
+
+Próximos (cada paso se apoya en el anterior):
+
+1. **Partidos + calendario:** fixture, resultados y planilla del partido (titulares, suplentes, tries, conversiones, penales, tarjetas). Base de Estadísticas y Día de partido.
+2. **Disponibilidad y aptitud** (área médica): estado del jugador a partir de Lesiones + apto para entrenar / competir; se usa en la convocatoria.
+3. **Día de partido:** convocados, formación, cambios y minuto a minuto en vivo (Firestore en tiempo real, sin servidor).
+4. **Perfil mensual:** peso y altura con KPI "% medidos en el mes".
+5. **Nutrición** (issue #17, con Diego y el nutricionista).
+6. **Gimnasio:** rutinas y registro de pesos (después de la autorización para los jugadores).
+7. Resto: estadística de juego, video, GPS, destrezas.
 
 ## Plantilla para un nuevo módulo
 
