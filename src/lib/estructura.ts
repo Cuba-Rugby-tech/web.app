@@ -26,6 +26,18 @@ export const ramaDeDivision = (id: string) => RAMAS.find((r) => r.divisiones.inc
 
 export const nombreDivision = (id: string) => DIVISIONES.find((d) => d.id === id)?.nombre ?? id.toUpperCase();
 
+// Vistas: cómo se MUESTRAN las divisiones en filtros y tableros. Plantel y M22 se ven juntas como "Plantel".
+// Es solo visual: los datos, el presentismo, los tests, el staff y la ficha siguen por división.
+export const VISTAS: { id: string; nombre: string; divisiones: string[] }[] = [
+  { id: "plantel", nombre: "Plantel", divisiones: ["plantel", "m22"] },
+  ...DIVISIONES.filter((d) => !["plantel", "m22"].includes(d.id)).map((d) => ({ id: d.id, nombre: d.nombre, divisiones: [d.id] })),
+];
+
+export const vistaDe = (divisionId: string) =>
+  VISTAS.find((v) => v.divisiones.includes(divisionId)) ?? { id: divisionId, nombre: nombreDivision(divisionId), divisiones: [divisionId] };
+
+export const nombreVista = (divisionId: string) => vistaDe(divisionId).nombre;
+
 // Categoría UAR (BD.UAR) → división del club
 const CATEGORIA_UAR_A_DIVISION: Record<string, string> = {
   mayores: "plantel",

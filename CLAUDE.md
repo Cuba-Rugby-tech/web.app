@@ -21,6 +21,7 @@ Proyecto del departamento de Tecnología de la capitanía de Rugby del CUBA. Equ
   - **Juveniles:** divisiones M19, M17, M16, M15.
   - Cada división tiene **equipos configurables** (`/admin/divisiones/`). La **categoría UAR** (Mayores, M22…) es solo un dato de referencia del jugador: Mayores → Plantel; M22/M21/M20 → M22; M19/M18 → M19; M17/M16/M15 → igual.
   - Nunca usar "Mayores" ni categorías UAR para organizar: usar siempre las divisiones del club.
+  - **Vistas** (`VISTAS` / `vistaDe()` en `estructura.ts`): en filtros y tableros, Plantel y M22 se muestran **juntas como "Plantel"**. Es solo visual: presentismo, tests físicos, staff, admin y la ficha siguen por división.
 - **Horizonte:** proyecto a largo plazo; el alcance general aún no está cerrado y se define módulo a módulo.
 - **Enfoque modular:** cada funcionalidad es un módulo independiente que se suma de forma incremental. El roadmap, los módulos y los KPIs viven en `docs/roadmap.md`.
 - Al proponer o implementar algo, priorizar que los datos sirvan para medir KPIs y tomar decisiones, no solo para registrar información.

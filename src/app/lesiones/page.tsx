@@ -17,7 +17,7 @@ import { FormLesion, Opcion } from "@/components/lesiones/FormLesion";
 import { ItemLesion } from "@/components/lesiones/ItemLesion";
 import { BarraApp } from "@/components/navegacion/BarraApp";
 import { useConfirmar } from "@/components/ui/Confirmacion";
-import { DIVISIONES, nombreDivision } from "@/lib/estructura";
+import { nombreDivision, vistaDe, VISTAS } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { CONTEXTOS, gestionaLesiones, ordenarLesiones, textoZona, ZONAS_CUERPO, type Contexto, type EstadoLesion, type Lesion } from "@/lib/lesiones";
 import type { Jugador, Perfil } from "@/lib/types";
@@ -125,8 +125,9 @@ export default function LesionesPage() {
     else if (j) setPanel({ tipo: "nueva", jugador: j, zona, contexto });
   }, [jugadores, lesiones]);
 
+  // Filtro por vista (Plantel incluye M22)
   const divisionesConLesiones = useMemo(
-    () => DIVISIONES.filter((d) => (lesiones ?? []).some((l) => l.divisionId === d.id)),
+    () => VISTAS.filter((v) => (lesiones ?? []).some((l) => v.divisiones.includes(l.divisionId))),
     [lesiones],
   );
   const visibles = useMemo(
@@ -134,7 +135,7 @@ export default function LesionesPage() {
       ordenarLesiones(
         (lesiones ?? []).filter(
           (l) =>
-            (!division || l.divisionId === division) &&
+            (!division || vistaDe(l.divisionId).id === division) &&
             (filtro === "todas" || (filtro === "abiertas" ? l.estado !== "alta" : l.estado === filtro)),
         ),
       ),
