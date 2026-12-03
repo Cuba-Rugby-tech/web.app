@@ -38,6 +38,7 @@ export interface LineaPlanilla {
   drops?: number;
   amarilla?: number;
   roja?: number;
+  minutos?: number; // minutos jugados (los calcula el partido en vivo)
 }
 
 export type Planilla = Record<string, LineaPlanilla>; // { jugadorId: línea }
@@ -57,6 +58,9 @@ export interface Partido {
   puntosFavor?: number | null;
   puntosContra?: number | null;
   planilla?: Planilla;
+  reloj?: { duracion: number; marcas: number[] } | null; // partido en vivo
+  bonusOfensivo?: boolean | null;
+  bonusDefensivo?: boolean | null;
 }
 
 export const esTitular = (l: LineaPlanilla) => l.camiseta <= TITULARES;
@@ -111,6 +115,7 @@ export function validarPlanilla(p: Planilla): string | null {
     for (const c of ["tries", "conversiones", "penales", "drops"] as const) if (l[c] !== undefined && !entero(l[c], 0, 50)) return "Revisá los números de la planilla.";
     if (l.amarilla !== undefined && !entero(l.amarilla, 0, 2)) return "Amarillas: 0 a 2.";
     if (l.roja !== undefined && !entero(l.roja, 0, 1)) return "Roja: 0 o 1.";
+    if (l.minutos !== undefined && !entero(l.minutos, 0, 200)) return "Revisá los minutos jugados.";
   }
   return null;
 }
@@ -175,11 +180,12 @@ export interface StatsJugador {
   puntos: number;
   amarillas: number;
   rojas: number;
+  minutos: number | null; // null si ningún partido tiene minutos cargados
 }
 
 // Estadísticas de un jugador en los partidos jugados
 export function statsJugador(partidos: Partido[], jugadorId: string): StatsJugador {
-  const s: StatsJugador = { partidos: 0, titular: 0, suplente: 0, tries: 0, puntos: 0, amarillas: 0, rojas: 0 };
+  const s: StatsJugador = { partidos: 0, titular: 0, suplente: 0, tries: 0, puntos: 0, amarillas: 0, rojas: 0, minutos: null };
   for (const p of partidos) {
     const l = p.estado === "jugado" ? p.planilla?.[jugadorId] : undefined;
     if (!l || !jugo(l)) continue;
@@ -190,6 +196,7 @@ export function statsJugador(partidos: Partido[], jugadorId: string): StatsJugad
     s.puntos += puntosLinea(l);
     s.amarillas += l.amarilla ?? 0;
     s.rojas += l.roja ?? 0;
+    if (typeof l.minutos === "number") s.minutos = (s.minutos ?? 0) + l.minutos;
   }
   return s;
 }

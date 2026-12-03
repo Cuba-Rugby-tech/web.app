@@ -88,6 +88,7 @@ export function FormPartido({
   const [pf, setPf] = useState(partido?.puntosFavor?.toString() ?? "");
   const [pc, setPc] = useState(partido?.puntosContra?.toString() ?? "");
   const [filas, setFilas] = useState<Fila[]>(() => aFilas(partido?.planilla));
+  const conMinutos = filas.some((f) => typeof f.minutos === "number");
   const [verPlanilla, setVerPlanilla] = useState(!!partido?.planilla && Object.keys(partido.planilla).length > 0);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -227,6 +228,11 @@ export function FormPartido({
                   <th className="py-1 font-medium" title="Roja">
                     🟥
                   </th>
+                  {conMinutos && (
+                    <th className="py-1 font-medium" title="Minutos jugados (del partido en vivo)">
+                      Min
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody>
@@ -294,6 +300,7 @@ export function FormPartido({
                           onChange={(e) => cambiar(i, { roja: e.target.checked ? 1 : 0 })}
                         />
                       </td>
+                      {conMinutos && <td className="py-1 text-center text-suave">{f.jugadorId && typeof f.minutos === "number" ? `${f.minutos}'` : ""}</td>}
                     </tr>
                   );
                 })}

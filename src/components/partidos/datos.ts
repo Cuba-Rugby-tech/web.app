@@ -1,9 +1,10 @@
 "use client";
 
-import { addDoc, collection, deleteDoc, deleteField, doc, FieldPath, getDocs, query, serverTimestamp, updateDoc, where } from "firebase/firestore";
+import { addDoc, collection, deleteDoc, deleteField, doc, FieldPath, getDocs, onSnapshot, query, serverTimestamp, updateDoc, where } from "firebase/firestore";
 
 import { TEMPORADA_ACTUAL } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
+import { bonus, marcador, planillaFinal, type Evento, type Reloj } from "@/lib/partidoVivo";
 import type { DatosPartido, Partido, Planilla } from "@/lib/partidos";
 
 // Partidos de la temporada de una o varias divisiones (el staff solo puede leer las suyas)
@@ -79,4 +80,46 @@ export async function guardarCambiosPlanilla(partidoId: string, antes: Planilla,
   if (!cambios.length) return;
   const [primero, valor, ...resto] = cambios;
   await updateDoc(doc(getDb(), "partidos", partidoId), primero as FieldPath, valor, ...resto, "actualizado", serverTimestamp());
+}
+
+// ---------- Partido en vivo ----------
+
+// Eventos en tiempo real (el filtro por división lo exigen las reglas al staff)
+export function escucharEventos(partidoId: string, divisionId: string, alCambiar: (es: Evento[]) => void, alFallar: (e: Error) => void) {
+  return onSnapshot(
+    query(collection(getDb(), "partidos", partidoId, "eventos"), where("divisionId", "==", divisionId)),
+    (s) => alCambiar(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Evento, "id">) }))),
+    alFallar,
+  );
+}
+
+export async function agregarEvento(p: Pick<Partido, "id" | "divisionId">, e: Omit<Evento, "id" | "momento">, uid: string) {
+  await addDoc(collection(getDb(), "partidos", p.id, "eventos"), {
+    ...e,
+    jugadorId: e.jugadorId ?? null,
+    entraId: e.entraId ?? null,
+    divisionId: p.divisionId,
+    momento: Date.now(),
+    creadoPor: uid,
+  });
+}
+
+export const borrarEvento = (partidoId: string, eventoId: string) => deleteDoc(doc(getDb(), "partidos", partidoId, "eventos", eventoId));
+
+export const guardarReloj = (partidoId: string, reloj: Reloj) =>
+  updateDoc(doc(getDb(), "partidos", partidoId), { reloj, actualizado: serverTimestamp() });
+
+// Cierra el partido: resultado, planilla (estadísticas, quién entró, minutos) y bonus URBA
+export async function cerrarPartido(p: Partido, eventos: Evento[]) {
+  const m = marcador(eventos);
+  const b = bonus(m);
+  await updateDoc(doc(getDb(), "partidos", p.id), {
+    estado: "jugado",
+    puntosFavor: m.propio,
+    puntosContra: m.rival,
+    planilla: planillaFinal(p.planilla ?? {}, eventos, p.reloj?.duracion ?? 40),
+    bonusOfensivo: b.ofensivo,
+    bonusDefensivo: b.defensivo,
+    actualizado: serverTimestamp(),
+  });
 }
