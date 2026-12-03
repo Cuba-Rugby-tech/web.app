@@ -158,4 +158,5 @@ Al ingresar, cada uno ve el resumen de lo que su perfil tiene habilitado: admin 
 - **Catálogo** (`src/lib/tests.ts`): Bronco (m:ss, menor es mejor), Yo-Yo IR1 (m), Sprint 10 y 40 m (s, menor es mejor), Salto CMJ (cm), Sentadilla y Press de banca 1RM (kg).
 - **Estándares:** los define el preparador físico por división y test.
 - **Datos:** `testsFisicos/{division}_{fecha}_{test}` (resultados de la jornada), `testsJugador/{jugadorId}` (`resultados.{test}.{fecha}`, historial completo; se escribe en la misma operación que la jornada) y `testsEstandares/{division}`.
-- **KPIs:** % de jugadores con el test al día (últimos 3 meses), promedio de la división, cantidad debajo del estándar, evolución contra el test anterior. Próximo: tarjeta en el Inicio.
+- **KPIs:** % de jugadores con el test al día (últimos 3 meses), promedio de la división, cantidad debajo del estándar, evolución contra el test anterior.
+- **Inicio** (staff, coordinación, admin y preparador físico): chips para elegir el test (Bronco por defecto); % con el test al día, cuántos debajo del estándar y una fila por división (Plantel incluye M22) con % al día, promedio y debajo. Al tocar cada número, quiénes faltan o quiénes están debajo (abre la ficha). Se calcula en el navegador con los jugadores activos, `testsJugador` y `testsEstandares` (`resumenTestInicio` en `src/lib/tests.ts`).

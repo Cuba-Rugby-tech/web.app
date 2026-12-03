@@ -98,3 +98,46 @@ export function alDia(fecha: string, hoy: string, meses = MESES_AL_DIA): boolean
 }
 
 export const idJornada = (divisionId: string, fecha: string, testId: TestId) => `${divisionId}_${fecha}_${testId}`;
+
+// ---------- Resumen para el Inicio (se calcula en el navegador: jugadores activos + sus resultados) ----------
+
+export interface FilaTestInicio {
+  jugadorId: string;
+  divisionId: string; // división actual del jugador
+  ultimo: { fecha: string; valor: number } | null;
+  alDia: boolean; // último test dentro de los últimos MESES_AL_DIA meses
+  estandar: number | null; // de su división
+  debajo: boolean; // al día y no cumple el estándar
+}
+
+export interface ResumenTestInicio {
+  filas: FilaTestInicio[];
+  total: number; // jugadores activos
+  alDia: number;
+  debajo: number;
+  promedio: number | null; // de los últimos resultados al día
+}
+
+export function resumenTestInicio(
+  test: TestFisico,
+  jugadores: { id: string; divisionId: string }[],
+  resultados: Record<string, Partial<Record<TestId, PorFecha>> | undefined>,
+  estandares: Record<string, Partial<Record<TestId, number>> | undefined>,
+  hoy: string,
+): ResumenTestInicio {
+  const filas = jugadores.map((j): FilaTestInicio => {
+    const r = resumenTest(test, resultados[j.id]?.[test.id]);
+    const ultimo = r?.ultimo ?? null;
+    const alDiaJ = !!ultimo && alDia(ultimo.fecha, hoy);
+    const estandar = estandares[j.divisionId]?.[test.id] ?? null;
+    return { jugadorId: j.id, divisionId: j.divisionId, ultimo, alDia: alDiaJ, estandar, debajo: alDiaJ && cumpleEstandar(test, ultimo!.valor, estandar) === false };
+  });
+  const alDiaXs = filas.filter((f) => f.alDia);
+  return {
+    filas,
+    total: filas.length,
+    alDia: alDiaXs.length,
+    debajo: filas.filter((f) => f.debajo).length,
+    promedio: alDiaXs.length ? alDiaXs.reduce((s, f) => s + f.ultimo!.valor, 0) / alDiaXs.length : null,
+  };
+}
