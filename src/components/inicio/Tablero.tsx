@@ -8,6 +8,7 @@ import { useResumen } from "@/components/inicio/useResumen";
 import { PanelDisponibilidad } from "@/components/disponibilidad/PanelDisponibilidad";
 import { PanelLesiones } from "@/components/lesiones/PanelLesiones";
 import { PanelPartidos } from "@/components/partidos/PanelPartidos";
+import { PanelTests } from "@/components/tests/PanelTests";
 import { nombreDivision, nombreVista, VISTAS } from "@/lib/estructura";
 import { diaISO, nombreDia } from "@/lib/horarios";
 import { OBJETIVO_ASISTENCIA, pct, sumar, UMBRAL_RIESGO, type Conteo } from "@/lib/kpis";
@@ -382,11 +383,14 @@ export function Tablero({ perfil, divisiones }: { perfil: Perfil; divisiones: st
           <h2 className="etiqueta mt-8 text-tenue">Partidos</h2>
           <PanelPartidos divisiones={divisiones} />
 
+          {/* Tests físicos */}
+          <h2 className="etiqueta mt-8 text-tenue">Tests físicos</h2>
+          <PanelTests divisiones={divisiones} />
+
           {/* Próximamente */}
           <h2 className="etiqueta mt-8 text-tenue">Próximamente</h2>
           <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-3">
             {[
-              ["Tests físicos", "% con test al día · Bronco"],
               ["Composición", "% medidos en 3 meses"],
               ["GPS", "Carga semanal · picos"],
             ].map(([t, d]) => (

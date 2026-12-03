@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { alDia, cumpleEstandar, formatoValor, leerValor, mejora, resumenTest, testPorId } from "../src/lib/tests.ts";
+import { alDia, cumpleEstandar, formatoValor, leerValor, mejora, resumenTest, resumenTestInicio, testPorId } from "../src/lib/tests.ts";
 
 const bronco = testPorId("bronco");
 const yoyo = testPorId("yoyo");
@@ -47,5 +47,20 @@ describe("tests físicos", () => {
     assert.equal(alDia("2026-09-03", "2026-12-03"), true);
     assert.equal(alDia("2026-09-02", "2026-12-03"), false);
     assert.equal(alDia("2026-11-30", "2027-01-15"), true);
+  });
+  test("resumen para el Inicio: al día, debajo del estándar y promedio", () => {
+    const js = [{ id: "a", divisionId: "m19" }, { id: "b", divisionId: "m19" }, { id: "c", divisionId: "m19" }, { id: "d", divisionId: "m17" }];
+    const res = {
+      a: { bronco: { "2026-11-01": 290 } }, // al día, cumple (≤ 300)
+      b: { bronco: { "2026-06-01": 280, "2026-10-15": 320 } }, // al día, debajo
+      c: { bronco: { "2026-05-01": 280 } }, // vencido
+      // d: sin tests
+    };
+    const r = resumenTestInicio(bronco, js, res, { m19: { bronco: 300 } }, "2026-12-03");
+    assert.equal(r.total, 4);
+    assert.equal(r.alDia, 2);
+    assert.equal(r.debajo, 1);
+    assert.equal(r.promedio, 305);
+    assert.deepEqual(r.filas.map((f) => [f.jugadorId, f.alDia, f.debajo, f.estandar]), [["a", true, false, 300], ["b", true, true, 300], ["c", false, false, 300], ["d", false, false, null]]);
   });
 });
