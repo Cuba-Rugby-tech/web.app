@@ -33,7 +33,7 @@ import {
 
 // ⚠️ Regla de oro: autorizar a alguien NO le envía ningún aviso. El admin le avisa por su cuenta.
 
-const ROLES_ASIGNABLES: RolAutorizable[] = ["staff", "medico", "coordinacion"];
+const ROLES_ASIGNABLES: RolAutorizable[] = ["staff", "medico", "preparador", "coordinacion"];
 
 function SelectorDivisiones({ valor, onChange }: { valor: string[]; onChange: (v: string[]) => void }) {
   return (
@@ -265,7 +265,7 @@ export default function UsuariosPage() {
           <>
             {/* Autorizar */}
             <section className="mt-6 rounded-2xl border border-borde p-5 bg-superficie">
-              <h2 className="font-semibold text-texto">Autorizar staff, médico o coordinación</h2>
+              <h2 className="font-semibold text-texto">Autorizar staff, médico, preparador físico o coordinación</h2>
               <p className="mt-1 text-sm text-tenue">
                 Buscá a la persona en el directorio de Google del club. No se le envía ningún aviso.
               </p>
@@ -362,7 +362,7 @@ export default function UsuariosPage() {
                   aria-label="Filtrar por rol"
                 >
                   <option value="">Todos los roles</option>
-                  {(["admin", "coordinacion", "medico", "staff", "jugador"] as Rol[]).map((r) => (
+                  {(["admin", "coordinacion", "medico", "preparador", "staff", "jugador"] as Rol[]).map((r) => (
                     <option key={r} value={r}>
                       {NOMBRE_ROL[r]}
                     </option>

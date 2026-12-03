@@ -1,4 +1,4 @@
-export type Rol = "jugador" | "staff" | "medico" | "coordinacion" | "admin";
+export type Rol = "jugador" | "staff" | "medico" | "preparador" | "coordinacion" | "admin";
 
 // Documento users/{uid} (ver docs/diseno-jugadores.md)
 export interface Perfil {
@@ -13,6 +13,7 @@ export const NOMBRE_ROL: Record<Rol, string> = {
   jugador: "Jugador",
   staff: "Staff",
   medico: "Médico / kine",
+  preparador: "Preparador físico",
   coordinacion: "Coordinación",
   admin: "Admin",
 };

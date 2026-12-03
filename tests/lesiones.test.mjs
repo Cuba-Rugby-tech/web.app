@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { diasDe, diasDeBaja, gravedad, ordenarLesiones, textoZona, validarLesion } from "../src/lib/lesiones.ts";
+import { diasDe, diasDeBaja, gravedad, ordenarLesiones, resumenLesiones, textoZona, validarLesion } from "../src/lib/lesiones.ts";
 
 describe("lesiones", () => {
   test("días de baja", () => {
@@ -55,5 +55,28 @@ describe("lesiones", () => {
     assert.ok(validarLesion({ ...ok, estado: "alta", fechaAlta: "2026-11-30" }, hoy));
     assert.equal(validarLesion({ ...ok, estado: "alta", fechaAlta: "2026-12-02" }, hoy), null);
     assert.ok(validarLesion({ ...ok, comentario: "x".repeat(501) }, hoy));
+  });
+  test("resumen para el Inicio", () => {
+    const l = (id, estado, fecha, zona, contexto, extra = {}) => ({ id, jugadorId: id, divisionId: "m19", temporada: "2026", fecha, zona, contexto, estado, ...extra });
+    const r = resumenLesiones(
+      [
+        l("a", "activa", "2026-11-21", "Rodilla", "partido"), // 10 días
+        l("b", "activa", "2025-10-01", "Hombro", "partido", { temporada: "2025" }), // abierta de otra temporada
+        l("c", "alta", "2026-05-01", "Rodilla", "entrenamiento", { fechaAlta: "2026-05-05", diasBaja: 4 }),
+        l("d", "alta", "2026-06-01", "Tobillo / pie", "fuera", { fechaAlta: "2026-07-11", diasBaja: 40 }),
+        l("e", "avisada", "2026-11-30", "Muslo", "partido"),
+        l("f", "alta", "2025-05-01", "Muslo", "partido", { temporada: "2025", diasBaja: 3 }),
+      ],
+      "2026",
+      "2026-12-01",
+    );
+    assert.deepEqual(r.activas.map((x) => [x.id, x.dias]), [["b", 426], ["a", 10]]);
+    assert.equal(r.avisadas, 1);
+    assert.equal(r.total, 3);
+    assert.deepEqual(r.porGravedad, { leve: 1, moderada: 1, grave: 1 });
+    assert.equal(r.promedioDias, 22);
+    assert.deepEqual(r.porContexto, { partido: 1, entrenamiento: 1, fuera: 1 });
+    assert.deepEqual(r.zonas, [{ zona: "Rodilla", cantidad: 2 }, { zona: "Tobillo / pie", cantidad: 1 }]);
+    assert.equal(resumenLesiones([], "2026").promedioDias, null);
   });
 });

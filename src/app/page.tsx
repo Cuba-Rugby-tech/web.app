@@ -6,6 +6,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { Portada } from "@/components/inicio/Portada";
 import { AsistenciaDelJugador } from "@/components/presentismo/AsistenciaDelJugador";
 import { Tablero } from "@/components/inicio/Tablero";
+import { PanelLesiones } from "@/components/lesiones/PanelLesiones";
 import { BarraApp } from "@/components/navegacion/BarraApp";
 import { DIVISIONES } from "@/lib/estructura";
 
@@ -65,19 +66,35 @@ export default function Inicio() {
                 </Link>
               </div>
             </section>
+            <section className="mt-3 max-w-xl rounded-2xl border border-borde bg-superficie p-5">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="etiqueta text-tenue">Tus tests físicos</h2>
+                <Link href="/tests/mios/" className="text-sm text-acento hover:underline">
+                  Ver todos →
+                </Link>
+              </div>
+              <p className="mt-2 text-sm text-suave">Tus resultados, cómo cambiaron y el estándar de tu división.</p>
+            </section>
           </>
-        ) : perfil.rol === "medico" ? (
+        ) : perfil.rol === "medico" || perfil.rol === "preparador" ? (
           <>
             <h1 className="titulo text-4xl text-texto">Inicio</h1>
             <p className="etiqueta mt-1 text-acento">Hola, {perfil.nombre.split(" ")[0]} · Todas las divisiones</p>
             <div className="mt-6 flex flex-wrap gap-3">
-              <Link href="/lesiones/" className="etiqueta corte-angulo bg-acento px-6 py-3 text-fondo hover:bg-acento/90">
-                Lesiones
-              </Link>
+              {perfil.rol === "medico" ? (
+                <Link href="/lesiones/" className="etiqueta corte-angulo bg-acento px-6 py-3 text-fondo hover:bg-acento/90">
+                  Lesiones
+                </Link>
+              ) : (
+                <Link href="/tests/" className="etiqueta corte-angulo bg-acento px-6 py-3 text-fondo hover:bg-acento/90">
+                  Tests físicos
+                </Link>
+              )}
               <Link href="/plantel/" className="rounded-xl border border-borde px-5 py-3 text-suave hover:bg-superficie-alta">
                 Jugadores
               </Link>
             </div>
+            <PanelLesiones perfil={perfil} divisiones={DIVISIONES.map((d) => d.id)} />
           </>
         ) : divisiones.length === 0 ? (
           <p className="mt-6 rounded-xl bg-amber-400/10 p-4 text-amber-200">

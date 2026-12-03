@@ -122,3 +122,55 @@ export function validarLesion(
   if ((d.comentario ?? "").length > 500) return { error: "El comentario es muy largo (máximo 500 caracteres)." };
   return null;
 }
+
+// ---------- Resumen para el Inicio (se calcula con las lesiones de la temporada: son pocas) ----------
+
+export interface ResumenLesiones {
+  activas: (Lesion & { dias: number })[]; // la de más días primero
+  avisadas: number; // avisos sin revisar
+  total: number; // revisadas de la temporada (activas + de alta)
+  porGravedad: Record<Gravedad, number>;
+  promedioDias: number | null; // de las dadas de alta
+  porContexto: Record<Contexto, number>;
+  zonas: { zona: string; cantidad: number }[]; // las 3 más frecuentes
+}
+
+// activas y avisadas: todas las abiertas (aunque sean de otra temporada); el resto, solo de la temporada
+export function resumenLesiones(ls: Lesion[], temporada: string, hoy?: string): ResumenLesiones {
+  const r: ResumenLesiones = {
+    activas: [],
+    avisadas: 0,
+    total: 0,
+    porGravedad: { leve: 0, moderada: 0, grave: 0 },
+    promedioDias: null,
+    porContexto: { partido: 0, entrenamiento: 0, fuera: 0 },
+    zonas: [],
+  };
+  const zonas = new Map<string, number>();
+  let diasAlta = 0;
+  let altas = 0;
+  for (const l of ls) {
+    if (l.estado === "avisada") {
+      r.avisadas++;
+      continue;
+    }
+    const dias = diasDe(l, hoy) ?? 0;
+    if (l.estado === "activa") r.activas.push({ ...l, dias });
+    if (l.temporada !== temporada) continue;
+    r.total++;
+    r.porGravedad[gravedad(dias)]++;
+    if (l.contexto in r.porContexto) r.porContexto[l.contexto]++;
+    zonas.set(l.zona, (zonas.get(l.zona) ?? 0) + 1);
+    if (l.estado === "alta") {
+      diasAlta += dias;
+      altas++;
+    }
+  }
+  r.activas.sort((a, b) => b.dias - a.dias);
+  r.promedioDias = altas ? Math.round(diasAlta / altas) : null;
+  r.zonas = [...zonas]
+    .map(([zona, cantidad]) => ({ zona, cantidad }))
+    .sort((a, b) => b.cantidad - a.cantidad || a.zona.localeCompare(b.zona))
+    .slice(0, 3);
+  return r;
+}

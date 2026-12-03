@@ -65,6 +65,11 @@ service cloud.firestore {
       return veTodo() || esMedico();
     }
 
+    // Preparador físico: todas las divisiones, solo jugadores y tests físicos
+    function esPF() {
+      return rol() == 'preparador';
+    }
+
     function esElJugador(jugadorId) {
       return rol() == 'jugador' && perfil().get('jugadorId', '') == jugadorId;
     }
@@ -99,7 +104,7 @@ service cloud.firestore {
 
     // Roles que se pueden asignar desde la app. "admin" NO: los admins son la lista fija.
     function rolAsignable(r) {
-      return r in ['jugador', 'staff', 'medico', 'coordinacion'];
+      return r in ['jugador', 'staff', 'medico', 'preparador', 'coordinacion'];
     }
 
     function rutaAutorizacion() {
@@ -155,7 +160,7 @@ service cloud.firestore {
       allow delete: if esAdmin();
       allow create, update: if esAdmin()
         && request.resource.data.email == email
-        && request.resource.data.rol in ['staff', 'medico', 'coordinacion']
+        && request.resource.data.rol in ['staff', 'medico', 'preparador', 'coordinacion']
         && (request.resource.data.rol != 'staff' || request.resource.data.get('divisiones', []).size() > 0);
     }
 
@@ -185,7 +190,7 @@ service cloud.firestore {
     // ---------- Jugadores ----------
 
     match /jugadores/{jugadorId} {
-      allow read: if veSalud()
+      allow read: if veSalud() || esPF()
         || esElJugador(jugadorId)
         || esStaffDe(resource.data.divisionActual);
 
@@ -216,7 +221,7 @@ service cloud.firestore {
 
       // División del jugador por temporada
       match /temporadas/{anio} {
-        allow read: if veSalud()
+        allow read: if veSalud() || esPF()
           || esElJugador(jugadorId)
           || esStaffDe(divisionDe(jugadorId));
         allow write: if esAdmin();
@@ -229,7 +234,7 @@ service cloud.firestore {
 
       // Mediciones corporales (dato de salud; silo Rendimiento)
       match /mediciones/{medicionId} {
-        allow read: if veSalud()
+        allow read: if veSalud() || esPF()
           || esElJugador(jugadorId)
           || esStaffDe(divisionDe(jugadorId));
         allow write: if esAdmin();
@@ -383,6 +388,60 @@ service cloud.firestore {
           && request.resource.data.texto is string && request.resource.data.texto.size() <= 2000;
         allow delete: if gestionaLesion(resource.data.divisionId);
       }
+    }
+
+    // ---------- Tests físicos ----------
+
+    // Cargan: preparador físico (todas las divisiones), coordinación y admin. El staff de la división consulta.
+    function cargaTests() {
+      return esPF() || veTodo();
+    }
+
+    function veTests(divisionId) {
+      return cargaTests() || esStaffDe(divisionId);
+    }
+
+    // Catálogo (igual que TESTS en src/lib/tests.ts)
+    function testValido(testId) {
+      return testId in ['bronco', 'yoyo', 'sprint10', 'sprint40', 'cmj', 'sentadilla', 'banca'];
+    }
+
+    // Jornada de un test: id = {division}_{fecha}_{test}; resultados = { jugadorId: valor }
+    match /testsFisicos/{jornadaId} {
+      allow read: if resource == null || veTests(resource.data.divisionId);
+      allow create: if cargaTests()
+        && request.resource.data.keys().hasOnly(['divisionId', 'fecha', 'testId', 'temporada', 'resultados',
+             'creadaPor', 'creada', 'actualizada'])
+        && testValido(request.resource.data.testId)
+        && request.resource.data.fecha is string && request.resource.data.fecha.size() == 10
+        && request.resource.data.resultados is map
+        && jornadaId == request.resource.data.divisionId + '_' + request.resource.data.fecha + '_'
+             + request.resource.data.testId;
+      allow update: if cargaTests()
+        && soloCambia(['resultados', 'actualizada'])
+        && request.resource.data.resultados is map;
+      allow delete: if cargaTests();
+    }
+
+    // Resultados de cada jugador (id = jugadorId; resultados = { test: { fecha: valor } }).
+    // Los lee el propio jugador; se escriben junto con la jornada.
+    match /testsJugador/{jugadorId} {
+      allow read: if resource == null || cargaTests()
+        || esElJugador(jugadorId)
+        || esStaffDe(resource.data.divisionId);
+      allow create, update: if cargaTests()
+        && request.resource.data.jugadorId == jugadorId
+        && request.resource.data.keys().hasOnly(['jugadorId', 'divisionId', 'resultados'])
+        && request.resource.data.resultados is map;
+      allow delete: if esAdmin();
+    }
+
+    // Estándares por división, los define el preparador físico: { valores: { test: valor } }
+    match /testsEstandares/{divisionId} {
+      allow read: if tienePerfil();
+      allow write: if cargaTests()
+        && request.resource.data.keys().hasOnly(['valores', 'actualizada', 'actualizadaPor'])
+        && request.resource.data.valores is map;
     }
 
     // ---------- Registro de importaciones (auditoría) ----------

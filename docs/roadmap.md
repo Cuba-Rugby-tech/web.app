@@ -22,6 +22,7 @@ Generar información valiosa para la toma de decisiones en el rugby del CUBA, or
 | --- | ----- |
 | Jugador | Cargar y ver **solo sus propios** datos |
 | Staff | Ver y validar datos de su división, incluidas lesiones y datos corporales |
+| Preparador físico | Ver jugadores y cargar tests físicos y estándares de todas las divisiones (sin datos privados, presentismo, lesiones ni administración) |
 | Médico / kinesiólogo | Ver jugadores y cargar/validar lesiones de todas las divisiones (sin presentismo ni administración) |
 | Coordinación de Rugby | Ver todo; reportes de todas las divisiones |
 | Admin (Tecnología) | Gestionar usuarios, roles y configuración |
@@ -75,6 +76,7 @@ Información individual de cada jugador para seguir su desarrollo. **El mapa com
 | Nutrición | Datos nutricionales (a definir) | A definir | A definir | Idea |
 | Planes de entrenamiento | Rutinas asignadas y cumplimiento | % de cumplimiento | Staff asigna, jugador registra | Idea |
 | Destrezas | Tests y mediciones de habilidades (a definir) | Evolución por test | Staff | Idea |
+| Tests físicos | Bronco, Yo-Yo IR1, Sprint 10/40 m, CMJ, sentadilla y press de banca 1RM | % con test al día; promedio por división; debajo del estándar | Preparador físico | En desarrollo |
 
 Datos de salud (lesiones, corporales, nutrición): solo staff y coordinación, además del propio jugador.
 
@@ -100,6 +102,7 @@ Al ingresar, cada uno ve el resumen de lo que su perfil tiene habilitado: admin 
 - **Jugadores en riesgo:** menos del 60% en las últimas 4 semanas (mínimo 2 sesiones).
 - **Listas pendientes:** entrenamientos programados de la última semana sin lista.
 - **Presentes por QR** (últimos 7 días) y **estado del plantel** (última encuesta y zonas más repetidas).
+- **Lesiones** (staff, coordinación, admin y médico / kine): lesionados activos y avisos sin revisar; lesiones de la temporada por gravedad y contexto, días de baja promedio (de las dadas de alta) y zonas más frecuentes; lista de quiénes están lesionados. Se calcula en el navegador con las lesiones de la temporada y las abiertas (`resumenLesiones` en `src/lib/lesiones.ts`): son pocas, así que no se precalculan totales.
 - Constantes en `src/lib/kpis.ts`. Al sumar módulos (lesiones, tests, composición, partidos, GPS) se agregan sus tarjetas.
 
 ## Orden de implementación
@@ -145,3 +148,12 @@ Al ingresar, cada uno ve el resumen de lo que su perfil tiene habilitado: admin 
 - **Integración con presentismo:** en la lista, 🩹 junto a quien tiene una lesión activa o avisada (abre la lesión); al marcarle **J** queda "Justificado · lesión" (no cuenta para el %; se puede destildar). Si respondió 😐 / 😣 en la encuesta, link **"Registrar lesión"** con la zona y el contexto (martes = partido) ya completados.
 - **KPIs:** lesionados activos, días de baja (total y promedio), zonas y tipos más frecuentes. Lesiones cada 1000 h: cuando exista Partidos.
 - No se envía ninguna comunicación (regla de oro).
+
+## Tests físicos (definiciones)
+
+- **Objetivo:** medir la capacidad física, ver la evolución y detectar a quienes están debajo del estándar de su división.
+- **Carga:** el **preparador físico** (rol propio, todas las divisiones), además de coordinación y admin, por **jornada** (división + fecha + test) en una planilla con todos los jugadores. El staff de la división consulta. El jugador ve **sus propios resultados** (solo lectura) en "Mis tests".
+- **Catálogo** (`src/lib/tests.ts`): Bronco (m:ss, menor es mejor), Yo-Yo IR1 (m), Sprint 10 y 40 m (s, menor es mejor), Salto CMJ (cm), Sentadilla y Press de banca 1RM (kg).
+- **Estándares:** los define el preparador físico por división y test.
+- **Datos:** `testsFisicos/{division}_{fecha}_{test}` (resultados de la jornada), `testsJugador/{jugadorId}` (`resultados.{test}.{fecha}`, historial completo; se escribe en la misma operación que la jornada) y `testsEstandares/{division}`.
+- **KPIs:** % de jugadores con el test al día (últimos 3 meses), promedio de la división, cantidad debajo del estándar, evolución contra el test anterior. Próximo: tarjeta en el Inicio.
