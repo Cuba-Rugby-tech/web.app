@@ -22,6 +22,7 @@ Generar información valiosa para la toma de decisiones en el rugby del CUBA, or
 | --- | ----- |
 | Jugador | Cargar y ver **solo sus propios** datos |
 | Staff | Ver y validar datos de su división, incluidas lesiones y datos corporales |
+| Preparador físico | Ver jugadores y cargar tests físicos y estándares de todas las divisiones (sin datos privados, presentismo, lesiones ni administración) |
 | Médico / kinesiólogo | Ver jugadores y cargar/validar lesiones de todas las divisiones (sin presentismo ni administración) |
 | Coordinación de Rugby | Ver todo; reportes de todas las divisiones |
 | Admin (Tecnología) | Gestionar usuarios, roles y configuración |
@@ -75,6 +76,7 @@ Información individual de cada jugador para seguir su desarrollo. **El mapa com
 | Nutrición | Datos nutricionales (a definir) | A definir | A definir | Idea |
 | Planes de entrenamiento | Rutinas asignadas y cumplimiento | % de cumplimiento | Staff asigna, jugador registra | Idea |
 | Destrezas | Tests y mediciones de habilidades (a definir) | Evolución por test | Staff | Idea |
+| Tests físicos | Bronco, Yo-Yo IR1, Sprint 10/40 m, CMJ, sentadilla y press de banca 1RM | % con test al día; promedio por división; debajo del estándar | Preparador físico | En desarrollo |
 
 Datos de salud (lesiones, corporales, nutrición): solo staff y coordinación, además del propio jugador.
 
@@ -144,3 +146,12 @@ Al ingresar, cada uno ve el resumen de lo que su perfil tiene habilitado: admin 
 - **Datos:** `lesiones/{id}` (con `jugadorId` y `divisionId` de la lesión). Próximo: `lesionesTotales/{temporada}_{division}` para las tarjetas del Inicio y la integración con la encuesta y la lista de presentismo.
 - **KPIs:** lesionados activos, días de baja (total y promedio), zonas y tipos más frecuentes. Lesiones cada 1000 h: cuando exista Partidos.
 - No se envía ninguna comunicación (regla de oro).
+
+## Tests físicos (definiciones)
+
+- **Objetivo:** medir la capacidad física, ver la evolución y detectar a quienes están debajo del estándar de su división.
+- **Carga:** el **preparador físico** (rol propio, todas las divisiones), además de coordinación y admin, por **jornada** (división + fecha + test) en una planilla con todos los jugadores. El staff de la división consulta. El jugador ve **sus propios resultados** (solo lectura) en "Mis tests".
+- **Catálogo** (`src/lib/tests.ts`): Bronco (m:ss, menor es mejor), Yo-Yo IR1 (m), Sprint 10 y 40 m (s, menor es mejor), Salto CMJ (cm), Sentadilla y Press de banca 1RM (kg).
+- **Estándares:** los define el preparador físico por división y test.
+- **Datos:** `testsFisicos/{division}_{fecha}_{test}` (resultados de la jornada), `testsJugador/{jugadorId}` (`resultados.{test}.{fecha}`, historial completo; se escribe en la misma operación que la jornada) y `testsEstandares/{division}`.
+- **KPIs:** % de jugadores con el test al día (últimos 3 meses), promedio de la división, cantidad debajo del estándar, evolución contra el test anterior. Próximo: tarjeta en el Inicio.

@@ -1,0 +1,100 @@
+// Tests físicos: catálogo y cálculos puros (testeables sin Firebase). Ver docs/roadmap.md.
+
+// Cargan tests: preparador físico, coordinación y admin (igual que cargaTests() en firestore.rules)
+export const cargaTests = (p: { rol: string } | null | undefined) => !!p && ["preparador", "coordinacion", "admin"].includes(p.rol);
+
+export type TestId = "bronco" | "yoyo" | "sprint10" | "sprint40" | "cmj" | "sentadilla" | "banca";
+
+export interface TestFisico {
+  id: TestId;
+  nombre: string;
+  unidad: string;
+  mejor: "menos" | "mas"; // menos = menor es mejor (tiempos)
+  tiempo?: boolean; // se carga y muestra como m:ss (se guarda en segundos)
+  decimales: number;
+  ayuda: string; // ejemplo para el campo
+}
+
+// Catálogo (igual que testValido() en firestore.rules)
+export const TESTS: TestFisico[] = [
+  { id: "bronco", nombre: "Bronco", unidad: "min:seg", mejor: "menos", tiempo: true, decimales: 0, ayuda: "4:55" },
+  { id: "yoyo", nombre: "Yo-Yo IR1", unidad: "m", mejor: "mas", decimales: 0, ayuda: "1640" },
+  { id: "sprint10", nombre: "Sprint 10 m", unidad: "s", mejor: "menos", decimales: 2, ayuda: "1,78" },
+  { id: "sprint40", nombre: "Sprint 40 m", unidad: "s", mejor: "menos", decimales: 2, ayuda: "5,32" },
+  { id: "cmj", nombre: "Salto CMJ", unidad: "cm", mejor: "mas", decimales: 1, ayuda: "42,5" },
+  { id: "sentadilla", nombre: "Sentadilla 1RM", unidad: "kg", mejor: "mas", decimales: 1, ayuda: "140" },
+  { id: "banca", nombre: "Press de banca 1RM", unidad: "kg", mejor: "mas", decimales: 1, ayuda: "100" },
+];
+
+export const testPorId = (id: string): TestFisico | undefined => TESTS.find((t) => t.id === id);
+
+export const MESES_AL_DIA = 3; // un test cuenta "al día" si es de los últimos 3 meses
+
+// Texto ingresado → número (tiempos "m:ss" en segundos; acepta coma decimal). null si es inválido o vacío.
+export function leerValor(test: TestFisico, texto: string): number | null {
+  const t = texto.trim().replace(",", ".");
+  if (!t) return null;
+  if (test.tiempo) {
+    const m = /^(\d{1,2}):([0-5]\d)$/.exec(t);
+    if (!m) return null;
+    const s = Number(m[1]) * 60 + Number(m[2]);
+    return s > 0 ? s : null;
+  }
+  if (!/^\d+(\.\d+)?$/.test(t)) return null;
+  const n = Number(t);
+  return n > 0 ? Math.round(n * 10 ** test.decimales) / 10 ** test.decimales : null;
+}
+
+export function formatoValor(test: TestFisico, v: number): string {
+  if (test.tiempo) {
+    const s = Math.round(v);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  }
+  return v.toLocaleString("es-AR", { maximumFractionDigits: test.decimales });
+}
+
+export const conUnidad = (test: TestFisico, v: number) => (test.tiempo ? formatoValor(test, v) : `${formatoValor(test, v)} ${test.unidad}`);
+
+export const esMejor = (test: TestFisico, a: number, b: number) => (test.mejor === "menos" ? a < b : a > b);
+
+// Resultados de un jugador en un test: { "AAAA-MM-DD": valor }
+export type PorFecha = Record<string, number>;
+
+export interface Resumen {
+  ultimo: { fecha: string; valor: number };
+  anterior: { fecha: string; valor: number } | null;
+  mejor: { fecha: string; valor: number };
+  cantidad: number;
+}
+
+export function resumenTest(test: TestFisico, porFecha: PorFecha | undefined): Resumen | null {
+  const xs = Object.entries(porFecha ?? {})
+    .filter(([, v]) => typeof v === "number")
+    .map(([fecha, valor]) => ({ fecha, valor }))
+    .sort((a, b) => a.fecha.localeCompare(b.fecha));
+  if (xs.length === 0) return null;
+  const mejor = xs.reduce((m, x) => (esMejor(test, x.valor, m.valor) ? x : m), xs[0]);
+  return { ultimo: xs[xs.length - 1], anterior: xs.length > 1 ? xs[xs.length - 2] : null, mejor, cantidad: xs.length };
+}
+
+// Mejora (+) o empeora (−) respecto del anterior, en la dirección del test
+export function mejora(test: TestFisico, r: Resumen): number | null {
+  if (!r.anterior) return null;
+  const d = r.ultimo.valor - r.anterior.valor;
+  return test.mejor === "menos" ? -d : d;
+}
+
+// ¿Cumple el estándar de la división? (null si no hay estándar)
+export function cumpleEstandar(test: TestFisico, valor: number, estandar?: number | null): boolean | null {
+  if (typeof estandar !== "number") return null;
+  return test.mejor === "menos" ? valor <= estandar : valor >= estandar;
+}
+
+// ¿El último test es de los últimos N meses?
+export function alDia(fecha: string, hoy: string, meses = MESES_AL_DIA): boolean {
+  const [a, m, d] = hoy.split("-").map(Number);
+  const limite = new Date(Date.UTC(a, m - 1 - meses, d)).toISOString().slice(0, 10);
+  return fecha >= limite;
+}
+
+export const idJornada = (divisionId: string, fecha: string, testId: TestId) => `${divisionId}_${fecha}_${testId}`;

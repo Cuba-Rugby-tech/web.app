@@ -1,0 +1,376 @@
+"use client";
+
+import { collection, getDocs, query, where } from "firebase/firestore";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+import { useAuth } from "@/components/auth/AuthProvider";
+import { Opcion } from "@/components/lesiones/FormLesion";
+import { BarraApp } from "@/components/navegacion/BarraApp";
+import {
+  borrarJornada,
+  guardarEstandar,
+  guardarJornada,
+  leerEstandares,
+  leerJornadas,
+  leerTestsDivision,
+  type Estandares,
+  type Jornada,
+  type ResultadosJugador,
+} from "@/components/tests/datos";
+import { Planilla } from "@/components/tests/Planilla";
+import { useConfirmar } from "@/components/ui/Confirmacion";
+import { DIVISIONES, nombreDivision } from "@/lib/estructura";
+import { getDb } from "@/lib/firebase/client";
+import { fechaLocal } from "@/lib/presentismo";
+import {
+  alDia,
+  cargaTests,
+  conUnidad,
+  cumpleEstandar,
+  formatoValor,
+  leerValor,
+  mejora,
+  MESES_AL_DIA,
+  resumenTest,
+  TESTS,
+  type TestId,
+} from "@/lib/tests";
+import type { Jugador } from "@/lib/types";
+
+// Tests físicos: carga el preparador físico (y coordinación / admin); el staff consulta su división.
+
+interface Datos {
+  jugadores: Jugador[];
+  resultados: Record<string, ResultadosJugador>;
+  jornadas: Jornada[];
+  estandares: Estandares;
+}
+
+const fechaCorta = (f: string) => f.split("-").reverse().join("/");
+
+function EditorEstandar({ valor, test, onGuardar }: { valor?: number; test: (typeof TESTS)[number]; onGuardar: (v: number | null) => Promise<void> }) {
+  const [editando, setEditando] = useState(false);
+  const [texto, setTexto] = useState(valor !== undefined ? formatoValor(test, valor).replace(/\./g, "") : "");
+  const [error, setError] = useState(false);
+  if (!editando)
+    return (
+      <button onClick={() => setEditando(true)} className="text-sm text-acento hover:underline">
+        {valor !== undefined ? "Cambiar" : "Definir estándar"}
+      </button>
+    );
+  return (
+    <span className="flex items-center gap-2">
+      <input
+        autoFocus
+        value={texto}
+        onChange={(e) => setTexto(e.target.value)}
+        placeholder={test.ayuda}
+        aria-label="Estándar"
+        className={`w-24 rounded-lg border bg-superficie px-2 py-1 text-right text-sm text-texto ${error ? "border-red-400" : "border-borde"}`}
+      />
+      <button
+        onClick={async () => {
+          const v = leerValor(test, texto);
+          if (texto.trim() && v === null) return setError(true);
+          await onGuardar(v);
+          setEditando(false);
+        }}
+        className="rounded-lg bg-acento px-2.5 py-1 text-sm text-fondo"
+      >
+        Guardar
+      </button>
+      <button onClick={() => setEditando(false)} className="text-sm text-suave">
+        Cancelar
+      </button>
+    </span>
+  );
+}
+
+export default function TestsPage() {
+  const sesion = useAuth();
+  const perfil = sesion.estado === "conSesion" && sesion.perfil !== "cargando" ? sesion.perfil : null;
+  const uid = sesion.estado === "conSesion" ? sesion.user.uid : "";
+  const carga = cargaTests(perfil);
+  const puedeVer = carga || perfil?.rol === "staff";
+  const misDivisiones = useMemo(
+    () => (perfil?.rol === "staff" ? DIVISIONES.filter((d) => perfil.divisiones?.includes(d.id)) : DIVISIONES),
+    [perfil],
+  );
+  const confirmar = useConfirmar();
+
+  const [division, setDivision] = useState("");
+  const [testId, setTestId] = useState<TestId>("bronco");
+  const [datos, setDatos] = useState<Datos | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [planilla, setPlanilla] = useState<Jornada | "nueva" | null>(null);
+  const test = TESTS.find((t) => t.id === testId)!;
+  const div = division || misDivisiones[0]?.id || "";
+
+  const cargar = useCallback(async () => {
+    if (!div) return;
+    setDatos(null);
+    try {
+      const [js, resultados, jornadas, estandares] = await Promise.all([
+        getDocs(query(collection(getDb(), "jugadores"), where("divisionActual", "==", div))),
+        leerTestsDivision(div),
+        leerJornadas(div),
+        leerEstandares(div),
+      ]);
+      setDatos({
+        jugadores: js.docs
+          .map((d) => ({ id: d.id, ...(d.data() as Omit<Jugador, "id">) }))
+          .filter((j) => j.activo !== false)
+          .sort((a, b) => `${a.apellido} ${a.nombre}`.localeCompare(`${b.apellido} ${b.nombre}`, "es")),
+        resultados,
+        jornadas,
+        estandares,
+      });
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }, [div]);
+
+  useEffect(() => {
+    if (puedeVer) cargar();
+  }, [puedeVer, cargar]);
+
+  const hoy = fechaLocal();
+  const filas = useMemo(
+    () =>
+      (datos?.jugadores ?? [])
+        .map((j) => ({ j, r: resumenTest(test, datos?.resultados[j.id]?.[test.id]) }))
+        .sort((a, b) => {
+          if (!a.r || !b.r) return a.r ? -1 : b.r ? 1 : 0;
+          return test.mejor === "menos" ? a.r.ultimo.valor - b.r.ultimo.valor : b.r.ultimo.valor - a.r.ultimo.valor;
+        }),
+    [datos, test],
+  );
+  const estandar = datos?.estandares[test.id];
+  const conTest = filas.filter((f) => f.r && alDia(f.r.ultimo.fecha, hoy));
+  const promedio = conTest.length ? conTest.reduce((s, f) => s + f.r!.ultimo.valor, 0) / conTest.length : null;
+  const debajo = conTest.filter((f) => cumpleEstandar(test, f.r!.ultimo.valor, estandar) === false).length;
+  const jornadas = (datos?.jornadas ?? []).filter((j) => j.testId === test.id).sort((a, b) => b.fecha.localeCompare(a.fecha));
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      <BarraApp />
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="titulo text-4xl text-texto">Tests físicos</h1>
+            {div && <p className="etiqueta mt-1 text-acento">{nombreDivision(div)} · {test.nombre}</p>}
+          </div>
+          {carga && datos && (
+            <button onClick={() => setPlanilla("nueva")} className="etiqueta corte-angulo bg-acento px-5 py-2.5 text-fondo hover:bg-acento/90">
+              + Cargar jornada
+            </button>
+          )}
+        </div>
+
+        {sesion.estado === "cargando" || (sesion.estado === "conSesion" && sesion.perfil === "cargando") ? (
+          <p className="mt-6 text-tenue">Cargando…</p>
+        ) : !puedeVer ? (
+          <p className="mt-6 rounded-xl bg-amber-400/10 p-4 text-amber-200">
+            Esta sección es para el preparador físico, el staff, coordinación y admins.{" "}
+            {perfil?.rol === "jugador" ? (
+              <Link href="/tests/mios/" className="underline">Ir a Mis tests</Link>
+            ) : (
+              <Link href="/cuenta/" className="underline">Ir a Mi cuenta</Link>
+            )}
+          </p>
+        ) : !div ? (
+          <p className="mt-6 rounded-xl bg-amber-400/10 p-4 text-amber-200">Todavía no tenés divisiones asignadas.</p>
+        ) : (
+          <>
+            {misDivisiones.length > 1 && (
+              <div className="mt-6 flex flex-wrap gap-2">
+                {misDivisiones.map((d) => (
+                  <Opcion key={d.id} activo={div === d.id} onClick={() => setDivision(d.id)}>
+                    {d.nombre}
+                  </Opcion>
+                ))}
+              </div>
+            )}
+            <div className="mt-3 flex flex-wrap gap-2">
+              {TESTS.map((t) => (
+                <Opcion key={t.id} activo={testId === t.id} onClick={() => setTestId(t.id)}>
+                  {t.nombre}
+                </Opcion>
+              ))}
+            </div>
+
+            {error ? (
+              <p className="mt-6 rounded-xl bg-red-500/15 p-4 text-sm text-red-300">No se pudo cargar ({error}).</p>
+            ) : !datos ? (
+              <p className="mt-6 text-tenue">Cargando…</p>
+            ) : (
+              <>
+                {/* Resumen */}
+                <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                  <div className="rounded-2xl border border-borde bg-superficie p-4">
+                    <p className="etiqueta text-tenue">Test al día</p>
+                    <p className="titulo mt-1 text-3xl text-texto">
+                      {datos.jugadores.length ? Math.round((conTest.length / datos.jugadores.length) * 100) : 0}%
+                    </p>
+                    <p className="text-xs text-suave">
+                      {conTest.length} de {datos.jugadores.length}, últimos {MESES_AL_DIA} meses
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-borde bg-superficie p-4">
+                    <p className="etiqueta text-tenue">Promedio</p>
+                    <p className="titulo mt-1 text-3xl text-texto">{promedio === null ? "—" : conUnidad(test, promedio)}</p>
+                    <p className="text-xs text-suave">De los tests al día</p>
+                  </div>
+                  <div className="rounded-2xl border border-borde bg-superficie p-4">
+                    <p className="etiqueta text-tenue">Estándar</p>
+                    <p className="titulo mt-1 text-3xl text-texto">{estandar === undefined ? "—" : conUnidad(test, estandar)}</p>
+                    <div className="text-xs text-suave">
+                      {carga ? (
+                        <EditorEstandar
+                          key={`${div}-${test.id}-${estandar}`}
+                          valor={estandar}
+                          test={test}
+                          onGuardar={async (v) => {
+                            await guardarEstandar(div, test.id, v, uid);
+                            cargar();
+                          }}
+                        />
+                      ) : (
+                        "Lo define el preparador físico"
+                      )}
+                    </div>
+                  </div>
+                  <div className="rounded-2xl border border-borde bg-superficie p-4">
+                    <p className="etiqueta text-tenue">Debajo del estándar</p>
+                    <p className={`titulo mt-1 text-3xl ${debajo ? "text-amber-300" : "text-texto"}`}>{estandar === undefined ? "—" : debajo}</p>
+                    <p className="text-xs text-suave">{test.mejor === "menos" ? "Menor es mejor" : "Mayor es mejor"}</p>
+                  </div>
+                </div>
+
+                {/* Resultados por jugador */}
+                <section className="mt-6 overflow-x-auto rounded-2xl border border-borde bg-superficie p-4">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-left text-xs text-tenue">
+                        <th className="py-2 font-medium">Jugador</th>
+                        <th className="py-2 text-right font-medium">Último</th>
+                        <th className="py-2 text-right font-medium">Vs. anterior</th>
+                        <th className="hidden py-2 text-right font-medium sm:table-cell">Mejor</th>
+                        <th className="py-2 text-right font-medium">Fecha</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filas.map(({ j, r }) => {
+                        const m = r ? mejora(test, r) : null;
+                        const cumple = r ? cumpleEstandar(test, r.ultimo.valor, estandar) : null;
+                        const viejo = r && !alDia(r.ultimo.fecha, hoy);
+                        return (
+                          <tr key={j.id} className="border-t border-borde">
+                            <td className="py-2 text-texto">
+                              {j.apellido}, {j.nombre}
+                            </td>
+                            <td className={`py-2 text-right ${cumple === false ? "text-amber-300" : cumple ? "text-green-300" : "text-texto"}`}>
+                              {r ? conUnidad(test, r.ultimo.valor) : <span className="text-tenue">—</span>}
+                              {cumple === false && " ⚠"}
+                            </td>
+                            <td className="py-2 text-right">
+                              {m === null || m === 0 ? (
+                                <span className="text-tenue">—</span>
+                              ) : (
+                                <span className={m > 0 ? "text-green-300" : "text-red-300"}>
+                                  {m > 0 ? "▲" : "▼"} {formatoValor(test, Math.abs(m))}
+                                </span>
+                              )}
+                            </td>
+                            <td className="hidden py-2 text-right text-suave sm:table-cell">{r && r.cantidad > 1 ? conUnidad(test, r.mejor.valor) : "—"}</td>
+                            <td className={`py-2 text-right ${viejo ? "text-amber-300" : "text-suave"}`} title={viejo ? `Más de ${MESES_AL_DIA} meses` : undefined}>
+                              {r ? fechaCorta(r.ultimo.fecha) : "—"}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </section>
+
+                {/* Jornadas */}
+                <h2 className="etiqueta mt-8 text-tenue">Jornadas de {test.nombre}</h2>
+                {jornadas.length === 0 ? (
+                  <p className="mt-2 text-sm text-suave">Todavía no hay jornadas de este test en {nombreDivision(div)}.</p>
+                ) : (
+                  <ul className="mt-2 flex flex-wrap gap-2">
+                    {jornadas.map((jo) => (
+                      <li key={jo.id}>
+                        <button
+                          onClick={() => carga && setPlanilla(jo)}
+                          disabled={!carga}
+                          className="rounded-xl border border-borde bg-superficie px-3 py-2 text-sm text-texto enabled:hover:bg-superficie-alta"
+                        >
+                          {fechaCorta(jo.fecha)} · {Object.keys(jo.resultados ?? {}).length} jugadores
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            )}
+          </>
+        )}
+      </main>
+
+      {planilla && datos && (
+        <div className="fixed inset-0 z-40 flex justify-end" role="dialog" aria-modal="true" aria-label="Jornada de tests">
+          <button aria-label="Cerrar" onClick={() => setPlanilla(null)} className="absolute inset-0 bg-black/60" />
+          <aside className="relative h-full w-full max-w-md overflow-y-auto bg-panel px-6 pt-6 shadow-xl">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 className="titulo text-2xl text-texto">{test.nombre}</h2>
+                <p className="text-sm text-acento">{nombreDivision(div)}</p>
+              </div>
+              <button onClick={() => setPlanilla(null)} className="rounded-xl px-2 py-1 text-xl text-tenue hover:bg-superficie-alta" aria-label="Cerrar">
+                ×
+              </button>
+            </div>
+            <Planilla
+              test={test}
+              jugadores={datos.jugadores}
+              fechaInicial={planilla === "nueva" ? undefined : planilla.fecha}
+              fechaFija={planilla !== "nueva"}
+              resultados={planilla === "nueva" ? {} : (planilla.resultados ?? {})}
+              onCancelar={() => setPlanilla(null)}
+              onGuardar={async (fecha, resultados) => {
+                // Si ya hay una jornada de ese test en esa fecha, se completa
+                const existente = planilla === "nueva" ? (datos.jornadas.find((x) => x.testId === test.id && x.fecha === fecha) ?? null) : planilla;
+                const r = existente && planilla === "nueva" ? { ...existente.resultados, ...resultados } : resultados;
+                await guardarJornada({ divisionId: div, fecha, testId: test.id, uid, resultados: r, existente });
+                setPlanilla(null);
+                cargar();
+              }}
+              onBorrar={
+                planilla === "nueva"
+                  ? undefined
+                  : async () => {
+                      const ok = await confirmar({
+                        titulo: "Borrar jornada",
+                        mensaje: (
+                          <p>
+                            Se borran los resultados de {test.nombre} del {fechaCorta(planilla.fecha)} ({nombreDivision(div)}), también del historial de cada jugador.
+                          </p>
+                        ),
+                        confirmar: "Borrar",
+                        peligro: true,
+                      });
+                      if (!ok) return;
+                      await borrarJornada(planilla, uid);
+                      setPlanilla(null);
+                      cargar();
+                    }
+              }
+            />
+          </aside>
+        </div>
+      )}
+    </div>
+  );
+}

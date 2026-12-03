@@ -31,7 +31,9 @@ interface Seccion {
 const esStaffOMas = (p: Perfil | null) => p?.rol === "admin" || p?.rol === "coordinacion" || p?.rol === "staff";
 const esAdminOCoord = (p: Perfil | null) => p?.rol === "admin" || p?.rol === "coordinacion";
 const esAdmin = (p: Perfil | null) => p?.rol === "admin";
-const veJugadores = (p: Perfil | null) => esStaffOMas(p) || p?.rol === "medico";
+const veJugadores = (p: Perfil | null) => esStaffOMas(p) || p?.rol === "medico" || p?.rol === "preparador";
+const veLesiones = (p: Perfil | null) => esStaffOMas(p) || p?.rol === "medico";
+const veTests = (p: Perfil | null) => esStaffOMas(p) || p?.rol === "preparador";
 const armaEquipos = (p: Perfil | null) =>
   esAdminOCoord(p) || (p?.rol === "staff" && (p.divisiones ?? []).length > 0);
 
@@ -52,9 +54,10 @@ const SECCIONES: Seccion[] = [
     items: [
       { href: "/presentismo/", texto: "Presentismo", icono: "presentismo", visible: esStaffOMas },
       { href: "/presentismo/qr/", texto: "Dar el presente", icono: "presentismo", visible: (p) => p?.rol === "jugador" },
-      { texto: "Tests físicos", icono: "tests", visible: esStaffOMas },
+      { href: "/tests/", texto: "Tests físicos", icono: "tests", visible: veTests },
+      { href: "/tests/mios/", texto: "Mis tests", icono: "tests", visible: (p) => p?.rol === "jugador" },
       { texto: "Composición corporal", icono: "composicion", visible: esStaffOMas },
-      { href: "/lesiones/", texto: "Lesiones", icono: "lesiones", visible: veJugadores },
+      { href: "/lesiones/", texto: "Lesiones", icono: "lesiones", visible: veLesiones },
       { href: "/lesiones/mias/", texto: "Mis lesiones", icono: "lesiones", visible: (p) => p?.rol === "jugador" },
     ],
   },

@@ -21,7 +21,7 @@ const PUESTOS = [
 export default function PlantelPage() {
   const sesion = useAuth();
   const perfil = sesion.estado === "conSesion" && sesion.perfil !== "cargando" ? sesion.perfil : null;
-  const puedeVer = perfil && ["admin", "coordinacion", "medico", "staff"].includes(perfil.rol);
+  const puedeVer = perfil && ["admin", "coordinacion", "medico", "preparador", "staff"].includes(perfil.rol);
 
   const [jugadores, setJugadores] = useState<Jugador[] | null>(null);
   const [error, setError] = useState(false);
@@ -74,7 +74,7 @@ export default function PlantelPage() {
           <p className="mt-6 text-tenue">Cargando…</p>
         ) : !puedeVer ? (
           <p className="mt-6 rounded-xl bg-amber-400/10 p-4 text-amber-200">
-            La lista de jugadores es para staff, médicos, coordinación y admins.{" "}
+            La lista de jugadores es para staff, médicos, preparadores físicos, coordinación y admins.{" "}
             <Link href="/cuenta/" className="underline">
               Ir a Mi cuenta
             </Link>
