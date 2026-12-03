@@ -128,7 +128,7 @@ Al ingresar, cada uno ve el resumen de lo que su perfil tiene habilitado: admin 
 - **% de asistencia = presentes ÷ sesiones.** Sin tipos de sesión.
 - En el **Plantel** se toma una sola lista para todos los equipos.
 - **Datos:** `sesiones/{division}_{fecha}_{hora}` (asistencia de la sesión), `presentismoTotales/{temporada}_{division}` (totales por jugador y mes de toda la división, para los KPIs) y `presentismoJugador/{temporada}_{jugadorId}` (copia por jugador: cada uno ve solo su %; el staff lo ve en la ficha). Las dos últimas se actualizan al guardar la lista.
-- **Etapa 2 · QR:** un solo QR en el vestuario (`/presentismo/cartel/`) que lleva a `/presentismo/qr/`. El jugador habilitado entra con Google y da su presente desde 1 h antes hasta 2 h después del inicio. Martes ("¿cómo terminaste el partido?") y jueves ("¿cómo llegás al sábado?") responde 😀 Estoy bien · 😐 Tocado · 😣 No estoy (+ zona del cuerpo).
+- **Etapa 2 · QR:** un solo QR en el vestuario (`/presentismo/cartel/`) que lleva a `/presentismo/qr/`. El jugador habilitado entra con Google y da su presente desde 1 h antes hasta 2 h después del inicio. En **cada presente** responde la mini encuesta: martes "¿Cómo terminaste el partido?", jueves "¿Cómo llegás al sábado?" y el resto de los días "¿Cómo estás hoy?", con 😀 Estoy bien · 😐 Tocado · 😣 No estoy (+ zona del cuerpo).
   - Divisiones con QR: configurable en `/admin/divisiones/` (por defecto Plantel, M22, M19 y M17).
   - Se guarda en `sesiones/{id}/checkins/{jugadorId}`. Al abrir la lista, el staff ve esos jugadores ya marcados como presentes (con la respuesta de la encuesta) y los valida; recién ahí cuentan para los KPIs.
   - No se envía ninguna comunicación (regla de oro).

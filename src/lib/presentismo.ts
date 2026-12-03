@@ -123,12 +123,12 @@ export interface Encuesta {
   zona?: string;
 }
 
-// Mini encuesta: martes (post partido) y jueves (pre partido); el resto de los días, solo presente
-export function preguntaEncuesta(fecha: Date): string | null {
+// Mini encuesta en cada presente por QR: martes (post partido), jueves (pre partido) y el resto de los días, general
+export function preguntaEncuesta(fecha: Date): string {
   const dia = diaISO(fecha);
   if (dia === 2) return "¿Cómo terminaste el partido?";
   if (dia === 4) return "¿Cómo llegás al sábado?";
-  return null;
+  return "¿Cómo estás hoy?";
 }
 
 export function encuestaValida(e: Encuesta | null, hayPregunta: boolean): boolean {
