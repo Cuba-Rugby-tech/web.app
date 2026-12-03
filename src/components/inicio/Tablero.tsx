@@ -5,6 +5,7 @@ import { useCallback, useState } from "react";
 
 import { Detalle, leerNombres, type FilaDetalle } from "@/components/inicio/Detalle";
 import { useResumen } from "@/components/inicio/useResumen";
+import { PanelDisponibilidad } from "@/components/disponibilidad/PanelDisponibilidad";
 import { PanelLesiones } from "@/components/lesiones/PanelLesiones";
 import { PanelPartidos } from "@/components/partidos/PanelPartidos";
 import { nombreDivision, nombreVista, VISTAS } from "@/lib/estructura";
@@ -368,6 +369,10 @@ export function Tablero({ perfil, divisiones }: { perfil: Perfil; divisiones: st
           </div>
 
           {detalle && <Detalle {...detalle} nombres={nombres} onCerrar={cerrar} />}
+
+          {/* Disponibilidad y aptitud */}
+          <h2 className="etiqueta mt-8 text-tenue">Disponibilidad</h2>
+          <PanelDisponibilidad divisiones={divisiones} />
 
           {/* Lesiones */}
           <h2 className="etiqueta mt-8 text-tenue">Lesiones</h2>

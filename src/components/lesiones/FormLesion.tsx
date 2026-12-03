@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import type { DatosLesion } from "@/components/lesiones/datos";
 import { fechaCorta } from "@/components/lesiones/ItemLesion";
+import { ETAPAS, type Etapa } from "@/lib/disponibilidad";
 import { fechaLocal } from "@/lib/presentismo";
 import {
   CONTEXTOS,
@@ -83,6 +84,7 @@ export function FormLesion({
   // Al revisar un aviso, queda activa por defecto
   const [estado, setEstado] = useState<EstadoLesion>(staff ? (lesion?.estado === "alta" ? "alta" : "activa") : "avisada");
   const [fechaAlta, setFechaAlta] = useState(lesion?.fechaAlta ?? "");
+  const [etapa, setEtapa] = useState<Etapa>(lesion?.etapa ?? "baja");
   const [estimado, setEstimado] = useState(lesion?.diasEstimados ? String(lesion.diasEstimados) : "");
   const diasEstimados = estimado.trim() ? Number(estimado) : null;
   const [comentario, setComentario] = useState(lesion?.comentario ?? "");
@@ -102,6 +104,7 @@ export function FormLesion({
       estado,
       fechaAlta: estado === "alta" ? fechaAlta : null,
       diasEstimados: staff ? diasEstimados : null,
+      etapa: staff && estado === "activa" ? etapa : null,
       comentario: comentario.trim() || null,
     };
     const e = validarLesion(datos, hoy);
@@ -175,12 +178,21 @@ export function FormLesion({
 
           <Campo titulo="Estado">
             <Opcion activo={estado === "activa"} onClick={() => setEstado("activa")}>
-              Activa (no juega)
+              Activa
             </Opcion>
             <Opcion activo={estado === "alta"} onClick={() => setEstado("alta")}>
               De alta
             </Opcion>
           </Campo>
+          {estado === "activa" && (
+            <Campo titulo="Etapa (disponibilidad)">
+              {ETAPAS.map((e) => (
+                <Opcion key={e.valor} activo={etapa === e.valor} onClick={() => setEtapa(e.valor)}>
+                  {e.valor === "baja" ? "🔴" : "🟡"} {e.texto} · {e.ayuda.toLowerCase()}
+                </Opcion>
+              ))}
+            </Campo>
+          )}
           {estado === "alta" && (
             <div className="mt-3">
               <label className="text-sm text-suave" htmlFor="fecha-alta">

@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import type { Equipo } from "@/components/equipos/useEquipos";
 import { Opcion } from "@/components/lesiones/FormLesion";
+import { ESTADOS_DISPONIBILIDAD, puedeCompetir, type EstadoDisponibilidad } from "@/lib/disponibilidad";
 import {
   ANOTACIONES,
   avisoPuntos,
@@ -66,7 +67,9 @@ export function FormPartido({
   onGuardar,
   onCancelar,
   onBorrar,
+  estados = {},
 }: {
+  estados?: Record<string, EstadoDisponibilidad>; // disponibilidad de hoy (para la convocatoria)
   partido: Partido | null;
   equipos: Equipo[]; // de la división (vacío si no tiene equipos)
   jugadores: Jugador[];
@@ -96,6 +99,14 @@ export function FormPartido({
   const elegidos = new Set(filas.map((f) => f.jugadorId).filter(Boolean));
   // Jugadores de la planilla que ya no están en la división (se conservan)
   const ausentes = Object.keys(partido?.planilla ?? {}).filter((jid) => !jugadores.some((j) => j.id === jid));
+
+  // Partido por jugar: avisa si hay en la planilla alguien que no puede competir
+  const noAptos = estado === "programado" ? [...elegidos].filter((jid) => estados[jid] && !puedeCompetir(estados[jid])) : [];
+  const nombreDe = (jid: string) => {
+    const j = jugadores.find((x) => x.id === jid);
+    return j ? `${j.apellido}, ${j.nombre}` : "Jugador de otra división";
+  };
+  const marca = (jid: string) => (estado === "programado" && estados[jid] && !puedeCompetir(estados[jid]) ? `${ESTADOS_DISPONIBILIDAD[estados[jid]].emoji} ` : "");
 
   const cambiar = (i: number, cambio: Partial<Fila>) => setFilas((fs) => fs.map((f, k) => (k === i ? { ...f, ...cambio } : f)));
 
@@ -191,6 +202,12 @@ export function FormPartido({
         </button>
 
         {aviso && <p className="mt-2 rounded-xl bg-amber-400/10 p-2 text-sm text-amber-200">⚠ {aviso}</p>}
+        {noAptos.length > 0 && (
+          <p className="mt-2 rounded-xl bg-red-500/10 p-2 text-sm text-red-300">
+            ⚠ No pueden competir hoy:{" "}
+            {noAptos.map((jid) => `${nombreDe(jid)} (${ESTADOS_DISPONIBILIDAD[estados[jid]].emoji} ${ESTADOS_DISPONIBILIDAD[estados[jid]].texto.toLowerCase()})`).join(", ")}.
+          </p>
+        )}
 
         {verPlanilla && (
           <div className="mt-3 overflow-x-auto">
@@ -233,6 +250,7 @@ export function FormPartido({
                               .filter((j) => j.id === f.jugadorId || !elegidos.has(j.id))
                               .map((j) => (
                                 <option key={j.id} value={j.id}>
+                                  {marca(j.id)}
                                   {j.apellido}, {j.nombre}
                                 </option>
                               ))}

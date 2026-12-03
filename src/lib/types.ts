@@ -33,4 +33,5 @@ export interface Jugador {
   activo: boolean;
   uid?: string;
   equipoActual?: string | null; // id del equipo de su división en la temporada actual
+  aptoHasta?: string | null; // vencimiento del apto médico anual (AAAA-MM-DD)
 }

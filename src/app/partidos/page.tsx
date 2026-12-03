@@ -8,12 +8,14 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { useEquipos } from "@/components/equipos/useEquipos";
 import { Opcion } from "@/components/lesiones/FormLesion";
 import { BarraApp } from "@/components/navegacion/BarraApp";
+import { leerLesionesAbiertas } from "@/components/disponibilidad/datos";
 import { borrarPartido, guardarPartido, leerPartidos } from "@/components/partidos/datos";
 import { FormPartido } from "@/components/partidos/FormPartido";
 import { ItemPartido, PastillaResultado } from "@/components/partidos/ItemPartido";
 import { useConfirmar } from "@/components/ui/Confirmacion";
 import { DIVISIONES, nombreDivision, TEMPORADA_ACTUAL } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
+import { disponibilidadDe, type EstadoDisponibilidad } from "@/lib/disponibilidad";
 import { cargaPartidos, claveEquipo, resumenPorEquipo, type Partido } from "@/lib/partidos";
 import { fechaLocal } from "@/lib/presentismo";
 import type { Jugador } from "@/lib/types";
@@ -24,6 +26,7 @@ import type { Jugador } from "@/lib/types";
 interface Datos {
   partidos: Partido[];
   jugadores: Jugador[];
+  estados: Record<string, EstadoDisponibilidad>; // disponibilidad de hoy
 }
 
 export default function PartidosPage() {
@@ -61,16 +64,19 @@ export default function PartidosPage() {
     setDatos(null);
     setError(null);
     try {
-      const [partidos, js] = await Promise.all([
+      const [partidos, js, lesiones] = await Promise.all([
         leerPartidos([div]),
         getDocs(query(collection(getDb(), "jugadores"), where("divisionActual", "==", div))),
+        leerLesionesAbiertas([div]).catch(() => []),
       ]);
+      const jugadores = js.docs
+        .map((d) => ({ id: d.id, ...(d.data() as Omit<Jugador, "id">) }))
+        .filter((j) => j.activo !== false)
+        .sort((a, b) => `${a.apellido} ${a.nombre}`.localeCompare(`${b.apellido} ${b.nombre}`, "es"));
       setDatos({
         partidos,
-        jugadores: js.docs
-          .map((d) => ({ id: d.id, ...(d.data() as Omit<Jugador, "id">) }))
-          .filter((j) => j.activo !== false)
-          .sort((a, b) => `${a.apellido} ${a.nombre}`.localeCompare(`${b.apellido} ${b.nombre}`, "es")),
+        jugadores,
+        estados: Object.fromEntries(disponibilidadDe(jugadores, lesiones, fechaLocal()).map((f) => [f.jugadorId, f.estado])),
       });
     } catch (e) {
       setError((e as Error).message);
@@ -233,6 +239,7 @@ export default function PartidosPage() {
               partido={abierto === "nuevo" ? null : abierto}
               equipos={equipos}
               jugadores={datos.jugadores}
+              estados={datos.estados}
               onCancelar={() => setAbierto(null)}
               onGuardar={async (equipoId, d, planilla) => {
                 await guardarPartido({ id: abierto === "nuevo" ? null : abierto.id, divisionId: div, equipoId, datos: d, planilla, uid });
