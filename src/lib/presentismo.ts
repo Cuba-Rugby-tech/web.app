@@ -136,3 +136,25 @@ export function encuestaValida(e: Encuesta | null, hayPregunta: boolean): boolea
   if (!e || !OPCIONES_ENCUESTA.some((o) => o.estado === e.estado)) return false;
   return e.estado === "bien" ? !e.zona : !!e.zona && ZONAS_CUERPO.includes(e.zona);
 }
+
+// ---------- Lista: orden y filtros ----------
+
+export type Grupo = "forwards" | "backs";
+
+// Forwards: puestos 1 a 8 · Backs: 9 a 15 · sin puesto: null
+export function grupoDePuesto(numero: number | null | undefined): Grupo | null {
+  if (!numero) return null;
+  if (numero >= 1 && numero <= 8) return "forwards";
+  if (numero >= 9 && numero <= 15) return "backs";
+  return null;
+}
+
+// Primero los sin marcar, después ausentes / justificados y al final los presentes
+// (manteniendo el orden alfabético dentro de cada grupo)
+export function ordenarParaLista<T extends { id: string }>(jugadores: T[], asistencia: Asistencia): T[] {
+  const rango = (id: string) => {
+    const e = asistencia[id]?.estado;
+    return e === "presente" ? 2 : e ? 1 : 0;
+  };
+  return [...jugadores].sort((a, b) => rango(a.id) - rango(b.id));
+}

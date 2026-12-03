@@ -66,3 +66,21 @@ describe("presente por QR", () => {
     assert.equal(encuestaValida(null, false), true);
   });
 });
+
+import { grupoDePuesto, ordenarParaLista } from "../src/lib/presentismo.ts";
+
+describe("lista: orden y grupos", () => {
+  test("forwards 1-8, backs 9-15", () => {
+    assert.equal(grupoDePuesto(1), "forwards");
+    assert.equal(grupoDePuesto(8), "forwards");
+    assert.equal(grupoDePuesto(9), "backs");
+    assert.equal(grupoDePuesto(15), "backs");
+    assert.equal(grupoDePuesto(null), null);
+    assert.equal(grupoDePuesto(16), null);
+  });
+  test("sin marcar primero, presentes al final, orden estable", () => {
+    const js = ["a", "b", "c", "d"].map((id) => ({ id }));
+    const orden = ordenarParaLista(js, { a: { estado: "presente" }, c: { estado: "ausente" } }).map((j) => j.id);
+    assert.deepEqual(orden, ["b", "d", "c", "a"]);
+  });
+});
