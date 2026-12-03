@@ -1,4 +1,4 @@
-import { diasDe, ESTADOS, gravedad, textoContexto, textoTipo, textoZona, type EstadoLesion, type Gravedad, type Lesion } from "@/lib/lesiones";
+import { diasDe, ESTADOS, gravedadDe, superoEstimado, textoContexto, textoTipo, textoZona, type EstadoLesion, type Gravedad, type Lesion, vueltaEstimada } from "@/lib/lesiones";
 
 const COLOR_ESTADO: Record<EstadoLesion, string> = {
   avisada: "bg-acento/20 text-acento",
@@ -21,7 +21,9 @@ export function EstadoLesionBadge({ estado }: { estado: EstadoLesion }) {
 // Resumen de una lesión (lo usan la ficha, la página de Lesiones y "Mis lesiones")
 export function ItemLesion({ lesion, titulo }: { lesion: Lesion; titulo?: React.ReactNode }) {
   const dias = diasDe(lesion);
-  const g = dias === null ? null : gravedad(dias);
+  const g = gravedadDe(lesion);
+  const vuelta = lesion.estado === "activa" ? vueltaEstimada(lesion) : null;
+  const supero = superoEstimado(lesion);
   return (
     <div className="min-w-0">
       <div className="flex items-start justify-between gap-2">
@@ -37,7 +39,19 @@ export function ItemLesion({ lesion, titulo }: { lesion: Lesion; titulo?: React.
       </p>
       {dias !== null && g && (
         <p className="mt-0.5 text-sm">
-          <span className="text-texto">{dias} días</span> <span className={COLOR_GRAVEDAD[g]}>· {g}</span>
+          <span className="text-texto">
+            {dias}
+            {vuelta ? ` de ${lesion.diasEstimados}` : ""} días
+          </span>{" "}
+          <span className={COLOR_GRAVEDAD[g]}>· {g}</span>
+          {vuelta && (
+            <span className={supero ? "text-amber-300" : "text-suave"}>
+              {" "}
+              · {supero ? "superó lo estimado (vuelta aprox. " : "vuelve aprox. "}
+              {fechaCorta(vuelta)}
+              {supero ? ")" : ""}
+            </span>
+          )}
         </p>
       )}
       {lesion.comentario && <p className="mt-1 text-sm italic text-tenue">“{lesion.comentario}”</p>}

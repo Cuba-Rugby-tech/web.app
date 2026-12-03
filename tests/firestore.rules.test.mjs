@@ -658,6 +658,18 @@ describe("lesiones", () => {
     await assertSucceeds(updateDoc(doc(d, "lesiones", "l1"), { estado: "alta", fechaAlta: "2026-11-30", diasBaja: 10 }));
   });
 
+  test("tiempo estimado: staff lo carga y edita (1 a 365 días); el jugador no", async () => {
+    const d = db(STAFF);
+    await assertSucceeds(setDoc(doc(d, "lesiones", "l1"), deStaff({ diasEstimados: 21 })));
+    await assertFails(setDoc(doc(d, "lesiones", "l2"), deStaff({ diasEstimados: 0 })));
+    await assertFails(setDoc(doc(d, "lesiones", "l3"), deStaff({ diasEstimados: 400 })));
+    await assertFails(setDoc(doc(d, "lesiones", "l4"), deStaff({ diasEstimados: "21" })));
+    await assertSucceeds(updateDoc(doc(d, "lesiones", "l1"), { diasEstimados: 28 }));
+    await assertSucceeds(updateDoc(doc(d, "lesiones", "l1"), { diasEstimados: null }));
+    await assertFails(updateDoc(doc(d, "lesiones", "l1"), { diasEstimados: 2.5 }));
+    await assertFails(setDoc(doc(db(JUG), "lesiones", "l5"), aviso({ diasEstimados: 7 })));
+  });
+
   test("notas médicas: staff y médico las escriben junto con la lesión; el jugador no", async () => {
     const d = db(STAFF);
     const lote = writeBatch(d);

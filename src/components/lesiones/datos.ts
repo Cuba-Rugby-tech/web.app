@@ -70,6 +70,7 @@ export interface DatosLesion {
   tipo: TipoLesion | null;
   estado: EstadoLesion;
   fechaAlta: string | null;
+  diasEstimados: number | null;
   comentario: string | null;
 }
 
