@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
+import { Detalle, leerNombres, type FilaDetalle } from "@/components/inicio/Detalle";
 import { useResumen } from "@/components/inicio/useResumen";
 import { PanelLesiones } from "@/components/lesiones/PanelLesiones";
 import { nombreDivision, nombreVista, VISTAS } from "@/lib/estructura";
 import { diaISO, nombreDia } from "@/lib/horarios";
 import { OBJETIVO_ASISTENCIA, pct, sumar, UMBRAL_RIESGO, type Conteo } from "@/lib/kpis";
+import { OPCIONES_ENCUESTA, type EstadoEncuesta } from "@/lib/presentismo";
 import type { Perfil } from "@/lib/types";
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
@@ -41,20 +43,85 @@ function Variacion({ actual, anterior, sufijo = "" }: { actual: number | null; a
   );
 }
 
-function Kpi({ titulo, valor, color = "text-texto", detalle }: { titulo: string; valor: React.ReactNode; color?: string; detalle: React.ReactNode }) {
+// onVer: al tocar el número se abre el detalle (quiénes son)
+function Kpi({ titulo, valor, color = "text-texto", detalle, onVer }: { titulo: string; valor: React.ReactNode; color?: string; detalle: React.ReactNode; onVer?: () => void }) {
   return (
     <Tarjeta titulo={titulo}>
-      <p className={`titulo mt-2 text-4xl ${color}`}>{valor}</p>
+      {onVer ? (
+        <button type="button" onClick={onVer} className={`titulo mt-2 block text-4xl hover:underline ${color}`}>
+          {valor}
+        </button>
+      ) : (
+        <p className={`titulo mt-2 text-4xl ${color}`}>{valor}</p>
+      )}
       <p className="mt-1 text-sm text-suave">{detalle}</p>
+      {onVer && (
+        <button type="button" onClick={onVer} className="mt-1 text-xs text-acento hover:underline">
+          Ver quiénes →
+        </button>
+      )}
     </Tarjeta>
   );
 }
+
+// % en una pastilla: rojo < 50, ámbar < objetivo, verde desde el objetivo
+const Pastilla = ({ p, texto }: { p: number; texto: React.ReactNode }) => (
+  <span
+    className={`rounded-full px-2 py-0.5 ${p < 50 ? "bg-red-500/15 text-red-300" : p < OBJETIVO_ASISTENCIA ? "bg-amber-400/15 text-amber-200" : "bg-green-500/15 text-green-300"}`}
+  >
+    {texto}
+  </span>
+);
+
+const ORDEN_ENCUESTA: Record<EstadoEncuesta, number> = { noEstoy: 0, tocado: 1, bien: 2 };
 
 const textoPct = (c: Conteo) => (pct(c) === null ? "—" : `${pct(c)}%`);
 
 export function Tablero({ perfil, divisiones }: { perfil: Perfil; divisiones: string[] }) {
   const { resumen, error } = useResumen(divisiones);
   const [verTodos, setVerTodos] = useState(false);
+  const [detalle, setDetalle] = useState<{ titulo: string; subtitulo?: string; filas: FilaDetalle[] } | null>(null);
+  const [nombres, setNombres] = useState<Record<string, string> | null>(null);
+  const cerrar = useCallback(() => setDetalle(null), []);
+  const conDivision = divisiones.length > 1;
+  const clave = divisiones.join(",");
+
+  function abrir(titulo: string, filas: FilaDetalle[], subtitulo?: string) {
+    setDetalle({ titulo, filas, subtitulo });
+    if (!nombres) leerNombres(clave.split(",")).then(setNombres, () => setNombres({}));
+  }
+
+  // Asistencia del mes por jugador (de una vista o de todas)
+  function verMes(titulo: string, vista?: string[]) {
+    const xs = (resumen?.jugadoresMes ?? [])
+      .filter((x) => !vista || vista.includes(x.divisionId))
+      .sort((a, b) => a.porcentaje - b.porcentaje || b.sesiones - a.sesiones);
+    abrir(
+      titulo,
+      xs.map((x) => ({
+        jugadorId: x.jugadorId,
+        sub: conDivision ? nombreVista(x.divisionId) : undefined,
+        valor: <Pastilla p={x.porcentaje} texto={`${x.porcentaje}% · ${x.presentes}/${x.sesiones}`} />,
+      })),
+      `${xs.length} ${xs.length === 1 ? "jugador" : "jugadores"} con marcas este mes · del % más bajo al más alto`,
+    );
+  }
+
+  function verEncuesta(estado?: EstadoEncuesta) {
+    const xs = (resumen?.respuestas ?? [])
+      .filter((r) => !estado || r.estado === estado)
+      .sort((a, b) => ORDEN_ENCUESTA[a.estado] - ORDEN_ENCUESTA[b.estado]);
+    const op = (e: EstadoEncuesta) => OPCIONES_ENCUESTA.find((o) => o.estado === e);
+    abrir(
+      estado ? `${op(estado)?.emoji} ${op(estado)?.texto}` : "Estado del plantel",
+      xs.map((r) => ({
+        jugadorId: r.jugadorId,
+        sub: [r.zona, conDivision ? nombreVista(r.divisionId) : null].filter(Boolean).join(" · ") || undefined,
+        valor: `${op(r.estado)?.emoji} ${op(r.estado)?.texto}`,
+      })),
+      resumen?.encuesta ? `Encuesta del ${diaDe(resumen.encuesta.fecha)} ${fechaCorta(resumen.encuesta.fecha)} · ${xs.length} ${xs.length === 1 ? "respuesta" : "respuestas"}` : undefined,
+    );
+  }
   const alcance = divisiones.length === 1 ? nombreDivision(divisiones[0]) : "Todas las divisiones";
   // Asistencia por vista: Plantel y M22 en una sola barra (suma de las dos)
   const porVista = VISTAS.map((v) => {
@@ -85,6 +152,7 @@ export function Tablero({ perfil, divisiones }: { perfil: Perfil; divisiones: st
                 <Kpi
                   titulo="Asistencia del mes"
                   valor={textoPct(mes)}
+                  onVer={pct(mes) === null ? undefined : () => verMes(`Asistencia · ${MESES[mesNum - 1]}`)}
                   detalle={
                     pct(mes) === null ? (
                       "Todavía sin listas este mes"
@@ -104,6 +172,20 @@ export function Tablero({ perfil, divisiones }: { perfil: Perfil; divisiones: st
               valor={resumen.riesgo.length}
               color={resumen.riesgo.length ? "text-amber-300" : "text-green-300"}
               detalle={`< ${UMBRAL_RIESGO}% en las últimas 4 semanas`}
+              onVer={
+                resumen.riesgo.length
+                  ? () =>
+                      abrir(
+                        "Jugadores en riesgo",
+                        resumen.riesgo.map((r) => ({
+                          jugadorId: r.jugadorId,
+                          sub: `${conDivision ? `${nombreVista(r.divisionId)} · ` : ""}último presente: ${r.ultimoPresente ? fechaCorta(r.ultimoPresente) : "—"}`,
+                          valor: <Pastilla p={r.porcentaje} texto={`${r.porcentaje}% · ${r.presentes}/${r.sesiones}`} />,
+                        })),
+                        `< ${UMBRAL_RIESGO}% en las últimas 4 semanas`,
+                      )
+                  : undefined
+              }
             />
             <Kpi
               titulo="Listas pendientes"
@@ -116,6 +198,20 @@ export function Tablero({ perfil, divisiones }: { perfil: Perfil; divisiones: st
                 titulo="Presentes por QR"
                 valor={resumen.qr.presentes ? `${Math.round((resumen.qr.porQR / resumen.qr.presentes) * 100)}%` : "—"}
                 detalle={`${resumen.qr.porQR} de ${resumen.qr.presentes} presentes, últimos 7 días`}
+                onVer={
+                  resumen.qrJugadores.length
+                    ? () =>
+                        abrir(
+                          "Presentes por QR",
+                          resumen.qrJugadores.map((q) => ({
+                            jugadorId: q.jugadorId,
+                            sub: conDivision ? nombreVista(q.divisionId) : undefined,
+                            valor: <span className="text-suave">{q.porQR} de {q.presentes} por QR</span>,
+                          })),
+                          "Últimos 7 días · primero los que menos usan el QR",
+                        )
+                    : undefined
+                }
               />
             ) : (
               <Kpi titulo="Presentes por QR" valor="—" detalle="La división toma lista sin QR" />
@@ -129,7 +225,14 @@ export function Tablero({ perfil, divisiones }: { perfil: Perfil; divisiones: st
                 {porVista.map((d) => {
                   const p = pct(d.mes);
                   return (
-                    <li key={d.id} className="grid grid-cols-[64px_1fr_88px] items-center gap-3 text-sm" title={`${d.mes.presentes} presentes en ${d.mes.sesiones} marcas`}>
+                    <li key={d.id}>
+                      <button
+                        type="button"
+                        onClick={() => verMes(`${d.nombre} · ${MESES[mesNum - 1]}`, VISTAS.find((v) => v.id === d.id)?.divisiones)}
+                        disabled={p === null}
+                        className="grid w-full grid-cols-[64px_1fr_88px] items-center gap-3 rounded text-left text-sm enabled:hover:bg-superficie-alta"
+                        title={`${d.mes.presentes} presentes en ${d.mes.sesiones} marcas · tocá para ver quiénes`}
+                      >
                       <span className="text-texto">{d.nombre}</span>
                       <span className="relative h-3 rounded bg-superficie-alta">
                         <span className="absolute inset-y-0 left-0 rounded-r bg-acento" style={{ width: `${p ?? 0}%` }} />
@@ -138,11 +241,12 @@ export function Tablero({ perfil, divisiones }: { perfil: Perfil; divisiones: st
                       <span className="text-right text-suave">
                         {p === null ? "Sin datos" : `${p}%`} <Variacion actual={p} anterior={pct(d.anterior)} />
                       </span>
+                      </button>
                     </li>
                   );
                 })}
               </ul>
-              <p className="mt-3 text-xs text-tenue">La línea gris marca el objetivo ({OBJETIVO_ASISTENCIA}%).</p>
+              <p className="mt-3 text-xs text-tenue">La línea gris marca el objetivo ({OBJETIVO_ASISTENCIA}%). Tocá una división para ver quiénes.</p>
             </Tarjeta>
 
             {/* Encuesta */}
@@ -150,10 +254,28 @@ export function Tablero({ perfil, divisiones }: { perfil: Perfil; divisiones: st
               {resumen.encuesta ? (
                 <>
                   <div className="mt-3 grid grid-cols-3 gap-2 text-center text-sm">
-                    <div className="rounded-xl bg-superficie-alta p-3"><b className="titulo block text-2xl text-green-300">{resumen.encuesta.bien}</b>😀 Bien</div>
-                    <div className="rounded-xl bg-superficie-alta p-3"><b className="titulo block text-2xl text-amber-300">{resumen.encuesta.tocado}</b>😐 Tocado</div>
-                    <div className="rounded-xl bg-superficie-alta p-3"><b className="titulo block text-2xl text-red-300">{resumen.encuesta.noEstoy}</b>😣 No está</div>
+                    {(
+                      [
+                        ["bien", "text-green-300", "😀 Bien"],
+                        ["tocado", "text-amber-300", "😐 Tocado"],
+                        ["noEstoy", "text-red-300", "😣 No está"],
+                      ] as const
+                    ).map(([e, color, texto]) => (
+                      <button
+                        key={e}
+                        type="button"
+                        onClick={() => verEncuesta(e)}
+                        disabled={!resumen.encuesta?.[e]}
+                        className="rounded-xl bg-superficie-alta p-3 enabled:hover:ring-1 enabled:hover:ring-acento"
+                      >
+                        <b className={`titulo block text-2xl ${color}`}>{resumen.encuesta?.[e]}</b>
+                        {texto}
+                      </button>
+                    ))}
                   </div>
+                  <button type="button" onClick={() => verEncuesta()} className="mt-2 text-xs text-acento hover:underline">
+                    Ver quiénes →
+                  </button>
                   {resumen.encuesta.zonas.length > 0 && (
                     <p className="mt-4 text-sm text-suave">
                       Zonas más repetidas:
@@ -194,7 +316,11 @@ export function Tablero({ perfil, divisiones }: { perfil: Perfil; divisiones: st
                     <tbody>
                       {(verTodos ? resumen.riesgo : resumen.riesgo.slice(0, RIESGO_VISIBLE)).map((r) => (
                         <tr key={r.jugadorId} className="border-t border-borde">
-                          <td className="py-2 text-texto">{r.nombre}</td>
+                          <td className="py-2">
+                            <Link href={`/plantel/?jugador=${r.jugadorId}`} className="text-texto hover:underline">
+                              {r.nombre}
+                            </Link>
+                          </td>
                           {divisiones.length > 1 && <td className="py-2 text-suave">{nombreVista(r.divisionId)}</td>}
                           <td className="py-2 text-right">
                             <span className={`rounded-full px-2 py-0.5 text-xs ${r.porcentaje < 50 ? "bg-red-500/15 text-red-300" : "bg-amber-400/15 text-amber-200"}`}>
@@ -239,6 +365,8 @@ export function Tablero({ perfil, divisiones }: { perfil: Perfil; divisiones: st
               <p className="mt-3 text-xs text-tenue">Sin lista, la asistencia de ese día no cuenta.</p>
             </Tarjeta>
           </div>
+
+          {detalle && <Detalle {...detalle} nombres={nombres} onCerrar={cerrar} />}
 
           {/* Lesiones */}
           <h2 className="etiqueta mt-8 text-tenue">Lesiones</h2>

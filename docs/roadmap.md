@@ -103,6 +103,7 @@ Al ingresar, cada uno ve el resumen de lo que su perfil tiene habilitado: admin 
 - **Listas pendientes:** entrenamientos programados de la última semana sin lista.
 - **Presentes por QR** (últimos 7 días) y **estado del plantel** (última encuesta y zonas más repetidas).
 - **Lesiones** (staff, coordinación, admin y médico / kine): lesionados activos y avisos sin revisar; lesiones de la temporada por gravedad y contexto, días de baja promedio (de las dadas de alta) y zonas más frecuentes; lista de quiénes están lesionados. Al tocar cada número (activos, avisos, total, gravedad, contexto o zona) se abre el detalle con quiénes son. Se calcula en el navegador con las lesiones de la temporada y las abiertas (`resumenLesiones` en `src/lib/lesiones.ts`): son pocas, así que no se precalculan totales.
+- **Detalle ("Ver quiénes"):** al tocar asistencia del mes (o una división), jugadores en riesgo, presentes por QR o la encuesta, se abre un panel con los jugadores detrás del número; cada uno abre su ficha (`/plantel/?jugador=ID`). Los nombres se leen una sola vez, al abrir el primer detalle.
 - Constantes en `src/lib/kpis.ts`. Al sumar módulos (lesiones, tests, composición, partidos, GPS) se agregan sus tarjetas.
 
 ## Orden de implementación

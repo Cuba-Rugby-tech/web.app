@@ -2,7 +2,7 @@
 
 import { collection, getDocs, query, where } from "firebase/firestore";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useAuth } from "@/components/auth/AuthProvider";
 import { BarraApp } from "@/components/navegacion/BarraApp";
@@ -55,6 +55,15 @@ export default function PlantelPage() {
       )
       .catch(() => setError(true));
   }, [perfil, puedeVer]);
+
+  // ?jugador=ID (desde el Inicio): abre su ficha
+  const deLaUrl = useRef(false);
+  useEffect(() => {
+    if (!jugadores || deLaUrl.current) return;
+    deLaUrl.current = true;
+    const j = jugadores.find((x) => x.id === new URLSearchParams(window.location.search).get("jugador"));
+    if (j) setSeleccionado(j);
+  }, [jugadores]);
 
   const conteo = useMemo(() => contarPorDivision(jugadores ?? []), [jugadores]);
   const visibles = useMemo(

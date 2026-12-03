@@ -10,12 +10,14 @@ import { getDb } from "@/lib/firebase/client";
 import type { Horario } from "@/lib/horarios";
 import {
   asistenciaDelMes,
+  asistenciaJugadoresDelMes,
   DIAS_RIESGO,
   jugadoresEnRiesgo,
   listasPendientes,
   mesAnterior,
   resumenEncuesta,
   sesionesDeLosUltimosDias,
+  type AsistenciaJugadorMes,
   type Conteo,
   type EnRiesgo,
   type Pendiente,
@@ -31,6 +33,10 @@ export interface Resumen {
   pendientes: Pendiente[];
   qr: { porQR: number; presentes: number } | null; // últimos 7 días, divisiones con QR
   encuesta: ResumenEncuesta | null;
+  // Detalle (quiénes son) al tocar cada tarjeta
+  jugadoresMes: AsistenciaJugadorMes[];
+  qrJugadores: { jugadorId: string; divisionId: string; porQR: number; presentes: number }[];
+  respuestas: { jugadorId: string; divisionId: string; estado: EstadoEncuesta; zona?: string }[]; // de la última encuesta
 }
 
 const haceDias = (n: number, d = new Date()) => fechaLocal(new Date(d.getFullYear(), d.getMonth(), d.getDate() - n));
@@ -93,6 +99,7 @@ export function useResumen(divisionIds: string[]) {
             qr: usaQR(id, d.qr),
             mes: asistenciaDelMes(jugadores, mes),
             anterior: asistenciaDelMes(jugadores, mesAnterior(mes)),
+            jugadoresMes: asistenciaJugadoresDelMes(jugadores, mes, id),
             sesiones,
           };
         }),
@@ -112,19 +119,26 @@ export function useResumen(divisionIds: string[]) {
       const porId = new Map(tomadas.map((s) => [s.id, s]));
       let porQR = 0;
       let presentes = 0;
-      const respuestas: { fecha: string; estado: EstadoEncuesta; zona?: string }[] = [];
+      const respuestas: { fecha: string; jugadorId: string; divisionId: string; estado: EstadoEncuesta; zona?: string }[] = [];
+      const qrPor = new Map<string, { jugadorId: string; divisionId: string; porQR: number; presentes: number }>();
       await Promise.all(
         candidatas.map(async (c) => {
           const checkins = await leerCheckins(c.id, c.divisionId).catch(() => ({}));
-          for (const x of Object.values(checkins)) {
-            if (x.encuesta) respuestas.push({ fecha: c.fecha, estado: x.encuesta.estado, zona: x.encuesta.zona });
+          for (const [jid, x] of Object.entries(checkins)) {
+            if (x.encuesta) respuestas.push({ fecha: c.fecha, jugadorId: jid, divisionId: c.divisionId, estado: x.encuesta.estado, zona: x.encuesta.zona });
           }
           const validada = porId.get(c.id);
           if (!validada) return;
           for (const [jid, m] of Object.entries(validada.asistencia)) {
             if (m.estado !== "presente") continue;
             presentes++;
-            if (jid in checkins) porQR++;
+            const q = qrPor.get(jid) ?? { jugadorId: jid, divisionId: c.divisionId, porQR: 0, presentes: 0 };
+            q.presentes++;
+            if (jid in checkins) {
+              porQR++;
+              q.porQR++;
+            }
+            qrPor.set(jid, q);
           }
         }),
       );
@@ -139,6 +153,7 @@ export function useResumen(divisionIds: string[]) {
         ),
       );
 
+      const encuesta = resumenEncuesta(respuestas);
       if (!vigente) return;
       setResumen({
         mes,
@@ -150,7 +165,10 @@ export function useResumen(divisionIds: string[]) {
           ahora,
         ),
         qr: porDivision.some((d) => d.qr) ? { porQR, presentes } : null,
-        encuesta: resumenEncuesta(respuestas),
+        encuesta,
+        jugadoresMes: porDivision.flatMap((d) => d.jugadoresMes),
+        qrJugadores: [...qrPor.values()].sort((a, b) => a.porQR / a.presentes - b.porQR / b.presentes),
+        respuestas: encuesta ? respuestas.filter((r) => r.fecha === encuesta.fecha) : [],
       });
     })().catch((e) => vigente && setError((e as Error).message));
     return () => {
