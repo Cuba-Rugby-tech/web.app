@@ -276,7 +276,8 @@ service cloud.firestore {
           && request.resource.data.momento == request.time
           && sesionId == request.resource.data.divisionId + '_' + hoyArgentina() + '_'
                + request.resource.data.hora.replace(':', '-');
-        allow delete: if esAdmin();
+        // Quien valida la lista puede borrarlo (al desmarcar al jugador): se borra también la encuesta
+        allow delete: if tomaLista(resource.data.divisionId);
       }
     }
 
