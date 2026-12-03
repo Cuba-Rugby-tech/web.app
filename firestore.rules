@@ -214,7 +214,13 @@ service cloud.firestore {
             && request.resource.data.uid == request.auth.uid)
         || (puedeAsignarEquipo(resource.data.divisionActual)
             && soloCambia(['equipoActual'])
-            && equipoValido(request.resource.data.get('equipoActual', null), resource.data.divisionActual));
+            && equipoValido(request.resource.data.get('equipoActual', null), resource.data.divisionActual))
+        // Apto médico anual (vencimiento AAAA-MM-DD): médico / kine, coordinación y admin
+        || (veSalud()
+            && soloCambia(['aptoHasta', 'aptoActualizado', 'aptoPor'])
+            && (request.resource.data.get('aptoHasta', null) == null
+                || (request.resource.data.aptoHasta is string && request.resource.data.aptoHasta.size() == 10))
+            && request.resource.data.get('aptoPor', request.auth.uid) == request.auth.uid);
 
       // Datos sensibles
       match /privado/{docId} {
@@ -353,7 +359,8 @@ service cloud.firestore {
         && d.get('lado', null) in [null, 'izq', 'der', 'ambos']
         && (d.get('comentario', null) == null || (d.comentario is string && d.comentario.size() <= 500))
         && (d.get('diasEstimados', null) == null
-             || (d.diasEstimados is int && d.diasEstimados >= 1 && d.diasEstimados <= 365));
+             || (d.diasEstimados is int && d.diasEstimados >= 1 && d.diasEstimados <= 365))
+        && d.get('etapa', null) in [null, 'baja', 'recuperacion'];
     }
 
     // Lesión: id automático. Estados: avisada (por el jugador, falta revisar) · activa · alta.
@@ -364,7 +371,7 @@ service cloud.firestore {
       // Staff / médico: la registran ya revisada
       allow create: if gestionaLesion(request.resource.data.divisionId)
         && request.resource.data.keys().hasOnly(['jugadorId', 'divisionId', 'temporada', 'fecha', 'contexto',
-             'zona', 'lado', 'tipo', 'estado', 'fechaAlta', 'diasBaja', 'diasEstimados', 'comentario', 'origen',
+             'zona', 'lado', 'tipo', 'estado', 'fechaAlta', 'diasBaja', 'diasEstimados', 'etapa', 'comentario', 'origen',
              'creadaPor', 'creada', 'actualizada'])
         && request.resource.data.divisionId == divisionDe(request.resource.data.jugadorId)
         && request.resource.data.estado in ['activa', 'alta']
@@ -387,7 +394,7 @@ service cloud.firestore {
 
       allow update: if gestionaLesion(resource.data.divisionId)
         && soloCambia(['fecha', 'contexto', 'zona', 'lado', 'tipo', 'estado', 'fechaAlta', 'diasBaja',
-             'diasEstimados', 'comentario', 'actualizada', 'revisadaPor'])
+             'diasEstimados', 'etapa', 'comentario', 'actualizada', 'revisadaPor'])
         && request.resource.data.estado in ['activa', 'alta']
         && lesionValida(request.resource.data);
 

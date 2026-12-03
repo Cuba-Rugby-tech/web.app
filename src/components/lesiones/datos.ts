@@ -71,6 +71,7 @@ export interface DatosLesion {
   estado: EstadoLesion;
   fechaAlta: string | null;
   diasEstimados: number | null;
+  etapa: "baja" | "recuperacion" | null;
   comentario: string | null;
 }
 

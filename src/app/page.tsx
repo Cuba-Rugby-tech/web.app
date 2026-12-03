@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { Portada } from "@/components/inicio/Portada";
 import { AsistenciaDelJugador } from "@/components/presentismo/AsistenciaDelJugador";
+import { PanelDisponibilidad } from "@/components/disponibilidad/PanelDisponibilidad";
 import { Tablero } from "@/components/inicio/Tablero";
 import { PanelLesiones } from "@/components/lesiones/PanelLesiones";
 import { BarraApp } from "@/components/navegacion/BarraApp";
@@ -94,6 +95,13 @@ export default function Inicio() {
                 Jugadores
               </Link>
             </div>
+            {perfil.rol === "medico" && (
+              <>
+                <h2 className="etiqueta mt-8 text-tenue">Disponibilidad</h2>
+                <PanelDisponibilidad divisiones={DIVISIONES.map((d) => d.id)} />
+                <h2 className="etiqueta mt-8 text-tenue">Lesiones</h2>
+              </>
+            )}
             <PanelLesiones perfil={perfil} divisiones={DIVISIONES.map((d) => d.id)} />
           </>
         ) : divisiones.length === 0 ? (

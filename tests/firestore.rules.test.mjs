@@ -844,3 +844,25 @@ describe("calendario (días libres)", () => {
     for (const u of [JUG, MED, PF]) await assertFails(updateDoc(doc(db(u), "divisiones", "plantel"), { "diasLibres.2026-12-31": "" }));
   });
 });
+
+describe("disponibilidad y aptitud", () => {
+  test("apto anual: lo cargan médico, coordinación y admin; staff, PF y jugador no", async () => {
+    const ref = (u) => doc(db(u), "jugadores", "11111111");
+    await assertSucceeds(updateDoc(ref(MED), { aptoHasta: "2027-11-30", aptoPor: MED.uid }));
+    await assertSucceeds(updateDoc(ref(COORD), { aptoHasta: "2027-12-01", aptoPor: COORD.uid }));
+    await assertSucceeds(updateDoc(ref(MED), { aptoHasta: null, aptoPor: MED.uid }));
+    await assertFails(updateDoc(ref(MED), { aptoHasta: "2027", aptoPor: MED.uid }));
+    await assertFails(updateDoc(ref(MED), { aptoHasta: "2027-11-30", aptoPor: "otro" }));
+    await assertFails(updateDoc(ref(MED), { aptoHasta: "2027-11-30", divisionActual: "m19" }));
+    for (const u of [STAFF, PF, JUG]) await assertFails(updateDoc(ref(u), { aptoHasta: "2027-11-30", aptoPor: u.uid }));
+  });
+
+  test("etapa de la lesión: baja o recuperación", async () => {
+    const lesion = { jugadorId: "11111111", divisionId: "plantel", temporada: "2026", fecha: "2026-11-20", contexto: "partido",
+      zona: "Rodilla", estado: "activa", origen: "staff", creadaPor: STAFF.uid };
+    await assertSucceeds(setDoc(doc(db(STAFF), "lesiones", "l1"), { ...lesion, etapa: "baja" }));
+    await assertSucceeds(updateDoc(doc(db(MED), "lesiones", "l1"), { etapa: "recuperacion" }));
+    await assertFails(updateDoc(doc(db(MED), "lesiones", "l1"), { etapa: "otra" }));
+    await assertFails(updateDoc(doc(db(JUG), "lesiones", "l1"), { etapa: "baja" }));
+  });
+});
