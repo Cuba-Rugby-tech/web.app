@@ -21,15 +21,17 @@ export function Portada() {
       </header>
 
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center px-4 py-12 text-center sm:py-16">
+        <h1>
+          <Image src="/brand/rugby360-blanco.svg" alt="Rugby 360 · CUBA" width={320} height={247} priority />
+        </h1>
+        <p className="mt-2 text-lg font-semibold italic text-suave">La información también juega.</p>
         <Image
           src="/brand/cuba-escudo.png"
           alt="Escudo del Club Universitario de Buenos Aires"
-          width={120}
-          height={178}
-          priority
+          width={48}
+          height={71}
+          className="mt-6"
         />
-
-        <h1 className="titulo mt-6 text-5xl text-texto sm:text-6xl">Rugby CUBA</h1>
         <p className="etiqueta mt-3 text-acento">Departamento de Tecnología · Capitanía de Rugby</p>
 
         <p className="mt-6 max-w-xl text-base leading-relaxed text-suave">

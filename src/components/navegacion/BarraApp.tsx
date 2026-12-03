@@ -109,8 +109,8 @@ function Contenido({ perfil, ruta, expandida, onNavegar }: { perfil: Perfil | nu
   return (
     <div className="flex h-full flex-col">
       <Link href="/" onClick={onNavegar} className="flex h-16 items-center gap-3 px-5">
-        <Image src="/brand/cuba-escudo.png" alt="" width={22} height={33} />
-        <span className={`titulo whitespace-nowrap text-sm tracking-widest text-texto transition-opacity ${txt}`}>Rugby CUBA</span>
+        <Image src="/brand/r360-icono.svg" alt="" width={30} height={30} className="shrink-0" />
+        <span className={`titulo whitespace-nowrap text-sm tracking-widest text-texto transition-opacity ${txt}`}>R-360</span>
       </Link>
 
       <nav className="flex-1 overflow-y-auto overflow-x-hidden px-3 pb-4">
@@ -199,18 +199,18 @@ export function BarraApp() {
   return (
     <>
       {/* Computadora: barra lateral que se despliega al pasar el mouse */}
-      <aside className="barra-lateral group fixed inset-y-0 left-0 z-40 hidden w-[72px] border-r border-borde bg-[#030c1e]/90 backdrop-blur-md transition-[width] duration-200 hover:w-64 hover:shadow-2xl hover:shadow-black/50 lg:block">
+      <aside className="barra-lateral group fixed inset-y-0 left-0 z-40 hidden w-[72px] border-r border-borde bg-fondo/90 backdrop-blur-md transition-[width] duration-200 hover:w-64 hover:shadow-2xl hover:shadow-black/50 lg:block">
         <Contenido perfil={perfil} ruta={ruta} expandida={false} />
       </aside>
 
       {/* Celular: barra superior + menú desplegable */}
-      <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b-2 border-acento bg-[#030c1e]/80 px-4 backdrop-blur-md lg:hidden">
+      <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b-2 border-acento bg-fondo/80 px-4 backdrop-blur-md lg:hidden">
         <button onClick={() => setAbierta(true)} aria-label="Abrir menú" className="rounded-lg p-1.5 text-texto hover:bg-superficie-alta">
           <Svg icono="menu" className="h-6 w-6" />
         </button>
         <Link href="/" className="flex items-center gap-2">
-          <Image src="/brand/cuba-escudo.png" alt="" width={18} height={27} />
-          <span className="titulo text-sm tracking-widest text-texto">Rugby CUBA</span>
+          <Image src="/brand/r360-icono.svg" alt="" width={26} height={26} />
+          <span className="titulo text-sm tracking-widest text-texto">R-360</span>
         </Link>
       </header>
       {abierta && (

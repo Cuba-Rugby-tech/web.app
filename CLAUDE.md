@@ -27,11 +27,11 @@ Proyecto del departamento de Tecnología de la capitanía de Rugby del CUBA. Equ
 
 ### Marca
 
-Identidad, escudo y colores del club en `docs/marca.md`. Escudo (fondo transparente) en `public/brand/cuba-escudo.png`.
+La app se llama **R-360** (logo "RUGBY 360 · CUBA"). Identidad, logos, escudo y colores oficiales en `docs/marca.md`; archivos en `public/brand/`. Ícono R-360: `r360-icono.svg`. El escudo del club solo va en la Portada y en el cartel QR.
 
-**Tema visual "E2 · Azul profundo" (estilo deportivo)**, definido en `src/app/globals.css`:
+**Tema visual "R-360 · Negro" (estilo deportivo, colores oficiales: Pantone 300 `#0091FE` + negro + blanco)**, definido en `src/app/globals.css`:
 
-- Usar SIEMPRE los colores con nombre: `bg-fondo`, `bg-panel`, `bg-superficie` / `bg-superficie-alta` (tarjetas translúcidas), `border-borde`, `bg-acento` / `text-acento` (celeste, botones y activos), `text-texto`, `text-suave`, `text-tenue`. No usar grises sueltos (`neutral-*`) ni blanco/negro directos.
+- Usar SIEMPRE los colores con nombre: `bg-fondo`, `bg-panel`, `bg-superficie` / `bg-superficie-alta` (tarjetas translúcidas), `border-borde`, `bg-acento` / `text-acento` (azul Pantone 300, botones y activos), `text-texto`, `text-suave`, `text-tenue`. No usar grises sueltos (`neutral-*`) ni blanco/negro directos.
 - Botón principal: `bg-acento text-fondo`. Tarjetas: `rounded-2xl border border-borde bg-superficie`.
 - Títulos: clase `titulo` (mayúsculas, cursiva, peso fuerte). Etiquetas: `etiqueta`. Corte en ángulo: `corte-angulo`.
 - Confirmaciones: usar `useConfirmar()` de `src/components/ui/Confirmacion.tsx` (con `peligro: true` para acciones destructivas). Nunca `window.confirm` / `window.alert`.
