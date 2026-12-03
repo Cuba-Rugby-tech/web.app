@@ -7,6 +7,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { useEquipos } from "@/components/equipos/useEquipos";
 import { LesionesDelJugador } from "@/components/lesiones/LesionesDelJugador";
 import { AccesoJugador } from "@/components/plantel/AccesoJugador";
+import { TestsDelJugador } from "@/components/tests/TestsDelJugador";
 import { AsistenciaDelJugador } from "@/components/presentismo/AsistenciaDelJugador";
 import { nombreDivision } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
@@ -65,7 +66,8 @@ export function FichaJugador({ jugador, onCerrar }: { jugador: Jugador; onCerrar
     (async () => {
       try {
         const [priv, meds, temps] = await Promise.all([
-          getDoc(doc(db, "jugadores", jugador.id, "privado", "datos")),
+          // El preparador físico no ve los datos privados (contacto, obra social)
+          getDoc(doc(db, "jugadores", jugador.id, "privado", "datos")).catch(() => null),
           getDocs(collection(db, "jugadores", jugador.id, "mediciones")),
           getDocs(collection(db, "jugadores", jugador.id, "temporadas")),
         ]);
@@ -74,7 +76,7 @@ export function FichaJugador({ jugador, onCerrar }: { jugador: Jugador; onCerrar
           .sort((a, b) => (b.fecha?.toDate().getTime() ?? 0) - (a.fecha?.toDate().getTime() ?? 0));
         if (!vigente) return;
         setDetalle({
-          privado: priv.exists() ? (priv.data() as Privado) : null,
+          privado: priv?.exists() ? (priv.data() as Privado) : null,
           medicion: mediciones[0] ?? null,
           temporadas: temps.docs
             .map((d) => ({ anio: d.id, divisionId: String(d.data().divisionId ?? "") }))
@@ -132,21 +134,29 @@ export function FichaJugador({ jugador, onCerrar }: { jugador: Jugador; onCerrar
           <Dato etiqueta="Referee" valor={jugador.esReferee ? "Sí" : "No"} />
         </Seccion>
 
-        {/* El médico ve jugadores y lesiones, no el presentismo */}
-        {perfil && perfil.rol !== "medico" && (
+        {/* Médico y preparador físico no ven el presentismo */}
+        {perfil && perfil.rol !== "medico" && perfil.rol !== "preparador" && (
           <section className="mt-6">
             <h3 className="border-b border-borde pb-1 text-sm font-semibold text-acento">Asistencia</h3>
             <AsistenciaDelJugador jugadorId={jugador.id} compacta />
           </section>
         )}
 
-        {perfil && <LesionesDelJugador perfil={perfil} jugadorId={jugador.id} />}
+        {perfil && perfil.rol !== "preparador" && <LesionesDelJugador perfil={perfil} jugadorId={jugador.id} />}
+
+        {perfil && perfil.rol !== "medico" && (
+          <section className="mt-6">
+            <h3 className="border-b border-borde pb-1 text-sm font-semibold text-acento">Tests físicos</h3>
+            <TestsDelJugador jugadorId={jugador.id} divisionId={jugador.divisionActual} />
+          </section>
+        )}
 
         {error && <p className="mt-6 text-sm text-red-400">No se pudo cargar el resto de la ficha.</p>}
         {!detalle && !error && <p className="mt-6 text-sm text-tenue">Cargando…</p>}
 
         {detalle && (
           <>
+            {perfil?.rol !== "preparador" && (
             <Seccion titulo="Contacto y salud">
               <Dato etiqueta="Email" valor={p?.email} />
               <Dato etiqueta="Celular" valor={p?.celular} />
@@ -160,6 +170,7 @@ export function FichaJugador({ jugador, onCerrar }: { jugador: Jugador; onCerrar
               />
               <Dato etiqueta="Obra social" valor={[p?.obraSocial?.nombre, p?.obraSocial?.numero].filter(Boolean).join(" · ")} />
             </Seccion>
+            )}
 
             <Seccion titulo="Última medición">
               <Dato etiqueta="Peso" valor={m?.pesoKg ? `${m.pesoKg} kg` : null} />

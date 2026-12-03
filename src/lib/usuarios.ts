@@ -1,7 +1,7 @@
 // Utilidades puras de gestión de usuarios (testeables sin Firebase).
 import type { Rol } from "./types";
 
-export type RolAutorizable = "staff" | "medico" | "coordinacion";
+export type RolAutorizable = "staff" | "medico" | "preparador" | "coordinacion";
 
 export interface PersonaDirectorio {
   nombre: string;
@@ -76,7 +76,7 @@ export function pendientes(autorizaciones: Autorizacion[], usuarios: UsuarioList
   return autorizaciones.filter((a) => !conCuenta.has(a.email.toLowerCase()));
 }
 
-const ORDEN_ROL: Record<Rol, number> = { admin: 0, coordinacion: 1, medico: 2, staff: 3, jugador: 4 };
+const ORDEN_ROL: Record<Rol, number> = { admin: 0, coordinacion: 1, medico: 2, preparador: 3, staff: 4, jugador: 5 };
 
 export function ordenarUsuarios(usuarios: UsuarioListado[]): UsuarioListado[] {
   return [...usuarios].sort(
