@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { agruparPorEquipo, registrarCambio, resumenPuestos, SIN_EQUIPO, tipoPuesto } from "../src/lib/equipos.ts";
+import { agruparPorEquipo, nombreCompletoEquipo, registrarCambio, resumenPuestos, SIN_EQUIPO, tipoPuesto } from "../src/lib/equipos.ts";
 
 const j = (id, puestoNumero, equipoActual = null, puestoNombre = "") => ({
   id, tipoDocumento: "DNI", apellido: id, nombre: "X", fechaNac: "2000-01-01", puestoNumero, puestoNombre,
@@ -48,4 +48,11 @@ describe("cambios", () => {
     c = registrarCambio(c, j("C", 9), null);
     assert.equal(c.size, 0);
   });
+});
+
+test("nombreCompletoEquipo: División-Equipo; en Plantel solo el equipo", () => {
+  assert.equal(nombreCompletoEquipo("m22", "B"), "M22-B");
+  assert.equal(nombreCompletoEquipo("m19", "A"), "M19-A");
+  assert.equal(nombreCompletoEquipo("plantel", "Primera"), "Primera");
+  assert.equal(nombreCompletoEquipo("m22", "M22-B"), "M22-B"); // no repite la división
 });

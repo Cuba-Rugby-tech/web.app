@@ -131,7 +131,7 @@ export function FormPartido({
           <div className="flex flex-wrap gap-2">
             {equipos.map((e) => (
               <Opcion key={e.id} activo={equipoId === e.id} onClick={() => setEquipoId(e.id)}>
-                {e.nombre}
+                {e.nombreCompleto}
               </Opcion>
             ))}
           </div>

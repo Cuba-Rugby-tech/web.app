@@ -401,7 +401,7 @@ function Lista() {
           </Chip>
           {deDivision(sesion.divisionId).map((e) => (
             <Chip key={e.id} activo={equipo === e.id} onClick={() => setEquipo(e.id)}>
-              {e.nombre}
+              {e.nombreCompleto}
             </Chip>
           ))}
         </div>
