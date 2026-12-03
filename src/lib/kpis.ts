@@ -35,6 +35,23 @@ export function asistenciaDelMes(jugadores: TotalesJugadores | undefined, mes: s
   return c;
 }
 
+// Detalle del mes por jugador (solo los marcados), del % más bajo al más alto
+export interface AsistenciaJugadorMes extends Conteo {
+  jugadorId: string;
+  divisionId: string;
+  porcentaje: number;
+}
+
+export function asistenciaJugadoresDelMes(jugadores: TotalesJugadores | undefined, mes: string, divisionId: string): AsistenciaJugadorMes[] {
+  return Object.entries(jugadores ?? {})
+    .map(([jugadorId, j]) => {
+      const c = { sesiones: j.porMes?.[mes]?.sesiones ?? 0, presentes: j.porMes?.[mes]?.presentes ?? 0 };
+      return { jugadorId, divisionId, ...c, porcentaje: pct(c) ?? 0 };
+    })
+    .filter((x) => x.sesiones > 0)
+    .sort((a, b) => a.porcentaje - b.porcentaje || b.sesiones - a.sesiones);
+}
+
 export const sumar = (cs: Conteo[]): Conteo =>
   cs.reduce((a, c) => ({ sesiones: a.sesiones + c.sesiones, presentes: a.presentes + c.presentes }), { sesiones: 0, presentes: 0 });
 

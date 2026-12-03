@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { asistenciaDelMes, jugadoresEnRiesgo, listasPendientes, mesAnterior, pct, resumenEncuesta } from "../src/lib/kpis.ts";
+import { asistenciaDelMes, asistenciaJugadoresDelMes, jugadoresEnRiesgo, listasPendientes, mesAnterior, pct, resumenEncuesta } from "../src/lib/kpis.ts";
 
 describe("KPIs", () => {
   test("mes anterior", () => {
@@ -16,6 +16,8 @@ describe("KPIs", () => {
     assert.deepEqual(c, { sesiones: 8, presentes: 4 });
     assert.equal(pct(c), 50);
     assert.equal(pct({ sesiones: 0, presentes: 0 }), null);
+    const d = asistenciaJugadoresDelMes({ ...js, c: { porMes: { "2026-11": { sesiones: 1, presentes: 1 } } } }, "2026-12", "m15");
+    assert.deepEqual(d.map((x) => [x.jugadorId, x.porcentaje, x.divisionId]), [["b", 25, "m15"], ["a", 75, "m15"]]);
   });
 
   test("jugadores en riesgo: menos de 60% con al menos 2 sesiones", () => {
