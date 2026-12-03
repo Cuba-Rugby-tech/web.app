@@ -153,7 +153,7 @@ export default function PartidosPage() {
                 </Opcion>
                 {equipos.map((e) => (
                   <Opcion key={e.id} activo={equipo === e.id} onClick={() => setEquipo(e.id)}>
-                    {e.nombre}
+                    {e.nombreCompleto}
                   </Opcion>
                 ))}
               </div>

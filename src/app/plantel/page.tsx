@@ -183,7 +183,7 @@ export default function PlantelPage() {
                 <option value="">Todos los equipos</option>
                 {equiposDivision.map((e) => (
                   <option key={e.id} value={e.id}>
-                    {e.nombre}
+                    {e.nombreCompleto}
                   </option>
                 ))}
                 {equiposDivision.length > 0 && <option value="sin-equipo">Sin equipo asignado</option>}
