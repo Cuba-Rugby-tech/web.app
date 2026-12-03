@@ -186,3 +186,10 @@ Al ingresar, cada uno ve el resumen de lo que su perfil tiene habilitado: admin 
 - **Apto médico anual:** `jugadores/{id}.aptoHasta` (vencimiento). Lo cargan médico / kine, coordinación y admin desde la ficha. Vence pronto: 30 días. Sin cargar no bloquea (se muestra para completarlo).
 - **Dónde se ve:** ficha (estado y apto), lista de jugadores (semáforo y filtro), Inicio (% disponible, por estado, aptos por vencer y sin cargar, con detalle) y planilla de partidos por jugar (aviso de quién no puede competir). El jugador no ve nada nuevo.
 - **KPIs:** % del plantel disponible, cantidad por estado, aptos vencidos o por vencer.
+
+## Día de partido (definiciones)
+
+- **Objetivo:** armar la convocatoria y cargar el partido en vivo en R-360, para todas las divisiones. Reemplaza de a poco a la Ficha de Partido (Supabase, juveniles), de la que se toman las reglas que ya funcionan: modelo de eventos, minutos jugados y bonus URBA.
+- **PR A · Convocatoria y formación** (`/partidos/vivo/?id=…`, pensada para celular): cancha con las camisetas 1–15 y banco 16–23. Al tocar una camiseta se elige el jugador (primero los 🟢, después los del puesto). Lo que se arma es la planilla del partido. Se guarda campo por campo y en tiempo real: varias personas pueden editar a la vez. Avisa quién no puede competir.
+- **PR B · En vivo (próximo):** reloj (duración por defecto: 40' Plantel y M22, 35' juveniles), eventos propios y del rival en `partidos/{id}/eventos` (varias personas cargando a la vez), tarjetas, cambios, lesión; al cerrar completa resultado, planilla, minutos jugados y bonus URBA.
+- Los jugadores no ven nada; la convocatoria se comunica en persona (regla de oro).

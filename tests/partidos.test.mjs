@@ -80,3 +80,33 @@ describe("partidos", () => {
     assert.equal(statsJugador(ps, "otro").partidos, 0);
   });
 });
+
+describe("día de partido: formación", async () => {
+  const { asignarCamiseta, quitarDePlanilla, jugadorEnCamiseta, conteoPlanilla, duracionPorDefecto, FILAS_CANCHA } = await import("../src/lib/partidos.ts");
+
+  test("la cancha tiene las 15 posiciones una vez", () => {
+    assert.deepEqual(FILAS_CANCHA.flat().sort((a, b) => a - b), Array.from({ length: 15 }, (_, i) => i + 1));
+  });
+
+  test("asignar: nuevo, mover, intercambiar y reemplazar", () => {
+    let p = asignarCamiseta({}, "a", 10);
+    assert.deepEqual(p, { a: { camiseta: 10 } });
+    p = asignarCamiseta(p, "b", 9);
+    p = asignarCamiseta(p, "a", 9); // a tenía la 10: intercambian
+    assert.equal(jugadorEnCamiseta(p, 9), "a");
+    assert.equal(jugadorEnCamiseta(p, 10), "b");
+    p = asignarCamiseta(p, "c", 9); // c no tenía: a queda afuera
+    assert.equal(p.a, undefined);
+    assert.equal(jugadorEnCamiseta(p, 9), "c");
+    p = asignarCamiseta(p, "c", 20); // mover a una vacía
+    assert.equal(jugadorEnCamiseta(p, 9), null);
+    assert.deepEqual(conteoPlanilla(p), { titulares: 1, suplentes: 1 });
+    assert.deepEqual(quitarDePlanilla(p, "c"), { b: { camiseta: 10 } });
+  });
+
+  test("duración por defecto", () => {
+    assert.equal(duracionPorDefecto("plantel"), 40);
+    assert.equal(duracionPorDefecto("m22"), 40);
+    assert.equal(duracionPorDefecto("m17"), 35);
+  });
+});

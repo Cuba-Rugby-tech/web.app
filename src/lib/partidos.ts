@@ -193,3 +193,57 @@ export function statsJugador(partidos: Partido[], jugadorId: string): StatsJugad
   }
   return s;
 }
+
+// ---------- Día de partido: formación ----------
+
+export const NOMBRES_POSICION: Record<number, string> = {
+  1: "Pilar izq.",
+  2: "Hooker",
+  3: "Pilar der.",
+  4: "2ª línea",
+  5: "2ª línea",
+  6: "Ala",
+  7: "Ala",
+  8: "Octavo",
+  9: "Medio scrum",
+  10: "Apertura",
+  11: "Wing",
+  12: "Centro",
+  13: "Centro",
+  14: "Wing",
+  15: "Fullback",
+};
+
+// Filas de la cancha, de los forwards a los backs (vista desde atrás del equipo)
+export const FILAS_CANCHA: number[][] = [[1, 2, 3], [4, 5], [6, 8, 7], [9], [10], [12, 13], [11, 15, 14]];
+export const BANCO = [16, 17, 18, 19, 20, 21, 22, 23];
+
+// Pone al jugador con esa camiseta. Si la camiseta tenía otro jugador y el que entra ya tenía una,
+// intercambian; si no, el anterior queda afuera. Devuelve la planilla nueva (no modifica la original).
+export function asignarCamiseta(p: Planilla, jugadorId: string, camiseta: number): Planilla {
+  const nueva: Planilla = { ...p };
+  const anterior = Object.keys(p).find((jid) => p[jid].camiseta === camiseta && jid !== jugadorId);
+  const suCamiseta = p[jugadorId]?.camiseta;
+  if (anterior) {
+    if (suCamiseta) nueva[anterior] = { ...p[anterior], camiseta: suCamiseta };
+    else delete nueva[anterior];
+  }
+  nueva[jugadorId] = { ...(p[jugadorId] ?? {}), camiseta };
+  return nueva;
+}
+
+export function quitarDePlanilla(p: Planilla, jugadorId: string): Planilla {
+  const nueva: Planilla = { ...p };
+  delete nueva[jugadorId];
+  return nueva;
+}
+
+export const jugadorEnCamiseta = (p: Planilla = {}, camiseta: number) => Object.keys(p).find((jid) => p[jid].camiseta === camiseta) ?? null;
+
+export function conteoPlanilla(p: Planilla = {}) {
+  const ls = Object.values(p);
+  return { titulares: ls.filter((l) => l.camiseta <= TITULARES).length, suplentes: ls.filter((l) => l.camiseta > TITULARES).length };
+}
+
+// Duración de cada tiempo por defecto: Plantel y M22 40', juveniles 35'
+export const duracionPorDefecto = (divisionId: string) => (["plantel", "m22"].includes(divisionId) ? 40 : 35);
