@@ -46,6 +46,8 @@ const ICONO: Record<TipoEvento, string> = {
   lesion: "🩹",
 };
 
+const CLAVE_RELOJ = "r360-reloj";
+
 interface Pendiente {
   tipo: TipoEvento;
   sale?: string; // cambio: ya se eligió quién sale
@@ -70,6 +72,7 @@ export function EnVivo({
     partido.reloj?.duracion ?? duracionPorDefecto(partido.divisionId),
   );
   const [error, setError] = useState<string | null>(null);
+  const [verVa, setVerVa] = useState(true); // reloj grande: lo que va (true) o lo que falta
   const [lesion, setLesion] = useState<string | null>(null); // jugador con lesión recién marcada
 
   useEffect(
@@ -83,6 +86,11 @@ export function EnVivo({
   const r = partido.reloj ?? null;
   const { estado, periodo } = estadoReloj(r);
   useEffect(() => {
+    try {
+      if (localStorage.getItem(CLAVE_RELOJ) === "falta") setVerVa(false);
+    } catch {}
+  }, []);
+  useEffect(() => {
     if (estado !== "jugando") return;
     const t = setInterval(() => setAhora(Date.now()), 1000);
     return () => clearInterval(t);
@@ -94,7 +102,21 @@ export function EnVivo({
   const cancha = enCancha(planilla, eventos);
   const amarillas = amarillasActivas(eventos, juego.minuto);
   const cerrado = partido.estado === "jugado";
-  const pasado = r && estado === "jugando" && juego.ms > r.duracion * 60000;
+  // Reloj doble: lo que va y lo que falta. Tocándolo se elige cuál se ve grande (lo recuerda cada celular).
+  const totalMs = (r?.duracion ?? duracion) * 60000;
+  const pasado = estado !== "previa" && juego.ms > totalMs;
+  const va = estado === "previa" ? "--:--" : textoReloj(juego.ms);
+  const falta = pasado
+    ? `+${textoReloj(juego.ms - totalMs)}`
+    : `faltan ${textoReloj(totalMs - juego.ms)}`;
+  const grande = pasado || verVa ? va : textoReloj(totalMs - juego.ms);
+  const chico = pasado ? falta : verVa ? falta : `va ${va}`;
+  function invertirReloj() {
+    setVerVa(!verVa);
+    try {
+      localStorage.setItem(CLAVE_RELOJ, verVa ? "falta" : "va");
+    } catch {}
+  }
 
   async function hacer(f: () => Promise<unknown>) {
     setError(null);
@@ -251,14 +273,25 @@ export function EnVivo({
             <p className="truncate text-xs text-tenue">{nombrePropio}</p>
             <p className="titulo text-5xl text-texto">{m.propio}</p>
           </div>
-          <div>
+          <button
+            type="button"
+            onClick={invertirReloj}
+            aria-label="Cambiar reloj"
+            title="Tocá para ver grande lo que va o lo que falta"
+            className="rounded-xl px-2 py-1 hover:bg-superficie-alta"
+          >
             <p
-              className={`titulo text-2xl ${pasado ? "text-amber-300" : "text-acento"}`}
+              className={`titulo text-3xl ${pasado ? "text-amber-300" : "text-acento"}`}
             >
-              {estado === "previa" ? "--:--" : textoReloj(juego.ms)}
+              {grande}
+            </p>
+            <p
+              className={`text-xs ${pasado ? "text-amber-300" : "text-suave"}`}
+            >
+              {chico}
             </p>
             <p className="etiqueta text-xs text-tenue">{etiquetaPeriodo}</p>
-          </div>
+          </button>
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs text-tenue">{partido.rival}</p>
             <p className="titulo text-5xl text-texto">{m.rival}</p>
