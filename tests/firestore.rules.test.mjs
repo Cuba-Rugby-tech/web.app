@@ -488,6 +488,15 @@ describe("presente por QR", () => {
     await assertFails(setDoc(doc(db(JUG), "sesiones", ID, "checkins", "11111111"), checkin()));
   });
 
+  test("quien toma lista borra el presente por QR; el jugador y otro staff no", async () => {
+    const m19 = { uid: "u-staffm19c", email: "m19c@ejemplo.com" };
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "users", m19.uid), { email: m19.email, nombre: "S", rol: "staff", divisiones: ["m19"] }));
+    await setDoc(doc(db(JUG), "sesiones", ID, "checkins", "11111111"), checkin({ encuesta: { estado: "noEstoy", zona: "Rodilla" } }));
+    await assertFails(deleteDoc(doc(db(JUG), "sesiones", ID, "checkins", "11111111")));
+    await assertFails(deleteDoc(doc(db(m19), "sesiones", ID, "checkins", "11111111")));
+    await assertSucceeds(deleteDoc(doc(db(STAFF), "sesiones", ID, "checkins", "11111111")));
+  });
+
   test("staff de la división ve los presentes; otro staff no", async () => {
     await setDoc(doc(db(JUG), "sesiones", ID, "checkins", "11111111"), checkin());
     const q = (u) => getDocs(query(collection(db(u), "sesiones", ID, "checkins"), where("divisionId", "==", "plantel")));

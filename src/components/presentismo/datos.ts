@@ -1,5 +1,6 @@
 import {
   collection,
+  deleteDoc,
   deleteField,
   doc,
   getDoc,
@@ -131,6 +132,11 @@ export async function leerCheckins(sesionId: string, divisionId: string): Promis
     query(collection(getDb(), "sesiones", sesionId, "checkins"), where("divisionId", "==", divisionId)),
   );
   return Object.fromEntries(snap.docs.map((d) => [d.id, d.data() as Checkin]));
+}
+
+// Al desmarcar a un jugador que dio el presente por QR: se borra el presente y su encuesta
+export async function borrarCheckin(sesionId: string, jugadorId: string) {
+  await deleteDoc(doc(getDb(), "sesiones", sesionId, "checkins", jugadorId));
 }
 
 export async function leerMiCheckin(sesionId: string, jugadorId: string): Promise<Checkin | null> {

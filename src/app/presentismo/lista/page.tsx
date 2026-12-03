@@ -8,7 +8,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { useAuth } from "@/components/auth/AuthProvider";
 import { useEquipos } from "@/components/equipos/useEquipos";
 import { BarraApp } from "@/components/navegacion/BarraApp";
-import { guardarCambios, leerCheckins, leerSesion, type Checkin, type Sesion } from "@/components/presentismo/datos";
+import { borrarCheckin, guardarCambios, leerCheckins, leerSesion, type Checkin, type Sesion } from "@/components/presentismo/datos";
 import { useConfirmar } from "@/components/ui/Confirmacion";
 import { nombreDivision } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
@@ -214,6 +214,38 @@ function Lista() {
     return () => window.removeEventListener("beforeunload", aviso);
   }, [cambios.size]);
 
+  // Desmarcar a quien dio el presente por QR borra su check-in y su encuesta (con confirmación)
+  async function desmarcarConQR(j: Jugador) {
+    const c = checkins[j.id];
+    if (!c || !sesion) return;
+    const e = c.encuesta && OPCIONES_ENCUESTA.find((o) => o.estado === c.encuesta?.estado);
+    const hora = c.momento?.toDate().toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+    const ok = await confirmar({
+      titulo: "Borrar presente por QR",
+      mensaje: (
+        <p>
+          {j.nombre} dio el presente por QR{hora ? ` a las ${hora}` : ""}
+          {e ? ` (${e.emoji} ${e.texto}${c.encuesta?.zona ? ` · ${c.encuesta.zona}` : ""})` : ""}. ¿Borrar su presente y su
+          respuesta? Puede volver a darlo con el QR.
+        </p>
+      ),
+      confirmar: "Borrar",
+      peligro: true,
+    });
+    if (!ok) return;
+    try {
+      await borrarCheckin(sesion.id, j.id);
+      setCheckins((cs) => {
+        const sig = { ...cs };
+        delete sig[j.id];
+        return sig;
+      });
+      marcar(j.id, null);
+    } catch (err) {
+      setError(`No se pudo borrar el presente por QR: ${(err as Error).message}`);
+    }
+  }
+
   async function todosPresentes() {
     const sinMarcar = idsFiltro.filter((jid) => !actual[jid]);
     const conOtro = idsFiltro.filter((jid) => actual[jid] && actual[jid].estado !== "presente");
@@ -361,6 +393,7 @@ function Lista() {
                         <button
                           key={b.estado}
                           onClick={() => {
+                            if (on && checkins[j.id]) return desmarcarConQR(j);
                             if (on) marcar(j.id, null);
                             else marcar(j.id, { estado: b.estado, ...(b.estado === "justificado" && marca?.motivo ? { motivo: marca.motivo } : {}) });
                             setMotivoAbierto(b.estado === "justificado" && !on ? j.id : null);
