@@ -39,6 +39,17 @@ export async function leerLesiones(perfil: Perfil): Promise<Lesion[]> {
   return snap.docs.map((d) => aLesion(d.id, d.data()));
 }
 
+// Inicio: las de la temporada y las abiertas (aunque sean de otra temporada), sin repetir
+export async function leerLesionesInicio(perfil: Perfil): Promise<Lesion[]> {
+  const [temporada, abiertas] = await Promise.all([
+    getDocs(query(col(), where("temporada", "==", String(TEMPORADA_ACTUAL)), ...alcance(perfil))),
+    getDocs(query(col(), where("estado", "in", ["activa", "avisada"]), ...alcance(perfil))),
+  ]);
+  const por = new Map<string, Lesion>();
+  for (const d of [...temporada.docs, ...abiertas.docs]) por.set(d.id, aLesion(d.id, d.data()));
+  return [...por.values()];
+}
+
 export async function leerLesionesDeJugador(perfil: Perfil, jugadorId: string): Promise<Lesion[]> {
   const filtros = perfil.rol === "jugador" ? alcance(perfil) : [where("jugadorId", "==", jugadorId), ...alcance(perfil)];
   const snap = await getDocs(query(col(), ...filtros));

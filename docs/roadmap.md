@@ -102,6 +102,7 @@ Al ingresar, cada uno ve el resumen de lo que su perfil tiene habilitado: admin 
 - **Jugadores en riesgo:** menos del 60% en las últimas 4 semanas (mínimo 2 sesiones).
 - **Listas pendientes:** entrenamientos programados de la última semana sin lista.
 - **Presentes por QR** (últimos 7 días) y **estado del plantel** (última encuesta y zonas más repetidas).
+- **Lesiones** (staff, coordinación, admin y médico / kine): lesionados activos y avisos sin revisar; lesiones de la temporada por gravedad y contexto, días de baja promedio (de las dadas de alta) y zonas más frecuentes; lista de quiénes están lesionados. Se calcula en el navegador con las lesiones de la temporada y las abiertas (`resumenLesiones` en `src/lib/lesiones.ts`): son pocas, así que no se precalculan totales.
 - Constantes en `src/lib/kpis.ts`. Al sumar módulos (lesiones, tests, composición, partidos, GPS) se agregan sus tarjetas.
 
 ## Orden de implementación

@@ -6,6 +6,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { Portada } from "@/components/inicio/Portada";
 import { AsistenciaDelJugador } from "@/components/presentismo/AsistenciaDelJugador";
 import { Tablero } from "@/components/inicio/Tablero";
+import { PanelLesiones } from "@/components/lesiones/PanelLesiones";
 import { BarraApp } from "@/components/navegacion/BarraApp";
 import { DIVISIONES } from "@/lib/estructura";
 
@@ -93,6 +94,7 @@ export default function Inicio() {
                 Jugadores
               </Link>
             </div>
+            <PanelLesiones perfil={perfil} divisiones={DIVISIONES.map((d) => d.id)} />
           </>
         ) : divisiones.length === 0 ? (
           <p className="mt-6 rounded-xl bg-amber-400/10 p-4 text-amber-200">
