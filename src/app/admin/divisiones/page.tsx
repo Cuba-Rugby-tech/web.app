@@ -13,6 +13,7 @@ import {
 } from "@/components/divisiones/migrarEstructura";
 import { HorariosDeDivision } from "@/components/divisiones/HorariosDeDivision";
 import { QRDeDivision } from "@/components/divisiones/QRDeDivision";
+import { GenerarAsistenciaJugadores } from "@/components/presentismo/GenerarAsistenciaJugadores";
 import { useDivisiones } from "@/components/divisiones/useDivisiones";
 import { useEquipos, type Equipo } from "@/components/equipos/useEquipos";
 import { BarraApp } from "@/components/navegacion/BarraApp";
@@ -321,6 +322,7 @@ export default function DivisionesPage() {
               </section>
             ))}
 
+            {perfil?.rol === "admin" && <GenerarAsistenciaJugadores />}
             {perfil?.rol === "admin" && <Migracion />}
           </>
         )}

@@ -293,6 +293,20 @@ service cloud.firestore {
       allow delete: if esAdmin();
     }
 
+    // Totales de cada jugador (id = {temporada}_{jugadorId}): los lee el propio jugador sin ver los de otros.
+    // Los escribe quien toma lista, en la misma transacción que presentismoTotales.
+    match /presentismoJugador/{totalesId} {
+      allow read: if veTodo() || resource == null
+        || esElJugador(resource.data.jugadorId)
+        || esStaffDe(resource.data.divisionId);
+      allow create, update: if tomaLista(request.resource.data.divisionId)
+        && totalesId == request.resource.data.temporada + '_' + request.resource.data.jugadorId
+        && request.resource.data.keys().hasOnly(['jugadorId', 'divisionId', 'temporada',
+             'sesiones', 'presentes', 'justificados', 'porMes'])
+        && (resource == null || request.resource.data.jugadorId == resource.data.jugadorId);
+      allow delete: if esAdmin();
+    }
+
     // ---------- Registro de importaciones (auditoría) ----------
 
     match /importaciones/{importacionId} {
