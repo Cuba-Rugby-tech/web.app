@@ -52,6 +52,7 @@ export function FormLesion({
   lesion,
   notasIniciales = "",
   zonaInicial,
+  contextoInicial,
   onGuardar,
   onCancelar,
   onBorrar,
@@ -61,6 +62,7 @@ export function FormLesion({
   lesion?: Lesion;
   notasIniciales?: string;
   zonaInicial?: string;
+  contextoInicial?: Contexto;
   onGuardar: (datos: DatosLesion, notas: string) => Promise<void>;
   onCancelar: () => void;
   onBorrar?: () => Promise<void>;
@@ -69,7 +71,7 @@ export function FormLesion({
   const hoy = fechaLocal();
   const staff = modo === "staff";
   const [fecha, setFecha] = useState(lesion?.fecha ?? hoy);
-  const [contexto, setContexto] = useState<Contexto | null>(lesion?.contexto ?? null);
+  const [contexto, setContexto] = useState<Contexto | null>(lesion?.contexto ?? contextoInicial ?? null);
   const [zona, setZona] = useState(lesion?.zona ?? zonaInicial ?? "");
   const [lado, setLado] = useState<Lado | null>(lesion?.lado ?? null);
   const [tipo, setTipo] = useState<TipoLesion | null>(lesion?.tipo ?? null);

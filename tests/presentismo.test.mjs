@@ -11,7 +11,7 @@ describe("sesión", () => {
   test("totales: la justificada cuenta como ausencia", () =>
     assert.deepEqual(
       totalesSesion({ a: { estado: "presente" }, b: { estado: "ausente" }, c: { estado: "justificado", motivo: "Estudio" } }, ["a", "b", "c", "d"]),
-      { presentes: 1, ausentes: 2, justificados: 1, sinMarcar: 1 },
+      { presentes: 1, ausentes: 2, justificados: 1, lesionados: 0, sinMarcar: 1 },
     ));
 });
 
@@ -26,6 +26,18 @@ describe("totales del jugador", () => {
   });
   test("desmarcar resta la sesión", () => assert.deepEqual(deltaJugador("presente", undefined), { sesiones: -1, presentes: -1, justificados: 0 }));
   test("sin cambios", () => assert.ok(deltaVacio(deltaJugador("ausente", "ausente"))));
+  test("justificado por lesión: no cuenta", () => {
+    const lesion = { estado: "justificado", motivo: "Lesión", lesion: true };
+    assert.deepEqual(deltaJugador(undefined, lesion), { sesiones: 0, presentes: 0, justificados: 0 });
+    assert.deepEqual(deltaJugador({ estado: "ausente" }, lesion), { sesiones: -1, presentes: 0, justificados: 0 });
+    assert.deepEqual(deltaJugador(lesion, { estado: "justificado", motivo: "Lesión" }), { sesiones: 1, presentes: 0, justificados: 1 });
+    assert.deepEqual(deltaJugador(lesion, "presente"), { sesiones: 1, presentes: 1, justificados: 0 });
+    assert.ok(deltaVacio(deltaJugador(lesion, undefined)));
+    assert.deepEqual(
+      totalesSesion({ a: { estado: "presente" }, b: lesion, c: { estado: "justificado" } }, ["a", "b", "c"]),
+      { presentes: 1, ausentes: 1, justificados: 1, lesionados: 1, sinMarcar: 0 },
+    );
+  });
   test("%: presentes ÷ sesiones (la justificada es falta)", () => {
     assert.equal(porcentaje(9, 10), 90);
     assert.equal(porcentaje(0, 0), null);

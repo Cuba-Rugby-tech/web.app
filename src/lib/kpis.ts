@@ -2,7 +2,7 @@
 // Los datos salen de los totales precalculados (presentismoTotales) y de las sesiones recientes.
 
 import { entrenamientosDelDia, type Horario } from "./horarios.ts";
-import { fechaLocal, idSesion, type Asistencia, type EstadoEncuesta } from "./presentismo.ts";
+import { cuenta, fechaLocal, idSesion, type Asistencia, type EstadoEncuesta } from "./presentismo.ts";
 
 export const OBJETIVO_ASISTENCIA = 80; // % (línea de referencia en las barras)
 export const UMBRAL_RIESGO = 60; // % en las últimas 4 semanas
@@ -59,6 +59,7 @@ export function jugadoresEnRiesgo(sesiones: SesionResumen[], umbral = UMBRAL_RIE
   const por = new Map<string, EnRiesgo>();
   for (const s of sesiones) {
     for (const [jid, m] of Object.entries(s.asistencia ?? {})) {
+      if (!cuenta(m)) continue; // ausente por lesión: no cuenta
       const r = por.get(jid) ?? { jugadorId: jid, divisionId: s.divisionId, sesiones: 0, presentes: 0, porcentaje: 0, ultimoPresente: null };
       r.sesiones++;
       if (m.estado === "presente") {

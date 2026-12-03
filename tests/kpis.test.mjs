@@ -28,6 +28,18 @@ describe("KPIs", () => {
     assert.deepEqual(r.map((x) => [x.jugadorId, x.porcentaje, x.ultimoPresente]), [["b", 33, "2026-11-17"]]);
   });
 
+  test("riesgo: la ausencia por lesión no cuenta", () => {
+    const s = (fecha, asistencia) => ({ id: fecha, divisionId: "m15", fecha, hora: "19:00", asistencia, tomada: true });
+    const lesion = { estado: "justificado", motivo: "Lesión", lesion: true };
+    const r = jugadoresEnRiesgo([
+      s("2026-11-10", { a: { estado: "presente" } }),
+      s("2026-11-12", { a: lesion }),
+      s("2026-11-17", { a: lesion }),
+      s("2026-11-19", { a: { estado: "presente" } }),
+    ]);
+    assert.deepEqual(r, []); // 2 de 2 que cuentan
+  });
+
   test("listas pendientes: programadas, ya empezadas y sin lista", () => {
     // 2026-12-02 es miércoles
     const ahora = new Date(2026, 11, 2, 20, 0);

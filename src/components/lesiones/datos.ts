@@ -39,6 +39,12 @@ export async function leerLesiones(perfil: Perfil): Promise<Lesion[]> {
   return snap.docs.map((d) => aLesion(d.id, d.data()));
 }
 
+// Lesiones de una división (desde la lista de presentismo; las reglas exigen el filtro por división al staff)
+export async function leerLesionesDeDivision(divisionId: string): Promise<Lesion[]> {
+  const snap = await getDocs(query(col(), where("divisionId", "==", divisionId)));
+  return snap.docs.map((d) => aLesion(d.id, d.data()));
+}
+
 export async function leerLesionesDeJugador(perfil: Perfil, jugadorId: string): Promise<Lesion[]> {
   const filtros = perfil.rol === "jugador" ? alcance(perfil) : [where("jugadorId", "==", jugadorId), ...alcance(perfil)];
   const snap = await getDocs(query(col(), ...filtros));

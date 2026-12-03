@@ -86,7 +86,7 @@ export async function guardarCambios(
     const cambiosSesion: Record<string, unknown> = {};
     const jugadores: Record<string, unknown> = {};
     for (const [id, marca] of cambios) {
-      const d = deltaJugador(enBase[id]?.estado, marca?.estado);
+      const d = deltaJugador(enBase[id], marca ?? undefined);
       cambiosSesion[`asistencia.${id}`] = marca ?? deleteField();
       if (marca) enBase[id] = marca;
       else delete enBase[id];

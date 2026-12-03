@@ -8,14 +8,17 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { useAuth } from "@/components/auth/AuthProvider";
 import { useEquipos } from "@/components/equipos/useEquipos";
 import { BarraApp } from "@/components/navegacion/BarraApp";
+import { leerLesionesDeDivision } from "@/components/lesiones/datos";
 import { borrarCheckin, guardarCambios, leerCheckins, leerSesion, type Checkin, type Sesion } from "@/components/presentismo/datos";
 import { useConfirmar } from "@/components/ui/Confirmacion";
 import { nombreDivision } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { diaISO, nombreDia } from "@/lib/horarios";
+import { textoZona, type Lesion } from "@/lib/lesiones";
 import { filtrarJugadores, textoPuesto } from "@/lib/plantel";
 import {
   grupoDePuesto,
+  MOTIVO_LESION,
   OPCIONES_ENCUESTA,
   ordenarParaLista,
   totalesSesion,
@@ -27,6 +30,19 @@ import {
 import type { Jugador } from "@/lib/types";
 
 const DEMORA_GUARDADO_MS = 800;
+
+// Lesiones abiertas de la división por jugador (la activa antes que la avisada; la más reciente)
+async function leerLesionesAbiertas(divisionId: string): Promise<Map<string, Lesion>> {
+  const ls = await leerLesionesDeDivision(divisionId).catch(() => [] as Lesion[]);
+  const por = new Map<string, Lesion>();
+  for (const l of ls) {
+    if (l.estado === "alta") continue;
+    const otra = por.get(l.jugadorId);
+    const rango = (x: Lesion) => `${x.estado === "activa" ? 1 : 0}${x.fecha}`;
+    if (!otra || rango(l) > rango(otra)) por.set(l.jugadorId, l);
+  }
+  return por;
+}
 // Al marcar, el jugador baja en la lista un rato después (si se mueve al instante es fácil tocar al de abajo)
 const DEMORA_REORDEN_MS = 500;
 
@@ -72,6 +88,29 @@ function MarcaQR({ checkin }: { checkin: Checkin }) {
   );
 }
 
+// Lesión abierta (activa o avisada) de un jugador: 🩹 en la lista, abre la lesión en otra pestaña
+function MarcaLesion({ lesion }: { lesion: Lesion }) {
+  return (
+    <Link
+      href={`/lesiones/?lesion=${lesion.id}`}
+      target="_blank"
+      className="mt-1 inline-block rounded-full bg-red-500/15 px-2 py-0.5 text-xs text-red-300 hover:bg-red-500/25"
+    >
+      🩹 {lesion.estado === "avisada" ? "Avisó lesión" : "Lesionado"} · {textoZona(lesion)}
+    </Link>
+  );
+}
+
+// Encuesta 😐 / 😣: registrar la lesión con la zona que marcó (martes = post partido)
+function linkRegistrar(jugadorId: string, checkin: Checkin, fecha: string): string | null {
+  const e = checkin.encuesta;
+  if (!e || e.estado === "bien") return null;
+  const [a, m, d] = fecha.split("-").map(Number);
+  const contexto = diaISO(new Date(a, m - 1, d)) === 2 ? "partido" : "entrenamiento";
+  const p = new URLSearchParams({ jugador: jugadorId, contexto, ...(e.zona ? { zona: e.zona } : {}) });
+  return `/lesiones/?${p}`;
+}
+
 function Lista() {
   const params = useSearchParams();
   const id = params.get("s") ?? "";
@@ -88,6 +127,7 @@ function Lista() {
   const [error, setError] = useState<string | null>(null);
   const [motivoAbierto, setMotivoAbierto] = useState<string | null>(null);
   const [checkins, setCheckins] = useState<Record<string, Checkin>>({});
+  const [lesiones, setLesiones] = useState<Map<string, Lesion>>(new Map()); // jugadorId → lesión abierta
   const checkinsAplicados = useRef(false);
   const [grupo, setGrupo] = useState<Grupo | "">("");
   const [equipo, setEquipo] = useState("");
@@ -105,6 +145,7 @@ function Lista() {
         const snap = await getDocs(query(collection(getDb(), "jugadores"), where("divisionActual", "in", [s.divisionId])));
         setJugadores(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Jugador, "id">) })).filter((j) => j.activo !== false));
         setCheckins(await leerCheckins(s.id, s.divisionId).catch(() => ({})));
+        setLesiones(await leerLesionesAbiertas(s.divisionId));
       } catch (e) {
         setError((e as Error).message);
         setSesion(null);
@@ -318,6 +359,7 @@ function Lista() {
         <div className="rounded-xl border border-red-400/40 bg-red-500/10 p-2 text-center">
           <b className="titulo block text-2xl text-red-300">{totales.ausentes}</b>
           <span className="text-xs text-suave">Ausentes{totales.justificados ? ` (${totales.justificados} J)` : ""}</span>
+          {totales.lesionados > 0 && <span className="block text-xs text-tenue">+ {totales.lesionados} por lesión</span>}
         </div>
         <div className="rounded-xl border border-borde bg-superficie p-2 text-center">
           <b className="titulo block text-2xl text-texto">{totales.sinMarcar}</b>
@@ -376,6 +418,7 @@ function Lista() {
         <ul className="mt-3 space-y-2">
           {visibles.map((j) => {
             const marca = actual[j.id];
+            const registrar = checkins[j.id] && !lesiones.has(j.id) ? linkRegistrar(j.id, checkins[j.id], sesion.fecha) : null;
             return (
               <li key={j.id} className="rounded-2xl border border-borde bg-superficie p-3">
                 <div className="flex items-center gap-3">
@@ -385,6 +428,12 @@ function Lista() {
                     </p>
                     <p className="text-xs text-tenue">{textoPuesto(j)}</p>
                     {checkins[j.id] && <MarcaQR checkin={checkins[j.id]} />}
+                    {lesiones.get(j.id) && <MarcaLesion lesion={lesiones.get(j.id)!} />}
+                    {registrar && (
+                      <Link href={registrar} target="_blank" className="mt-1 inline-block text-xs text-acento underline">
+                        Registrar lesión
+                      </Link>
+                    )}
                   </div>
                   <div className="flex gap-1.5" role="group" aria-label={`Asistencia de ${j.apellido}`}>
                     {BOTONES.map((b) => {
@@ -395,7 +444,14 @@ function Lista() {
                           onClick={() => {
                             if (on && checkins[j.id]) return desmarcarConQR(j);
                             if (on) marcar(j.id, null);
-                            else marcar(j.id, { estado: b.estado, ...(b.estado === "justificado" && marca?.motivo ? { motivo: marca.motivo } : {}) });
+                            else if (b.estado === "justificado" && !marca?.motivo && lesiones.has(j.id))
+                              marcar(j.id, { estado: "justificado", motivo: MOTIVO_LESION, lesion: true }); // lesionado: J por lesión
+                            else
+                              marcar(j.id, {
+                                estado: b.estado,
+                                ...(b.estado === "justificado" && marca?.motivo ? { motivo: marca.motivo } : {}),
+                                ...(b.estado === "justificado" && marca?.lesion ? { lesion: true } : {}),
+                              });
                             setMotivoAbierto(b.estado === "justificado" && !on ? j.id : null);
                           }}
                           title={b.texto}
@@ -411,16 +467,36 @@ function Lista() {
                   </div>
                 </div>
                 {marca?.estado === "justificado" && (
-                  <input
-                    autoFocus={motivoAbierto === j.id}
-                    defaultValue={marca.motivo ?? ""}
-                    onBlur={(e) => {
-                      const motivo = e.target.value.trim();
-                      if (motivo !== (marca.motivo ?? "")) marcar(j.id, { estado: "justificado", ...(motivo ? { motivo } : {}) });
-                    }}
-                    placeholder="Motivo (opcional): lesión, estudio, trabajo…"
-                    className="mt-2 w-full rounded-lg border border-amber-300/40 px-2 py-1 text-sm"
-                  />
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <input
+                      key={marca.motivo ?? ""}
+                      autoFocus={motivoAbierto === j.id}
+                      defaultValue={marca.motivo ?? ""}
+                      onBlur={(e) => {
+                        const motivo = e.target.value.trim();
+                        if (motivo !== (marca.motivo ?? ""))
+                          marcar(j.id, { estado: "justificado", ...(motivo ? { motivo } : {}), ...(marca.lesion ? { lesion: true } : {}) });
+                      }}
+                      placeholder="Motivo (opcional): estudio, trabajo…"
+                      className="min-w-0 flex-1 rounded-lg border border-amber-300/40 px-2 py-1 text-sm"
+                    />
+                    <label className="flex items-center gap-1.5 text-xs text-suave">
+                      <input
+                        type="checkbox"
+                        checked={!!marca.lesion}
+                        onChange={(e) =>
+                          marcar(
+                            j.id,
+                            e.target.checked
+                              ? { estado: "justificado", motivo: marca.motivo || MOTIVO_LESION, lesion: true }
+                              : { estado: "justificado", ...(marca.motivo && marca.motivo !== MOTIVO_LESION ? { motivo: marca.motivo } : {}) },
+                          )
+                        }
+                        className="accent-acento"
+                      />
+                      Por lesión (no cuenta para el %)
+                    </label>
+                  </div>
                 )}
               </li>
             );
