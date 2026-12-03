@@ -1,0 +1,516 @@
+"use client";
+
+import { collection, getDocs, query, where } from "firebase/firestore";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+import { useAuth } from "@/components/auth/AuthProvider";
+import {
+  borrarEjercicio,
+  borrarRutina,
+  crearEjercicio,
+  guardarRutina,
+  leerEjercicios,
+  leerRutinas,
+} from "@/components/gimnasio/datos";
+import { FormRutina } from "@/components/gimnasio/FormRutina";
+import { Opcion } from "@/components/lesiones/FormLesion";
+import { BarraApp } from "@/components/navegacion/BarraApp";
+import {
+  leerTestsDivision,
+  type ResultadosJugador,
+} from "@/components/tests/datos";
+import { useConfirmar } from "@/components/ui/Confirmacion";
+import { DIVISIONES, nombreDivision, TEMPORADA_ACTUAL } from "@/lib/estructura";
+import { getDb } from "@/lib/firebase/client";
+import {
+  cargaGimnasio,
+  catalogo,
+  GRUPOS,
+  GRUPOS_RUTINA,
+  kgDesdePct,
+  textoLinea,
+  validarEjercicio,
+  type Ejercicio,
+  type Grupo,
+  type Rutina,
+  type TestRM,
+} from "@/lib/gimnasio";
+import { DIAS } from "@/lib/horarios";
+import { resumenTest, testPorId } from "@/lib/tests";
+import type { Jugador } from "@/lib/types";
+
+// Gimnasio · PR A: ejercicios y rutinas por división. Las arma el preparador físico (y coordinación / admin);
+// el staff de la división las consulta. Los jugadores no ven nada. Regla de oro: no se envía nada.
+
+interface Datos {
+  rutinas: Rutina[];
+  jugadores: Jugador[];
+  tests: Record<string, ResultadosJugador>;
+}
+
+export default function GimnasioPage() {
+  const sesion = useAuth();
+  const perfil =
+    sesion.estado === "conSesion" && sesion.perfil !== "cargando"
+      ? sesion.perfil
+      : null;
+  const uid = sesion.estado === "conSesion" ? sesion.user.uid : "";
+  const carga = cargaGimnasio(perfil);
+  const ve = carga || perfil?.rol === "staff";
+  const misDivisiones = useMemo(
+    () =>
+      perfil?.rol === "staff"
+        ? DIVISIONES.filter((d) => perfil.divisiones?.includes(d.id))
+        : DIVISIONES,
+    [perfil],
+  );
+  const confirmar = useConfirmar();
+
+  const [division, setDivision] = useState("");
+  const [propios, setPropios] = useState<Ejercicio[]>([]);
+  const [datos, setDatos] = useState<Datos | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [abierta, setAbierta] = useState<Rutina | "nueva" | null>(null);
+  const [verEjercicios, setVerEjercicios] = useState(false);
+  const [jugador, setJugador] = useState(""); // calcular kg para este jugador
+  const div = division || misDivisiones[0]?.id || "";
+  const ejercicios = useMemo(() => catalogo(propios), [propios]);
+  const ejercicio = (id: string) => ejercicios.find((e) => e.id === id);
+
+  const cargarEjercicios = useCallback(
+    () => leerEjercicios().then(setPropios),
+    [],
+  );
+
+  const cargar = useCallback(async () => {
+    if (!div) return;
+    setDatos(null);
+    setError(null);
+    try {
+      const [rutinas, js, tests] = await Promise.all([
+        leerRutinas(div),
+        getDocs(
+          query(
+            collection(getDb(), "jugadores"),
+            where("divisionActual", "==", div),
+          ),
+        ),
+        leerTestsDivision(div).catch(() => ({})),
+      ]);
+      const jugadores = js.docs
+        .map((d) => ({ id: d.id, ...(d.data() as Omit<Jugador, "id">) }))
+        .filter((j) => j.activo !== false)
+        .sort((a, b) =>
+          `${a.apellido} ${a.nombre}`.localeCompare(
+            `${b.apellido} ${b.nombre}`,
+            "es",
+          ),
+        );
+      setDatos({ rutinas, jugadores, tests });
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }, [div]);
+
+  useEffect(() => {
+    if (ve) cargarEjercicios().catch((e) => setError((e as Error).message));
+  }, [ve, cargarEjercicios]);
+  useEffect(() => {
+    if (ve) cargar();
+  }, [ve, cargar]);
+
+  // 1RM del jugador elegido para el test del ejercicio
+  function rm(test: TestRM | null | undefined): number | null {
+    if (!jugador || !test || !datos) return null;
+    const t = testPorId(test);
+    return t
+      ? (resumenTest(t, datos.tests[jugador]?.[test])?.ultimo.valor ?? null)
+      : null;
+  }
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      <BarraApp />
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="titulo text-4xl text-texto">Gimnasio</h1>
+            {div && (
+              <p className="etiqueta mt-1 text-acento">
+                {nombreDivision(div)} · Temporada {TEMPORADA_ACTUAL}
+              </p>
+            )}
+          </div>
+          {carga && datos && (
+            <div className="flex flex-wrap gap-2">
+              <button
+                onClick={() => setVerEjercicios(true)}
+                className="rounded-xl border border-borde px-4 py-2.5 text-sm text-suave hover:bg-superficie-alta"
+              >
+                Ejercicios
+              </button>
+              <button
+                onClick={() => setAbierta("nueva")}
+                className="etiqueta corte-angulo bg-acento px-5 py-2.5 text-fondo hover:bg-acento/90"
+              >
+                + Nueva rutina
+              </button>
+            </div>
+          )}
+        </div>
+
+        {sesion.estado === "cargando" ||
+        (sesion.estado === "conSesion" && sesion.perfil === "cargando") ? (
+          <p className="mt-6 text-tenue">Cargando…</p>
+        ) : !ve ? (
+          <p className="mt-6 rounded-xl bg-amber-400/10 p-4 text-amber-200">
+            Esta sección es para el preparador físico, el staff, coordinación y
+            admins.{" "}
+            <Link href="/cuenta/" className="underline">
+              Ir a Mi cuenta
+            </Link>
+          </p>
+        ) : !div ? (
+          <p className="mt-6 rounded-xl bg-amber-400/10 p-4 text-amber-200">
+            Todavía no tenés divisiones asignadas.
+          </p>
+        ) : (
+          <>
+            {misDivisiones.length > 1 && (
+              <div className="mt-6 flex flex-wrap gap-2">
+                {misDivisiones.map((d) => (
+                  <Opcion
+                    key={d.id}
+                    activo={div === d.id}
+                    onClick={() => {
+                      setDivision(d.id);
+                      setJugador("");
+                    }}
+                  >
+                    {d.nombre}
+                  </Opcion>
+                ))}
+              </div>
+            )}
+
+            {error ? (
+              <p className="mt-6 rounded-xl bg-red-500/15 p-4 text-sm text-red-300">
+                No se pudo cargar ({error}).
+              </p>
+            ) : !datos ? (
+              <p className="mt-6 text-tenue">Cargando…</p>
+            ) : datos.rutinas.length === 0 ? (
+              <p className="mt-6 text-sm text-suave">
+                Todavía no hay rutinas para {nombreDivision(div)}.
+                {carga && " Armá la primera con “+ Nueva rutina”."}
+              </p>
+            ) : (
+              <>
+                <label className="mt-6 flex flex-wrap items-center gap-2 text-sm text-suave">
+                  Calcular los kg para
+                  <select
+                    value={jugador}
+                    onChange={(e) => setJugador(e.target.value)}
+                    aria-label="Calcular los kg para"
+                    className="rounded-lg border border-borde bg-superficie px-2 py-1.5 text-sm text-texto [color-scheme:dark]"
+                  >
+                    <option value="">— elegí un jugador —</option>
+                    {datos.jugadores.map((j) => (
+                      <option key={j.id} value={j.id}>
+                        {j.apellido}, {j.nombre}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  {datos.rutinas.map((r) => (
+                    <section
+                      key={r.id}
+                      className="rounded-2xl border border-borde bg-superficie p-4"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h2 className="titulo truncate text-xl text-texto">
+                            {r.nombre}
+                          </h2>
+                          <p className="text-xs text-suave">
+                            {GRUPOS_RUTINA.find((g) => g.id === r.grupo)?.texto}
+                            {r.dias.length > 0 &&
+                              ` · ${r.dias.map((d) => DIAS[d - 1].slice(0, 3)).join(", ")}`}
+                          </p>
+                        </div>
+                        {carga && (
+                          <button
+                            onClick={() => setAbierta(r)}
+                            className="shrink-0 text-sm text-acento hover:underline"
+                          >
+                            Editar
+                          </button>
+                        )}
+                      </div>
+                      <ol className="mt-3 space-y-1.5 text-sm">
+                        {r.ejercicios.map((l, i) => {
+                          const e = ejercicio(l.ejercicioId);
+                          const base = l.pct != null ? rm(e?.test) : null;
+                          return (
+                            <li
+                              key={i}
+                              className="flex items-baseline justify-between gap-3 border-t border-borde pt-1.5 first:border-t-0 first:pt-0"
+                            >
+                              <span className="min-w-0 truncate text-texto">
+                                {e?.nombre ?? "Ejercicio borrado"}
+                              </span>
+                              <span className="shrink-0 text-right text-suave">
+                                {textoLinea(l)}
+                                {l.pct != null && jugador && (
+                                  <span
+                                    className={`block text-xs ${base ? "text-acento" : "text-tenue"}`}
+                                  >
+                                    {base
+                                      ? `→ ${kgDesdePct(l.pct, base).toLocaleString("es-AR")} kg`
+                                      : "sin 1RM cargado"}
+                                  </span>
+                                )}
+                              </span>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    </section>
+                  ))}
+                </div>
+              </>
+            )}
+          </>
+        )}
+      </main>
+
+      {abierta && (
+        <div
+          className="fixed inset-0 z-40 flex justify-end"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Rutina"
+        >
+          <button
+            aria-label="Cerrar"
+            onClick={() => setAbierta(null)}
+            className="absolute inset-0 bg-black/60"
+          />
+          <aside className="relative h-full w-full max-w-2xl overflow-y-auto bg-panel px-6 pt-6 shadow-xl">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 className="titulo text-2xl text-texto">
+                  {abierta === "nueva" ? "Nueva rutina" : abierta.nombre}
+                </h2>
+                <p className="text-sm text-acento">{nombreDivision(div)}</p>
+              </div>
+              <button
+                onClick={() => setAbierta(null)}
+                className="rounded-xl px-2 py-1 text-xl text-tenue hover:bg-superficie-alta"
+                aria-label="Cerrar"
+              >
+                ×
+              </button>
+            </div>
+            <FormRutina
+              key={abierta === "nueva" ? "nueva" : abierta.id}
+              rutina={abierta === "nueva" ? null : abierta}
+              ejercicios={ejercicios}
+              onCancelar={() => setAbierta(null)}
+              onGuardar={async (d) => {
+                await guardarRutina(
+                  abierta === "nueva" ? null : abierta.id,
+                  div,
+                  d,
+                  uid,
+                );
+                setAbierta(null);
+                cargar();
+              }}
+              onBorrar={
+                abierta === "nueva"
+                  ? undefined
+                  : async () => {
+                      const ok = await confirmar({
+                        titulo: "Borrar rutina",
+                        mensaje: <p>Se borra la rutina “{abierta.nombre}”.</p>,
+                        confirmar: "Borrar",
+                        peligro: true,
+                      });
+                      if (!ok) return;
+                      await borrarRutina(abierta.id);
+                      setAbierta(null);
+                      cargar();
+                    }
+              }
+            />
+          </aside>
+        </div>
+      )}
+
+      {verEjercicios && (
+        <Ejercicios
+          ejercicios={ejercicios}
+          onCerrar={() => setVerEjercicios(false)}
+          onCrear={async (nombre, grupo, test) => {
+            await crearEjercicio(nombre, grupo, test, uid);
+            await cargarEjercicios();
+          }}
+          onBorrar={async (e) => {
+            const ok = await confirmar({
+              titulo: "Borrar ejercicio",
+              mensaje: (
+                <p>
+                  Se borra “{e.nombre}”. Las rutinas que lo usan lo van a
+                  mostrar como “Ejercicio borrado”.
+                </p>
+              ),
+              confirmar: "Borrar",
+              peligro: true,
+            });
+            if (!ok) return;
+            await borrarEjercicio(e.id);
+            await cargarEjercicios();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function Ejercicios({
+  ejercicios,
+  onCerrar,
+  onCrear,
+  onBorrar,
+}: {
+  ejercicios: Ejercicio[];
+  onCerrar: () => void;
+  onCrear: (nombre: string, grupo: Grupo, test: TestRM | null) => Promise<void>;
+  onBorrar: (e: Ejercicio) => Promise<void>;
+}) {
+  const [nombre, setNombre] = useState("");
+  const [grupo, setGrupo] = useState<Grupo>("piernas");
+  const [test, setTest] = useState<TestRM | "">("");
+  const [error, setError] = useState<string | null>(null);
+
+  async function crear() {
+    const e = validarEjercicio(nombre, ejercicios);
+    if (e) return setError(e);
+    setError(null);
+    try {
+      await onCrear(nombre, grupo, test || null);
+      setNombre("");
+      setTest("");
+    } catch (x) {
+      setError(`No se pudo guardar: ${(x as Error).message}`);
+    }
+  }
+
+  const campo =
+    "rounded-lg border border-borde bg-superficie px-2 py-1.5 text-sm text-texto [color-scheme:dark]";
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Ejercicios"
+    >
+      <button
+        aria-label="Cerrar"
+        onClick={onCerrar}
+        className="absolute inset-0 bg-black/60"
+      />
+      <div className="relative flex max-h-[85vh] w-full max-w-md flex-col rounded-t-2xl border border-borde bg-panel p-4 sm:rounded-2xl">
+        <div className="flex items-start justify-between">
+          <h2 className="titulo text-2xl text-texto">Ejercicios</h2>
+          <button
+            onClick={onCerrar}
+            aria-label="Cerrar"
+            className="rounded-lg px-2 text-2xl text-suave hover:bg-superficie-alta"
+          >
+            ×
+          </button>
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <input
+            value={nombre}
+            onChange={(e) => setNombre(e.target.value)}
+            placeholder="Nuevo ejercicio"
+            maxLength={40}
+            aria-label="Nombre del ejercicio"
+            className={`min-w-0 flex-1 ${campo}`}
+          />
+          <select
+            value={grupo}
+            onChange={(e) => setGrupo(e.target.value as Grupo)}
+            aria-label="Grupo"
+            className={campo}
+          >
+            {GRUPOS.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.texto}
+              </option>
+            ))}
+          </select>
+          <select
+            value={test}
+            onChange={(e) => setTest(e.target.value as TestRM | "")}
+            aria-label="1RM para el %"
+            className={campo}
+            title="Si la carga en % se calcula con el 1RM de un test"
+          >
+            <option value="">Sin % del 1RM</option>
+            <option value="sentadilla">% del 1RM de Sentadilla</option>
+            <option value="banca">% del 1RM de Press de banca</option>
+          </select>
+          <button
+            onClick={crear}
+            className="rounded-lg bg-acento px-3 py-1.5 text-sm text-fondo"
+          >
+            Agregar
+          </button>
+        </div>
+        {error && <p className="mt-2 text-sm text-red-300">{error}</p>}
+        <ul className="mt-3 overflow-y-auto">
+          {GRUPOS.map((g) => {
+            const es = ejercicios.filter((e) => e.grupo === g.id);
+            if (!es.length) return null;
+            return (
+              <li key={g.id} className="mt-2">
+                <p className="etiqueta text-xs text-tenue">{g.texto}</p>
+                <ul>
+                  {es.map((e) => (
+                    <li
+                      key={e.id}
+                      className="flex items-center justify-between border-t border-borde py-1.5 text-sm first:border-t-0"
+                    >
+                      <span className="text-texto">
+                        {e.nombre}
+                        {e.test && (
+                          <span className="ml-2 text-xs text-tenue">% 1RM</span>
+                        )}
+                      </span>
+                      {!e.base && (
+                        <button
+                          onClick={() => onBorrar(e)}
+                          aria-label={`Borrar ${e.nombre}`}
+                          className="px-1 text-tenue hover:text-red-300"
+                        >
+                          ×
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </div>
+  );
+}

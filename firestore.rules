@@ -469,6 +469,50 @@ service cloud.firestore {
         && request.resource.data.valores is map;
     }
 
+    // ---------- Gimnasio ----------
+    // Ejercicios y rutinas: los arman el preparador físico, coordinación y admin; el staff los consulta.
+    // Los jugadores no ven nada (por ahora).
+
+    function veGimnasio() {
+      return cargaTests() || rol() == 'staff';
+    }
+
+    // Ejercicios propios (los del catálogo fijo están en el código). Se crean y se borran; no se editan.
+    match /gimnasioEjercicios/{ejercicioId} {
+      allow read: if veGimnasio();
+      allow create: if cargaTests()
+        && request.resource.data.keys().hasOnly(['nombre', 'grupo', 'test', 'creado', 'creadoPor'])
+        && request.resource.data.nombre is string
+        && request.resource.data.nombre.size() > 0 && request.resource.data.nombre.size() <= 40
+        && request.resource.data.grupo in ['piernas', 'empuje', 'traccion', 'potencia', 'core', 'otro']
+        && request.resource.data.get('test', null) in [null, 'sentadilla', 'banca']
+        && request.resource.data.creadoPor == request.auth.uid;
+      allow delete: if cargaTests();
+    }
+
+    function rutinaValida(d) {
+      return d.nombre is string && d.nombre.size() > 0 && d.nombre.size() <= 40
+        && d.grupo in ['todos', 'forwards', 'backs']
+        && d.dias is list && d.dias.size() <= 7
+        && d.ejercicios is list && d.ejercicios.size() > 0 && d.ejercicios.size() <= 15
+        && d.temporada == temporadaActual();
+    }
+
+    match /gimnasioRutinas/{rutinaId} {
+      allow read: if cargaTests() || esStaffDe(resource.data.divisionId);
+      allow create: if cargaTests()
+        && request.resource.data.keys().hasOnly(['divisionId', 'temporada', 'nombre', 'grupo', 'dias', 'ejercicios',
+             'actualizada', 'actualizadaPor'])
+        && request.resource.data.divisionId in ['plantel', 'm22', 'm19', 'm17', 'm16', 'm15']
+        && rutinaValida(request.resource.data)
+        && request.resource.data.actualizadaPor == request.auth.uid;
+      allow update: if cargaTests()
+        && soloCambia(['nombre', 'grupo', 'dias', 'ejercicios', 'actualizada', 'actualizadaPor'])
+        && rutinaValida(request.resource.data)
+        && request.resource.data.actualizadaPor == request.auth.uid;
+      allow delete: if cargaTests();
+    }
+
     // ---------- Partidos ----------
 
     function textoOpcional(v, max) {
