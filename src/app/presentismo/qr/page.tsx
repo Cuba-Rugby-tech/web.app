@@ -228,7 +228,7 @@ export default function DarPresentePage() {
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-md flex-col px-4 py-8">
       <div className="flex items-center gap-3">
-        <Image src="/brand/cuba-escudo.png" alt="Escudo CUBA" width={36} height={53} />
+        <Image src="/brand/r360-icono.svg" alt="R-360" width={40} height={40} />
         <h1 className="titulo text-3xl text-texto">Dar el presente</h1>
       </div>
       {contenido}

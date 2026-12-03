@@ -10,7 +10,7 @@ import { BarraApp } from "@/components/navegacion/BarraApp";
 
 // Cartel para imprimir y pegar en el vestuario. Un solo QR para todas las divisiones:
 // la app sabe la división de cada jugador. Usa los colores del tema (fondo / texto) para el código.
-const COLOR_OSCURO = "#071a3d"; // = --color-fondo
+const COLOR_OSCURO = "#000000"; // = --color-fondo
 const COLOR_CLARO = "#ffffff";
 const URL_PRODUCCION = "https://cuba-rugby.web.app";
 
@@ -61,9 +61,12 @@ export default function CartelPage() {
             </button>
 
             <article className="mt-6 flex flex-col items-center rounded-2xl bg-texto p-8 text-center text-fondo print:mt-0 print:rounded-none">
-              <Image src="/brand/cuba-escudo.png" alt="Escudo CUBA" width={80} height={118} />
+              <div className="flex items-center gap-6">
+                <Image src="/brand/cuba-escudo.png" alt="Escudo CUBA" width={64} height={95} />
+                <Image src="/brand/rugby360-negro.svg" alt="Rugby 360 · CUBA" width={160} height={124} />
+              </div>
               <h2 className="titulo mt-4 text-5xl">Presentismo</h2>
-              <p className="etiqueta mt-2">Rugby CUBA</p>
+              <p className="etiqueta mt-2">R-360 · Rugby CUBA</p>
               {imagen ? (
                 // eslint-disable-next-line @next/next/no-img-element -- imagen generada en el navegador (data URL)
                 <img src={imagen} alt="Código QR para dar el presente" className="mt-6 w-full max-w-sm" />

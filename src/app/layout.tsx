@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Rugby CUBA · Tecnología",
+  title: "R-360 · Rugby CUBA",
   description:
     "Herramientas del Departamento de Tecnología de la Capitanía de Rugby del Club Universitario de Buenos Aires.",
 };

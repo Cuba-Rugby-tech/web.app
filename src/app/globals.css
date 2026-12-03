@@ -1,27 +1,26 @@
 @import "tailwindcss";
 
 /*
- * Tema "E2 · Azul profundo" (estilo deportivo).
+ * Tema "R-360 · Negro" (estilo deportivo).
  * Usar SIEMPRE estos colores con nombre en lugar de grises o blancos sueltos.
- * Paleta del club en docs/marca.md.
+ * Colores oficiales del club (Pantone 300 + negro + blanco) en docs/marca.md.
  */
 @theme {
   /* Marca */
-  --color-cuba-azul: #0b3d91;
-  --color-cuba-celeste: #0099ff;
+  --color-cuba-azul: #0091fe; /* Pantone 300 */
   --color-cuba-negro: #000000;
   --color-cuba-blanco: #ffffff;
 
   /* Tema */
-  --color-fondo: #071a3d; /* fondo de la app */
-  --color-panel: #0a2049; /* paneles opacos (ficha lateral, menús) */
+  --color-fondo: #000000; /* fondo de la app */
+  --color-panel: #111114; /* paneles opacos (ficha lateral, menús) */
   --color-superficie: rgb(255 255 255 / 0.05); /* tarjetas translúcidas */
   --color-superficie-alta: rgb(255 255 255 / 0.1);
   --color-borde: rgb(255 255 255 / 0.1);
-  --color-acento: #0099ff; /* botones y elementos activos */
+  --color-acento: #0091fe; /* botones y elementos activos */
   --color-texto: #ffffff;
-  --color-suave: #c7cfdb; /* texto secundario */
-  --color-tenue: #9aa4b2; /* texto terciario, etiquetas */
+  --color-suave: #d0d3d9; /* texto secundario */
+  --color-tenue: #9ca0a8; /* texto terciario, etiquetas */
 
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
@@ -100,7 +99,7 @@ option {
   background-clip: padding-box;
 }
 *::-webkit-scrollbar-thumb:hover {
-  background-color: rgb(0 153 255 / 0.6);
+  background-color: rgb(0 145 254 / 0.6);
 }
 
 /* Barra lateral plegada: sin barra de desplazamiento visible (aparece al desplegarla) */
