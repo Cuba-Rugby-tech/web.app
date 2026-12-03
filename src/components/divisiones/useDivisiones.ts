@@ -4,6 +4,7 @@ import { collection, getDocs } from "firebase/firestore";
 import { useCallback, useEffect, useState } from "react";
 
 import { getDb } from "@/lib/firebase/client";
+import type { DiasLibres } from "@/lib/calendario";
 import type { Horario } from "@/lib/horarios";
 
 export interface DivisionDoc {
@@ -11,6 +12,7 @@ export interface DivisionDoc {
   nombre: string;
   orden: number;
   horarios?: Horario[];
+  diasLibres?: DiasLibres; // { "AAAA-MM-DD": motivo } (calendario)
   qr?: boolean; // presente por QR (sin definir = valor por defecto, ver usaQR)
 }
 

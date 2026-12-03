@@ -96,6 +96,7 @@ export function useResumen(divisionIds: string[]) {
           return {
             id,
             horarios: (d.horarios ?? []) as Horario[],
+            libres: d.diasLibres ?? {},
             qr: usaQR(id, d.qr),
             mes: asistenciaDelMes(jugadores, mes),
             anterior: asistenciaDelMes(jugadores, mesAnterior(mes)),
@@ -115,6 +116,8 @@ export function useResumen(divisionIds: string[]) {
         Object.fromEntries(conQR.map((d) => [d.id, d.horarios])),
         sesiones.filter((s) => conQR.some((d) => d.id === s.divisionId)),
         ahora,
+        undefined,
+        Object.fromEntries(conQR.map((d) => [d.id, d.libres])),
       );
       const porId = new Map(tomadas.map((s) => [s.id, s]));
       let porQR = 0;
@@ -163,6 +166,8 @@ export function useResumen(divisionIds: string[]) {
           Object.fromEntries(porDivision.map((d) => [d.id, d.horarios])),
           new Set(tomadas.map((s) => s.id)),
           ahora,
+          undefined,
+          Object.fromEntries(porDivision.map((d) => [d.id, d.libres])),
         ),
         qr: porDivision.some((d) => d.qr) ? { porQR, presentes } : null,
         encuesta,
