@@ -8,7 +8,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { BarraApp } from "@/components/navegacion/BarraApp";
 import { useEquipos } from "@/components/equipos/useEquipos";
 import { FichaJugador } from "@/components/plantel/FichaJugador";
-import { DIVISIONES, nombreDivision, RAMAS } from "@/lib/estructura";
+import { nombreDivision, RAMAS, VISTAS } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { contarPorDivision, edad, filtrarJugadores, PRIMERA_LINEA, textoPuesto } from "@/lib/plantel";
 import type { Jugador } from "@/lib/types";
@@ -35,7 +35,7 @@ export default function PlantelPage() {
   // Equipo del jugador ("" si su división no tiene equipos)
   const nombreEquipo = (j: Jugador) =>
     deDivision(j.divisionActual).length ? (nombreDeEquipo(j.equipoActual) ?? "Sin asignar") : "";
-  const equiposDivision = division ? deDivision(division) : [];
+  const equiposDivision = division ? (VISTAS.find((v) => v.id === division)?.divisiones ?? [division]).flatMap((d) => deDivision(d)) : [];
 
   useEffect(() => {
     if (!perfil || !puedeVer) return;
@@ -61,7 +61,7 @@ export default function PlantelPage() {
     () => filtrarJugadores(jugadores ?? [], { division, puesto, texto, equipo }),
     [jugadores, division, puesto, texto, equipo],
   );
-  const divisionesVisibles = DIVISIONES.filter((d) => conteo[d.id]);
+  const vistasVisibles = VISTAS.filter((v) => conteo[v.id]); // Plantel incluye M22
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -97,7 +97,7 @@ export default function PlantelPage() {
                 Todas · {jugadores.length}
               </button>
               {RAMAS.map((rama) => {
-                const ds = divisionesVisibles.filter((d) => rama.divisiones.includes(d.id));
+                const ds = vistasVisibles.filter((v) => v.divisiones.some((d) => rama.divisiones.includes(d)));
                 if (ds.length === 0) return null;
                 return (
                   <span key={rama.id} className="flex flex-wrap items-center gap-2">

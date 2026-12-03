@@ -54,6 +54,13 @@ describe("búsqueda y filtros", () => {
 
 describe("conteo", () => {
   test("por división", () => assert.deepEqual(contarPorDivision(lista), { mayores: 3, m21: 1 }));
+  test("Plantel incluye M22 (solo para ver)", () => {
+    const j = (apellido, divisionActual) => ({ id: apellido, apellido, nombre: "X", divisionActual, puestoNumero: 9 });
+    const xs = [j("Uno", "plantel"), j("Dos", "m22"), j("Tres", "m19")];
+    assert.deepEqual(contarPorDivision(xs), { plantel: 2, m19: 1 });
+    assert.deepEqual(filtrarJugadores(xs, { division: "plantel", puesto: "", texto: "" }).map((x) => x.apellido), ["Dos", "Uno"]);
+    assert.equal(filtrarJugadores(xs, { division: "m19", puesto: "", texto: "" }).length, 1);
+  });
 });
 
 describe("filtro por equipo", () => {

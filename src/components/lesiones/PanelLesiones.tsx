@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 
 import { leerLesionesInicio } from "@/components/lesiones/datos";
 import { EstadoLesionBadge, fechaCorta } from "@/components/lesiones/ItemLesion";
-import { nombreDivision, TEMPORADA_ACTUAL } from "@/lib/estructura";
+import { nombreVista, TEMPORADA_ACTUAL } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import {
   CONTEXTOS,
@@ -69,7 +69,7 @@ function FilaLesion({ l, nombre, conDivision }: { l: Lesion; nombre?: string; co
         <span className="block truncate text-texto">{nombre ?? "…"}</span>
         <span className="block truncate text-xs text-tenue">
           {textoZona(l)}
-          {conDivision ? ` · ${nombreDivision(l.divisionId)}` : ""}
+          {conDivision ? ` · ${nombreVista(l.divisionId)}` : ""}
           {vuelta && <span className={supero ? "text-amber-300" : ""}> · {supero ? "superó lo estimado" : `vuelve aprox. ${fechaCorta(vuelta)}`}</span>}
         </span>
       </span>

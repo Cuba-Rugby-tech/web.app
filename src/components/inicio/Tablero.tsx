@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { useResumen } from "@/components/inicio/useResumen";
 import { PanelLesiones } from "@/components/lesiones/PanelLesiones";
-import { nombreDivision } from "@/lib/estructura";
+import { nombreDivision, nombreVista, VISTAS } from "@/lib/estructura";
 import { diaISO, nombreDia } from "@/lib/horarios";
 import { OBJETIVO_ASISTENCIA, pct, sumar, UMBRAL_RIESGO, type Conteo } from "@/lib/kpis";
 import type { Perfil } from "@/lib/types";
@@ -56,6 +56,11 @@ export function Tablero({ perfil, divisiones }: { perfil: Perfil; divisiones: st
   const { resumen, error } = useResumen(divisiones);
   const [verTodos, setVerTodos] = useState(false);
   const alcance = divisiones.length === 1 ? nombreDivision(divisiones[0]) : "Todas las divisiones";
+  // Asistencia por vista: Plantel y M22 en una sola barra (suma de las dos)
+  const porVista = VISTAS.map((v) => {
+    const ds = (resumen?.divisiones ?? []).filter((d) => v.divisiones.includes(d.id));
+    return { id: v.id, nombre: v.nombre, mes: sumar(ds.map((d) => d.mes)), anterior: sumar(ds.map((d) => d.anterior)), hay: ds.length > 0 };
+  }).filter((v) => v.hay);
   const [anio, mesNum] = (resumen?.mes ?? "").split("-").map(Number);
 
   return (
@@ -121,11 +126,11 @@ export function Tablero({ perfil, divisiones }: { perfil: Perfil; divisiones: st
             {/* Asistencia por división */}
             <Tarjeta titulo={`Asistencia por división · ${MESES[mesNum - 1]}`}>
               <ul className="mt-3 space-y-3">
-                {resumen.divisiones.map((d) => {
+                {porVista.map((d) => {
                   const p = pct(d.mes);
                   return (
                     <li key={d.id} className="grid grid-cols-[64px_1fr_88px] items-center gap-3 text-sm" title={`${d.mes.presentes} presentes en ${d.mes.sesiones} marcas`}>
-                      <span className="text-texto">{nombreDivision(d.id)}</span>
+                      <span className="text-texto">{d.nombre}</span>
                       <span className="relative h-3 rounded bg-superficie-alta">
                         <span className="absolute inset-y-0 left-0 rounded-r bg-acento" style={{ width: `${p ?? 0}%` }} />
                         <span className="absolute -inset-y-1 w-0.5 bg-tenue" style={{ left: `${OBJETIVO_ASISTENCIA}%` }} aria-hidden="true" />
@@ -190,7 +195,7 @@ export function Tablero({ perfil, divisiones }: { perfil: Perfil; divisiones: st
                       {(verTodos ? resumen.riesgo : resumen.riesgo.slice(0, RIESGO_VISIBLE)).map((r) => (
                         <tr key={r.jugadorId} className="border-t border-borde">
                           <td className="py-2 text-texto">{r.nombre}</td>
-                          {divisiones.length > 1 && <td className="py-2 text-suave">{nombreDivision(r.divisionId)}</td>}
+                          {divisiones.length > 1 && <td className="py-2 text-suave">{nombreVista(r.divisionId)}</td>}
                           <td className="py-2 text-right">
                             <span className={`rounded-full px-2 py-0.5 text-xs ${r.porcentaje < 50 ? "bg-red-500/15 text-red-300" : "bg-amber-400/15 text-amber-200"}`}>
                               {r.porcentaje}% · {r.presentes}/{r.sesiones}

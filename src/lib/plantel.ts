@@ -1,5 +1,6 @@
 // Utilidades puras del plantel (testeables sin Firebase).
 import type { Jugador } from "./types";
+import { vistaDe } from "./estructura.ts";
 
 export function edad(fechaNac: string, hoy: Date = new Date()): number | null {
   const m = fechaNac.match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -24,7 +25,7 @@ export function clavePuesto(j: Pick<Jugador, "puestoNumero" | "puestoNombre">): 
 }
 
 export interface Filtros {
-  division: string; // "" = todas
+  division: string; // "" = todas · id de VISTA (ej.: "plantel" incluye M22)
   puesto: string; // "" = todos
   texto: string;
   equipo?: string; // "" o ausente = todos; "sin-equipo" = sin equipo asignado
@@ -33,7 +34,7 @@ export interface Filtros {
 export function filtrarJugadores(jugadores: Jugador[], f: Filtros): Jugador[] {
   const q = normalizarBusqueda(f.texto);
   return jugadores
-    .filter((j) => !f.division || j.divisionActual === f.division)
+    .filter((j) => !f.division || vistaDe(j.divisionActual).id === f.division)
     .filter((j) => !f.puesto || clavePuesto(j) === f.puesto)
     .filter(
       (j) =>
@@ -44,9 +45,10 @@ export function filtrarJugadores(jugadores: Jugador[], f: Filtros): Jugador[] {
     .sort((a, b) => a.apellido.localeCompare(b.apellido, "es") || a.nombre.localeCompare(b.nombre, "es"));
 }
 
+// Por vista (Plantel incluye M22)
 export function contarPorDivision(jugadores: Jugador[]): Record<string, number> {
   const c: Record<string, number> = {};
-  for (const j of jugadores) c[j.divisionActual] = (c[j.divisionActual] ?? 0) + 1;
+  for (const j of jugadores) c[vistaDe(j.divisionActual).id] = (c[vistaDe(j.divisionActual).id] ?? 0) + 1;
   return c;
 }
 
