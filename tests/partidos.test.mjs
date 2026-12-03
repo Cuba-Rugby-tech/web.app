@@ -76,7 +76,7 @@ describe("partidos", () => {
       p("3", "2026-04-15", 30, 0, { planilla: { j: { camiseta: 20 } } }), // en el banco, no entró
       p("4", "2026-04-22", undefined, undefined, { planilla: { j: { camiseta: 10 } } }), // programado
     ];
-    assert.deepEqual(statsJugador(ps, "j"), { partidos: 2, titular: 1, suplente: 1, tries: 1, puntos: 12, amarillas: 1, rojas: 0 });
+    assert.deepEqual(statsJugador(ps, "j"), { partidos: 2, titular: 1, suplente: 1, tries: 1, puntos: 12, amarillas: 1, rojas: 0, minutos: null });
     assert.equal(statsJugador(ps, "otro").partidos, 0);
   });
 });

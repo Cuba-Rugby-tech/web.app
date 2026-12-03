@@ -26,7 +26,7 @@ export function PartidosDelJugador({ jugadorId, divisionId }: { jugadorId: strin
   return (
     <dl className="mt-2 grid grid-cols-4 gap-2 text-center">
       {[
-        ["Partidos", s.partidos, `${s.titular} tit. · ${s.suplente} sup.`],
+        ["Partidos", s.partidos, `${s.titular} tit. · ${s.suplente} sup.${s.minutos !== null ? ` · ${s.minutos}'` : ""}`],
         ["Tries", s.tries],
         ["Puntos", s.puntos],
         ["Tarjetas", s.amarillas + s.rojas, s.rojas ? `${s.amarillas} 🟨 · ${s.rojas} 🟥` : s.amarillas ? `${s.amarillas} 🟨` : undefined],

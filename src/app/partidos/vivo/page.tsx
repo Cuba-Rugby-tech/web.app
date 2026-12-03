@@ -1,6 +1,13 @@
 "use client";
 
-import { collection, doc, getDocs, onSnapshot, query, where } from "firebase/firestore";
+import {
+  collection,
+  doc,
+  getDocs,
+  onSnapshot,
+  query,
+  where,
+} from "firebase/firestore";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
@@ -10,8 +17,14 @@ import { Semaforo } from "@/components/disponibilidad/Semaforo";
 import { useEquipos } from "@/components/equipos/useEquipos";
 import { BarraApp } from "@/components/navegacion/BarraApp";
 import { guardarCambiosPlanilla } from "@/components/partidos/datos";
+import { EnVivo } from "@/components/partidos/EnVivo";
 import { fechaPartido } from "@/components/partidos/ItemPartido";
-import { disponibilidadDe, ESTADOS_DISPONIBILIDAD, puedeCompetir, type EstadoDisponibilidad } from "@/lib/disponibilidad";
+import {
+  disponibilidadDe,
+  ESTADOS_DISPONIBILIDAD,
+  puedeCompetir,
+  type EstadoDisponibilidad,
+} from "@/lib/disponibilidad";
 import { nombreDivision } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import {
@@ -35,29 +48,48 @@ import type { Jugador } from "@/lib/types";
 // Lo que se arma acá es la planilla del partido. Varias personas pueden editar a la vez (tiempo real).
 // Regla de oro: no se envía nada a los jugadores; la convocatoria se comunica en persona.
 
-const ORDEN: EstadoDisponibilidad[] = ["disponible", "revisar", "recuperacion", "noApto", "lesionado"];
+const ORDEN: EstadoDisponibilidad[] = [
+  "disponible",
+  "revisar",
+  "recuperacion",
+  "noApto",
+  "lesionado",
+];
 
 export default function DiaDePartidoPage() {
   const sesion = useAuth();
-  const perfil = sesion.estado === "conSesion" && sesion.perfil !== "cargando" ? sesion.perfil : null;
+  const perfil =
+    sesion.estado === "conSesion" && sesion.perfil !== "cargando"
+      ? sesion.perfil
+      : null;
   const puede = cargaPartidos(perfil);
+  const uid = sesion.estado === "conSesion" ? sesion.user.uid : "";
   const { nombreEquipo } = useEquipos(puede);
 
   const [id, setId] = useState<string | null>(null);
   const [partido, setPartido] = useState<Partido | null>(null);
   const [jugadores, setJugadores] = useState<Jugador[] | null>(null);
-  const [estados, setEstados] = useState<Record<string, EstadoDisponibilidad>>({});
+  const [estados, setEstados] = useState<Record<string, EstadoDisponibilidad>>(
+    {},
+  );
   const [error, setError] = useState<string | null>(null);
   const [eligiendo, setEligiendo] = useState<number | null>(null);
+  const [pestana, setPestana] = useState<"formacion" | "vivo">("formacion");
 
-  useEffect(() => setId(new URLSearchParams(window.location.search).get("id")), []);
+  useEffect(
+    () => setId(new URLSearchParams(window.location.search).get("id")),
+    [],
+  );
 
   // El partido en tiempo real (otros del staff pueden estar armando la planilla)
   useEffect(() => {
     if (!puede || !id) return;
     return onSnapshot(
       doc(getDb(), "partidos", id),
-      (s) => (s.exists() ? setPartido({ id: s.id, ...(s.data() as Omit<Partido, "id">) }) : setError("No existe el partido.")),
+      (s) =>
+        s.exists()
+          ? setPartido({ id: s.id, ...(s.data() as Omit<Partido, "id">) })
+          : setError("No existe el partido."),
       (e) => setError(e.message),
     );
   }, [puede, id]);
@@ -67,7 +99,12 @@ export default function DiaDePartidoPage() {
     if (!division) return;
     let vigente = true;
     Promise.all([
-      getDocs(query(collection(getDb(), "jugadores"), where("divisionActual", "==", division))),
+      getDocs(
+        query(
+          collection(getDb(), "jugadores"),
+          where("divisionActual", "==", division),
+        ),
+      ),
       leerLesionesAbiertas([division]).catch(() => []),
     ])
       .then(([snap, lesiones]) => {
@@ -75,9 +112,21 @@ export default function DiaDePartidoPage() {
         const js = snap.docs
           .map((d) => ({ id: d.id, ...(d.data() as Omit<Jugador, "id">) }))
           .filter((j) => j.activo !== false)
-          .sort((a, b) => `${a.apellido} ${a.nombre}`.localeCompare(`${b.apellido} ${b.nombre}`, "es"));
+          .sort((a, b) =>
+            `${a.apellido} ${a.nombre}`.localeCompare(
+              `${b.apellido} ${b.nombre}`,
+              "es",
+            ),
+          );
         setJugadores(js);
-        setEstados(Object.fromEntries(disponibilidadDe(js, lesiones, fechaLocal()).map((f) => [f.jugadorId, f.estado])));
+        setEstados(
+          Object.fromEntries(
+            disponibilidadDe(js, lesiones, fechaLocal()).map((f) => [
+              f.jugadorId,
+              f.estado,
+            ]),
+          ),
+        );
       })
       .catch((e) => vigente && setError((e as Error).message));
     return () => {
@@ -90,7 +139,9 @@ export default function DiaDePartidoPage() {
     const j = jugadores?.find((x) => x.id === jid);
     return j ? j.apellido : "Otra división";
   };
-  const noPueden = Object.keys(planilla).filter((jid) => estados[jid] && !puedeCompetir(estados[jid]));
+  const noPueden = Object.keys(planilla).filter(
+    (jid) => estados[jid] && !puedeCompetir(estados[jid]),
+  );
   const { titulares, suplentes } = conteoPlanilla(planilla);
 
   async function cambiar(nueva: Planilla) {
@@ -115,12 +166,18 @@ export default function DiaDePartidoPage() {
       >
         <span
           className={`flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold ${
-            jid ? (e && !puedeCompetir(e) ? "bg-red-500/30 text-red-200" : "bg-acento text-fondo") : "border border-dashed border-borde text-suave"
+            jid
+              ? e && !puedeCompetir(e)
+                ? "bg-red-500/30 text-red-200"
+                : "bg-acento text-fondo"
+              : "border border-dashed border-borde text-suave"
           }`}
         >
           {camiseta}
         </span>
-        <span className="w-full truncate text-center text-xs text-texto">{jid ? nombre(jid) : (NOMBRES_POSICION[camiseta] ?? "Elegir")}</span>
+        <span className="w-full truncate text-center text-xs text-texto">
+          {jid ? nombre(jid) : (NOMBRES_POSICION[camiseta] ?? "Elegir")}
+        </span>
         {jid && e && e !== "disponible" && <Semaforo estado={e} />}
       </button>
     );
@@ -130,13 +187,24 @@ export default function DiaDePartidoPage() {
     <div className="flex min-h-screen flex-col">
       <BarraApp />
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6">
-        <Link href={partido ? `/partidos/?division=${partido.divisionId}&partido=${partido.id}` : "/partidos/"} className="text-sm text-acento hover:underline">
+        <Link
+          href={
+            partido
+              ? `/partidos/?division=${partido.divisionId}&partido=${partido.id}`
+              : "/partidos/"
+          }
+          className="text-sm text-acento hover:underline"
+        >
           ← Partidos
         </Link>
         {!puede && perfil ? (
-          <p className="mt-6 rounded-xl bg-amber-400/10 p-4 text-amber-200">Esta sección es para el staff, coordinación y admins.</p>
+          <p className="mt-6 rounded-xl bg-amber-400/10 p-4 text-amber-200">
+            Esta sección es para el staff, coordinación y admins.
+          </p>
         ) : error && !partido ? (
-          <p className="mt-6 rounded-xl bg-red-500/15 p-4 text-sm text-red-300">{error}</p>
+          <p className="mt-6 rounded-xl bg-red-500/15 p-4 text-sm text-red-300">
+            {error}
+          </p>
         ) : !partido || !jugadores ? (
           <p className="mt-6 text-tenue">Cargando…</p>
         ) : (
@@ -145,49 +213,90 @@ export default function DiaDePartidoPage() {
               {partido.condicion === "local" ? "vs." : "en"} {partido.rival}
             </h1>
             <p className="etiqueta mt-1 text-acento">
-              {nombreEquipo(partido.equipoId) ?? nombreDivision(partido.divisionId)} · {fechaPartido(partido.fecha)} · {partido.hora}
+              {nombreEquipo(partido.equipoId) ??
+                nombreDivision(partido.divisionId)}{" "}
+              · {fechaPartido(partido.fecha)} · {partido.hora}
             </p>
 
             <div className="mt-4 flex gap-2 text-sm">
-              <span className="rounded-full bg-acento px-3 py-1.5 text-fondo">Formación</span>
-              <span className="rounded-full border border-dashed border-borde px-3 py-1.5 text-tenue" title="Próximamente">
-                En vivo · pronto
-              </span>
+              {(["formacion", "vivo"] as const).map((t) => (
+                <button
+                  key={t}
+                  onClick={() => setPestana(t)}
+                  className={`rounded-full px-3 py-1.5 ${pestana === t ? "bg-acento text-fondo" : "border border-borde text-suave hover:bg-superficie-alta"}`}
+                >
+                  {t === "formacion" ? "Formación" : "En vivo"}
+                </button>
+              ))}
             </div>
 
-            <p className="mt-4 text-sm text-suave">
-              <b className="text-texto">{titulares}</b>/{TITULARES} titulares · <b className="text-texto">{suplentes}</b>/{BANCO.length} suplentes · tocá una
-              camiseta para elegir
-            </p>
-            {noPueden.length > 0 && (
-              <p className="mt-2 rounded-xl bg-red-500/10 p-2 text-sm text-red-300">
-                ⚠ No pueden competir hoy:{" "}
-                {noPueden.map((jid) => `${nombre(jid)} (${ESTADOS_DISPONIBILIDAD[estados[jid]].texto.toLowerCase()})`).join(", ")}.
-              </p>
-            )}
-            {error && <p className="mt-2 rounded-xl bg-red-500/15 p-2 text-sm text-red-300">{error}</p>}
+            {pestana === "vivo" ? (
+              <EnVivo
+                partido={partido}
+                nombre={nombre}
+                nombrePropio={
+                  nombreEquipo(partido.equipoId) ??
+                  nombreDivision(partido.divisionId)
+                }
+                uid={uid}
+              />
+            ) : (
+              <>
+                <p className="mt-4 text-sm text-suave">
+                  <b className="text-texto">{titulares}</b>/{TITULARES}{" "}
+                  titulares · <b className="text-texto">{suplentes}</b>/
+                  {BANCO.length} suplentes · tocá una camiseta para elegir
+                </p>
+                {noPueden.length > 0 && (
+                  <p className="mt-2 rounded-xl bg-red-500/10 p-2 text-sm text-red-300">
+                    ⚠ No pueden competir hoy:{" "}
+                    {noPueden
+                      .map(
+                        (jid) =>
+                          `${nombre(jid)} (${ESTADOS_DISPONIBILIDAD[estados[jid]].texto.toLowerCase()})`,
+                      )
+                      .join(", ")}
+                    .
+                  </p>
+                )}
+                {error && (
+                  <p className="mt-2 rounded-xl bg-red-500/15 p-2 text-sm text-red-300">
+                    {error}
+                  </p>
+                )}
 
-            {/* Cancha */}
-            <section className="mt-4 rounded-2xl border border-borde bg-green-500/5 p-3" aria-label="Formación">
-              {FILAS_CANCHA.map((fila, i) => (
-                <div key={i} className="flex justify-center gap-1">
-                  {fila.map((c) => (
-                    <div key={c} className="flex w-1/3 max-w-32 justify-center">
-                      <Puesto camiseta={c} />
+                {/* Cancha */}
+                <section
+                  className="mt-4 rounded-2xl border border-borde bg-green-500/5 p-3"
+                  aria-label="Formación"
+                >
+                  {FILAS_CANCHA.map((fila, i) => (
+                    <div key={i} className="flex justify-center gap-1">
+                      {fila.map((c) => (
+                        <div
+                          key={c}
+                          className="flex w-1/3 max-w-32 justify-center"
+                        >
+                          <Puesto camiseta={c} />
+                        </div>
+                      ))}
                     </div>
                   ))}
-                </div>
-              ))}
-            </section>
+                </section>
 
-            {/* Banco */}
-            <h2 className="etiqueta mt-5 text-tenue">Banco</h2>
-            <section className="mt-2 grid grid-cols-4 gap-1 rounded-2xl border border-borde bg-superficie p-2">
-              {BANCO.map((c) => (
-                <Puesto key={c} camiseta={c} />
-              ))}
-            </section>
-            <p className="mt-3 text-xs text-tenue">Se guarda solo y lo ven al instante los demás del staff. No se avisa a los jugadores.</p>
+                {/* Banco */}
+                <h2 className="etiqueta mt-5 text-tenue">Banco</h2>
+                <section className="mt-2 grid grid-cols-4 gap-1 rounded-2xl border border-borde bg-superficie p-2">
+                  {BANCO.map((c) => (
+                    <Puesto key={c} camiseta={c} />
+                  ))}
+                </section>
+                <p className="mt-3 text-xs text-tenue">
+                  Se guarda solo y lo ven al instante los demás del staff. No se
+                  avisa a los jugadores.
+                </p>
+              </>
+            )}
           </>
         )}
       </main>
@@ -242,28 +351,54 @@ function Selector({
   // Primero los disponibles; dentro de cada estado, los de ese puesto y después por apellido
   const lista = jugadores
     .filter((j) => j.id !== actual)
-    .filter((j) => !texto.trim() || `${j.apellido} ${j.nombre}`.toLowerCase().includes(texto.trim().toLowerCase()))
+    .filter(
+      (j) =>
+        !texto.trim() ||
+        `${j.apellido} ${j.nombre}`
+          .toLowerCase()
+          .includes(texto.trim().toLowerCase()),
+    )
     .sort(
       (a, b) =>
-        ORDEN.indexOf(estados[a.id] ?? "disponible") - ORDEN.indexOf(estados[b.id] ?? "disponible") ||
-        Number(b.puestoNumero === camiseta) - Number(a.puestoNumero === camiseta),
+        ORDEN.indexOf(estados[a.id] ?? "disponible") -
+          ORDEN.indexOf(estados[b.id] ?? "disponible") ||
+        Number(b.puestoNumero === camiseta) -
+          Number(a.puestoNumero === camiseta),
     );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={`Camiseta ${camiseta}`}>
-      <button aria-label="Cerrar" onClick={onCerrar} className="absolute inset-0 bg-black/60" />
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Camiseta ${camiseta}`}
+    >
+      <button
+        aria-label="Cerrar"
+        onClick={onCerrar}
+        className="absolute inset-0 bg-black/60"
+      />
       <div className="relative flex max-h-[85vh] w-full max-w-md flex-col rounded-t-2xl border border-borde bg-panel p-4 sm:rounded-2xl">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="titulo text-2xl text-texto">Camiseta {camiseta}</h2>
-            <p className="text-sm text-acento">{NOMBRES_POSICION[camiseta] ?? "Suplente"}</p>
+            <p className="text-sm text-acento">
+              {NOMBRES_POSICION[camiseta] ?? "Suplente"}
+            </p>
           </div>
-          <button onClick={onCerrar} aria-label="Cerrar" className="rounded-lg px-2 text-2xl text-suave hover:bg-superficie-alta">
+          <button
+            onClick={onCerrar}
+            aria-label="Cerrar"
+            className="rounded-lg px-2 text-2xl text-suave hover:bg-superficie-alta"
+          >
             ×
           </button>
         </div>
         {actual && (
-          <button onClick={() => onQuitar(actual)} className="mt-2 self-start text-sm text-red-300 hover:underline">
+          <button
+            onClick={() => onQuitar(actual)}
+            className="mt-2 self-start text-sm text-red-300 hover:underline"
+          >
             Quitar de la planilla
           </button>
         )}
@@ -280,7 +415,10 @@ function Selector({
             const suya = planilla[j.id]?.camiseta;
             return (
               <li key={j.id} className="border-t border-borde first:border-t-0">
-                <button onClick={() => onElegir(j.id)} className="flex w-full items-center justify-between gap-3 py-2 text-left text-sm hover:bg-superficie-alta">
+                <button
+                  onClick={() => onElegir(j.id)}
+                  className="flex w-full items-center justify-between gap-3 py-2 text-left text-sm hover:bg-superficie-alta"
+                >
                   <span className="flex min-w-0 items-center gap-2">
                     <Semaforo estado={e} />
                     <span className="min-w-0">
@@ -289,11 +427,16 @@ function Selector({
                       </span>
                       <span className="block truncate text-xs text-tenue">
                         {textoPuesto(j)}
-                        {!puedeCompetir(e) && ` · ${ESTADOS_DISPONIBILIDAD[e].texto.toLowerCase()}`}
+                        {!puedeCompetir(e) &&
+                          ` · ${ESTADOS_DISPONIBILIDAD[e].texto.toLowerCase()}`}
                       </span>
                     </span>
                   </span>
-                  {suya && <span className="shrink-0 text-xs text-suave">Tiene la {suya}</span>}
+                  {suya && (
+                    <span className="shrink-0 text-xs text-suave">
+                      Tiene la {suya}
+                    </span>
+                  )}
                 </button>
               </li>
             );

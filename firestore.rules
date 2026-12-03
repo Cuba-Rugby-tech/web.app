@@ -492,6 +492,9 @@ service cloud.firestore {
         && puntosValidos(d.get('puntosContra', null))
         && (d.estado != 'jugado' || (d.get('puntosFavor', null) is int && d.get('puntosContra', null) is int))
         && d.get('planilla', {}) is map && d.get('planilla', {}).size() <= 23
+        && (d.get('reloj', null) == null || d.reloj is map)
+        && d.get('bonusOfensivo', null) in [null, true, false]
+        && d.get('bonusDefensivo', null) in [null, true, false]
         && equipoValido(d.get('equipoId', null), d.divisionId);
     }
 
@@ -501,15 +504,31 @@ service cloud.firestore {
       allow create: if tomaLista(request.resource.data.divisionId)
         && request.resource.data.keys().hasOnly(['divisionId', 'equipoId', 'temporada', 'fecha', 'hora', 'rival',
              'condicion', 'lugar', 'torneo', 'estado', 'puntosFavor', 'puntosContra', 'planilla',
-             'creadoPor', 'creado', 'actualizado'])
+             'reloj', 'bonusOfensivo', 'bonusDefensivo', 'creadoPor', 'creado', 'actualizado'])
         && request.resource.data.temporada == temporadaActual()
         && request.resource.data.creadoPor == request.auth.uid
         && partidoValido(request.resource.data);
       allow update: if tomaLista(resource.data.divisionId)
         && soloCambia(['equipoId', 'fecha', 'hora', 'rival', 'condicion', 'lugar', 'torneo', 'estado',
-             'puntosFavor', 'puntosContra', 'planilla', 'actualizado'])
+             'puntosFavor', 'puntosContra', 'planilla', 'reloj', 'bonusOfensivo', 'bonusDefensivo', 'actualizado'])
         && partidoValido(request.resource.data);
       allow delete: if tomaLista(resource.data.divisionId);
+
+      // Partido en vivo: un documento por evento (varias personas cargan a la vez). Se borra para deshacer.
+      match /eventos/{eventoId} {
+        allow read: if veTodo() || esStaffDe(resource.data.divisionId);
+        allow create: if tomaLista(request.resource.data.divisionId)
+          && request.resource.data.divisionId
+               == get(/databases/$(database)/documents/partidos/$(partidoId)).data.divisionId
+          && request.resource.data.keys().hasOnly(['divisionId', 'tipo', 'equipo', 'jugadorId', 'entraId',
+               'periodo', 'minuto', 'momento', 'creadoPor'])
+          && request.resource.data.tipo in ['tries', 'conversiones', 'penales', 'drops', 'amarilla', 'roja', 'cambio', 'lesion']
+          && request.resource.data.equipo in ['propio', 'rival']
+          && request.resource.data.periodo is int && request.resource.data.periodo >= 1 && request.resource.data.periodo <= 4
+          && request.resource.data.minuto is int && request.resource.data.minuto >= 0 && request.resource.data.minuto <= 200
+          && request.resource.data.creadoPor == request.auth.uid;
+        allow delete: if tomaLista(resource.data.divisionId);
+      }
     }
 
     // ---------- Registro de importaciones (auditoría) ----------
