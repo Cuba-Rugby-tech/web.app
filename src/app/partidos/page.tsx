@@ -229,6 +229,11 @@ export default function PartidosPage() {
               <div>
                 <h2 className="titulo text-2xl text-texto">{abierto === "nuevo" ? "Nuevo partido" : `vs. ${abierto.rival}`}</h2>
                 <p className="text-sm text-acento">{nombreDivision(div)}</p>
+                {abierto !== "nuevo" && (
+                  <Link href={`/partidos/vivo/?id=${abierto.id}`} className="etiqueta corte-angulo mt-3 inline-block bg-acento px-4 py-2 text-fondo hover:bg-acento/90">
+                    Día de partido →
+                  </Link>
+                )}
               </div>
               <button onClick={() => setAbierto(null)} className="rounded-xl px-2 py-1 text-xl text-tenue hover:bg-superficie-alta" aria-label="Cerrar">
                 ×

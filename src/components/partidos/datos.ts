@@ -1,6 +1,6 @@
 "use client";
 
-import { addDoc, collection, deleteDoc, doc, getDocs, query, serverTimestamp, updateDoc, where } from "firebase/firestore";
+import { addDoc, collection, deleteDoc, deleteField, doc, FieldPath, getDocs, query, serverTimestamp, updateDoc, where } from "firebase/firestore";
 
 import { TEMPORADA_ACTUAL } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
@@ -66,3 +66,17 @@ export async function guardarPartido(p: {
 }
 
 export const borrarPartido = (id: string) => deleteDoc(doc(getDb(), "partidos", id));
+
+// Guarda solo los jugadores que cambiaron (campo por campo): varias personas pueden armar la planilla a la vez
+export async function guardarCambiosPlanilla(partidoId: string, antes: Planilla, despues: Planilla) {
+  const cambios: unknown[] = [];
+  for (const jid of new Set([...Object.keys(antes), ...Object.keys(despues)])) {
+    const a = antes[jid];
+    const d = despues[jid];
+    if (JSON.stringify(a) === JSON.stringify(d)) continue;
+    cambios.push(new FieldPath("planilla", jid), d ?? deleteField());
+  }
+  if (!cambios.length) return;
+  const [primero, valor, ...resto] = cambios;
+  await updateDoc(doc(getDb(), "partidos", partidoId), primero as FieldPath, valor, ...resto, "actualizado", serverTimestamp());
+}
