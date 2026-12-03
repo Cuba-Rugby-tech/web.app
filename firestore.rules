@@ -166,14 +166,24 @@ service cloud.firestore {
 
     // ---------- Estructura ----------
 
+    // Días libres de una división: { "AAAA-MM-DD": motivo }
+    function diasLibresValidos(d) {
+      return d.get('diasLibres', {}) is map && d.get('diasLibres', {}).size() <= 400;
+    }
+
     match /divisiones/{divisionId} {
       allow read: if tienePerfil();
       allow write: if esAdmin();
-      // Coordinación solo edita los horarios de entrenamiento
+      // Coordinación solo edita los horarios de entrenamiento y los días libres
       allow update: if rol() == 'coordinacion'
-        && soloCambia(['horarios'])
-        && request.resource.data.horarios is list
-        && request.resource.data.horarios.size() <= 14;
+        && soloCambia(['horarios', 'diasLibres'])
+        && request.resource.data.get('horarios', []) is list
+        && request.resource.data.get('horarios', []).size() <= 14
+        && diasLibresValidos(request.resource.data);
+      // El staff solo marca los días libres de sus divisiones
+      allow update: if esStaffDe(divisionId)
+        && soloCambia(['diasLibres'])
+        && diasLibresValidos(request.resource.data);
     }
 
     match /temporadas/{anio} {
@@ -204,7 +214,13 @@ service cloud.firestore {
             && request.resource.data.uid == request.auth.uid)
         || (puedeAsignarEquipo(resource.data.divisionActual)
             && soloCambia(['equipoActual'])
-            && equipoValido(request.resource.data.get('equipoActual', null), resource.data.divisionActual));
+            && equipoValido(request.resource.data.get('equipoActual', null), resource.data.divisionActual))
+        // Apto médico anual (vencimiento AAAA-MM-DD): médico / kine, coordinación y admin
+        || (veSalud()
+            && soloCambia(['aptoHasta', 'aptoActualizado', 'aptoPor'])
+            && (request.resource.data.get('aptoHasta', null) == null
+                || (request.resource.data.aptoHasta is string && request.resource.data.aptoHasta.size() == 10))
+            && request.resource.data.get('aptoPor', request.auth.uid) == request.auth.uid);
 
       // Datos sensibles
       match /privado/{docId} {
@@ -249,6 +265,11 @@ service cloud.firestore {
       return d.get('qr', divisionId in ['plantel', 'm22', 'm19', 'm17']) == true;
     }
 
+    // Día libre en la división (calendario): no se puede dar el presente por QR
+    function esDiaLibre(divisionId) {
+      return hoyArgentina() in get(/databases/$(database)/documents/divisiones/$(divisionId)).data.get('diasLibres', {});
+    }
+
     function dosDigitos(n) {
       return n < 10 ? '0' + string(n) : string(n);
     }
@@ -288,6 +309,7 @@ service cloud.firestore {
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.divisionId == divisionDe(jugadorId)
           && usaQR(request.resource.data.divisionId)
+          && !esDiaLibre(request.resource.data.divisionId)
           && request.resource.data.momento == request.time
           && sesionId == request.resource.data.divisionId + '_' + hoyArgentina() + '_'
                + request.resource.data.hora.replace(':', '-');
@@ -337,7 +359,8 @@ service cloud.firestore {
         && d.get('lado', null) in [null, 'izq', 'der', 'ambos']
         && (d.get('comentario', null) == null || (d.comentario is string && d.comentario.size() <= 500))
         && (d.get('diasEstimados', null) == null
-             || (d.diasEstimados is int && d.diasEstimados >= 1 && d.diasEstimados <= 365));
+             || (d.diasEstimados is int && d.diasEstimados >= 1 && d.diasEstimados <= 365))
+        && d.get('etapa', null) in [null, 'baja', 'recuperacion'];
     }
 
     // Lesión: id automático. Estados: avisada (por el jugador, falta revisar) · activa · alta.
@@ -348,7 +371,7 @@ service cloud.firestore {
       // Staff / médico: la registran ya revisada
       allow create: if gestionaLesion(request.resource.data.divisionId)
         && request.resource.data.keys().hasOnly(['jugadorId', 'divisionId', 'temporada', 'fecha', 'contexto',
-             'zona', 'lado', 'tipo', 'estado', 'fechaAlta', 'diasBaja', 'diasEstimados', 'comentario', 'origen',
+             'zona', 'lado', 'tipo', 'estado', 'fechaAlta', 'diasBaja', 'diasEstimados', 'etapa', 'comentario', 'origen',
              'creadaPor', 'creada', 'actualizada'])
         && request.resource.data.divisionId == divisionDe(request.resource.data.jugadorId)
         && request.resource.data.estado in ['activa', 'alta']
@@ -371,7 +394,7 @@ service cloud.firestore {
 
       allow update: if gestionaLesion(resource.data.divisionId)
         && soloCambia(['fecha', 'contexto', 'zona', 'lado', 'tipo', 'estado', 'fechaAlta', 'diasBaja',
-             'diasEstimados', 'comentario', 'actualizada', 'revisadaPor'])
+             'diasEstimados', 'etapa', 'comentario', 'actualizada', 'revisadaPor'])
         && request.resource.data.estado in ['activa', 'alta']
         && lesionValida(request.resource.data);
 
@@ -444,6 +467,68 @@ service cloud.firestore {
       allow write: if cargaTests()
         && request.resource.data.keys().hasOnly(['valores', 'actualizada', 'actualizadaPor'])
         && request.resource.data.valores is map;
+    }
+
+    // ---------- Partidos ----------
+
+    function textoOpcional(v, max) {
+      return v == null || (v is string && v.size() <= max);
+    }
+
+    function puntosValidos(v) {
+      return v == null || (v is int && v >= 0 && v <= 300);
+    }
+
+    // La planilla ({ jugadorId: línea }) se valida en la app (src/lib/partidos.ts): las reglas no recorren mapas
+    function partidoValido(d) {
+      return d.fecha is string && d.fecha.size() == 10
+        && d.hora is string && d.hora.size() == 5
+        && d.rival is string && d.rival.size() > 0 && d.rival.size() <= 60
+        && d.condicion in ['local', 'visitante']
+        && textoOpcional(d.get('lugar', null), 80)
+        && textoOpcional(d.get('torneo', null), 60)
+        && d.estado in ['programado', 'jugado', 'suspendido']
+        && puntosValidos(d.get('puntosFavor', null))
+        && puntosValidos(d.get('puntosContra', null))
+        && (d.estado != 'jugado' || (d.get('puntosFavor', null) is int && d.get('puntosContra', null) is int))
+        && d.get('planilla', {}) is map && d.get('planilla', {}).size() <= 23
+        && (d.get('reloj', null) == null || d.reloj is map)
+        && d.get('bonusOfensivo', null) in [null, true, false]
+        && d.get('bonusDefensivo', null) in [null, true, false]
+        && equipoValido(d.get('equipoId', null), d.divisionId);
+    }
+
+    // Partido: id automático. Cargan admin, coordinación y el staff de la división. Los jugadores no ven nada.
+    match /partidos/{partidoId} {
+      allow read: if veTodo() || esStaffDe(resource.data.divisionId);
+      allow create: if tomaLista(request.resource.data.divisionId)
+        && request.resource.data.keys().hasOnly(['divisionId', 'equipoId', 'temporada', 'fecha', 'hora', 'rival',
+             'condicion', 'lugar', 'torneo', 'estado', 'puntosFavor', 'puntosContra', 'planilla',
+             'reloj', 'bonusOfensivo', 'bonusDefensivo', 'creadoPor', 'creado', 'actualizado'])
+        && request.resource.data.temporada == temporadaActual()
+        && request.resource.data.creadoPor == request.auth.uid
+        && partidoValido(request.resource.data);
+      allow update: if tomaLista(resource.data.divisionId)
+        && soloCambia(['equipoId', 'fecha', 'hora', 'rival', 'condicion', 'lugar', 'torneo', 'estado',
+             'puntosFavor', 'puntosContra', 'planilla', 'reloj', 'bonusOfensivo', 'bonusDefensivo', 'actualizado'])
+        && partidoValido(request.resource.data);
+      allow delete: if tomaLista(resource.data.divisionId);
+
+      // Partido en vivo: un documento por evento (varias personas cargan a la vez). Se borra para deshacer.
+      match /eventos/{eventoId} {
+        allow read: if veTodo() || esStaffDe(resource.data.divisionId);
+        allow create: if tomaLista(request.resource.data.divisionId)
+          && request.resource.data.divisionId
+               == get(/databases/$(database)/documents/partidos/$(partidoId)).data.divisionId
+          && request.resource.data.keys().hasOnly(['divisionId', 'tipo', 'equipo', 'jugadorId', 'entraId',
+               'periodo', 'minuto', 'momento', 'creadoPor'])
+          && request.resource.data.tipo in ['tries', 'conversiones', 'penales', 'drops', 'amarilla', 'roja', 'cambio', 'lesion']
+          && request.resource.data.equipo in ['propio', 'rival']
+          && request.resource.data.periodo is int && request.resource.data.periodo >= 1 && request.resource.data.periodo <= 4
+          && request.resource.data.minuto is int && request.resource.data.minuto >= 0 && request.resource.data.minuto <= 200
+          && request.resource.data.creadoPor == request.auth.uid;
+        allow delete: if tomaLista(resource.data.divisionId);
+      }
     }
 
     // ---------- Registro de importaciones (auditoría) ----------

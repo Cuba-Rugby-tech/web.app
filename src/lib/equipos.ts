@@ -1,5 +1,14 @@
 // Utilidades puras para armar los equipos de Mayores (testeables sin Firebase).
+import { nombreDivision } from "./estructura.ts";
 import type { Jugador } from "./types";
+
+// Nombre completo del equipo para mostrar: "División-Equipo" (M22-B, M19-A). En Plantel, solo el equipo (Primera).
+// Si el admin ya lo escribió con la división adelante, no se repite.
+export function nombreCompletoEquipo(divisionId: string, nombre: string): string {
+  if (divisionId === "plantel") return nombre;
+  const div = nombreDivision(divisionId);
+  return nombre.toUpperCase().startsWith(div.toUpperCase()) ? nombre : `${div}-${nombre}`;
+}
 
 export const SIN_EQUIPO = "sin-equipo";
 

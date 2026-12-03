@@ -43,7 +43,7 @@ export default function EquiposPage() {
   }, [division, divisionesPermitidas]);
   const { deDivision, equipos } = useEquipos(puedeEditar);
   const columnas = useMemo(
-    () => [{ id: SIN_EQUIPO, nombre: "Sin asignar" }, ...deDivision(division).map((e) => ({ id: e.id, nombre: e.nombre }))],
+    () => [{ id: SIN_EQUIPO, nombre: "Sin asignar" }, ...deDivision(division).map((e) => ({ id: e.id, nombre: e.nombreCompleto }))],
     [deDivision, division],
   );
 

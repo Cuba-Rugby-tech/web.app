@@ -3,13 +3,15 @@
 import { collection, getDocs } from "firebase/firestore";
 import { useCallback, useEffect, useState } from "react";
 
+import { nombreCompletoEquipo } from "@/lib/equipos";
 import { TEMPORADA_ACTUAL } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 
 export interface Equipo {
   id: string;
   divisionId: string;
-  nombre: string;
+  nombre: string; // como lo cargó el admin ("B")
+  nombreCompleto: string; // para mostrar ("M22-B"; en Plantel, "Primera")
   orden: number;
 }
 
@@ -21,7 +23,10 @@ export function useEquipos(habilitado = true) {
     const snap = await getDocs(collection(getDb(), "temporadas", String(TEMPORADA_ACTUAL), "equipos"));
     setEquipos(
       snap.docs
-        .map((d) => ({ id: d.id, ...(d.data() as Omit<Equipo, "id">) }))
+        .map((d) => {
+          const e = d.data() as Omit<Equipo, "id" | "nombreCompleto">;
+          return { id: d.id, ...e, nombreCompleto: nombreCompletoEquipo(e.divisionId, e.nombre) };
+        })
         .sort((a, b) => a.divisionId.localeCompare(b.divisionId) || (a.orden ?? 99) - (b.orden ?? 99)),
     );
   }, []);
@@ -35,7 +40,7 @@ export function useEquipos(habilitado = true) {
     [equipos],
   );
   const nombreEquipo = useCallback(
-    (equipoId: string | null | undefined) => (equipoId ? (equipos ?? []).find((e) => e.id === equipoId)?.nombre : undefined),
+    (equipoId: string | null | undefined) => (equipoId ? (equipos ?? []).find((e) => e.id === equipoId)?.nombreCompleto : undefined),
     [equipos],
   );
 

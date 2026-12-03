@@ -6,6 +6,22 @@ Documento vivo: se actualiza a medida que se definen módulos y KPIs.
 
 Generar información valiosa para la toma de decisiones en el rugby del CUBA, organizado en dos ramas: **Plantel** (Plantel y M22) y **Juveniles** (M19, M17, M16, M15).
 
+## Visión: plataforma integral del plantel superior (12/2026)
+
+Pedido de la capitanía: **centralizar toda la información deportiva, física, nutricional y médica de cada jugador en una sola plataforma**, para que el staff (entrenadores, preparadores físicos, nutricionistas y médicos) trabaje sobre los mismos datos. Referencia funcional: la app que se usa hoy (Spectrum Coach); se construye con diseño y datos propios (R-360), no como copia.
+
+| # | Módulo | Ya está | Falta |
+| - | ------ | ------- | ----- |
+| 1 | **Calendario y planificación** | Horarios de entrenamiento por división (presentismo) | Calendario anual (entrenamientos, semanas libres, descansos), fixture (fecha, rival, horario), planificación de la temporada |
+| 2 | **Preparación física y gimnasio** | Tests físicos (evolución y estándares por división) | Rutinas de gimnasio, registro de pesos por ejercicio, seguimiento de cargas |
+| 3 | **Nutrición y evaluaciones** | — (issue #17, composición corporal) | Rol nutricionista, citaciones y mediciones programadas, resultados en el perfil, evolución |
+| 4 | **Perfil del jugador** | Ficha: datos, puesto, asistencia, lesiones, tests | Peso y altura mensuales con historial; evolución general |
+| 5 | **Área médica** | Lesiones, notas médicas, tiempo estimado, alta | Historial / informe médico, tratamientos, **disponibilidad** (disponible / lesionado / en recuperación), **aptitud** para entrenar y competir |
+| 6 | **Estadísticas** | — | Partidos (resultados, estadística individual y colectiva); GPS más adelante |
+| 7 | **Día de partido** | — | Convocados, formación, cambios, minuto a minuto, resultado en vivo |
+
+**Acceso de los jugadores:** la excepción vigente (`CLAUDE.md`) solo cubre presentismo, lesiones propias y tests propios. Que el jugador **registre pesos del gimnasio**, vea su perfil o sus citaciones requiere una **nueva autorización de los admins**. Las citaciones se ven en la app; no se envía nada (regla de oro).
+
 ## Decisiones generales
 
 - ⚠️ **Regla de oro (fase de diseño):** no sale ninguna comunicación (email, push, SMS, WhatsApp) a jugadores ni a sus contactos. Ver `CLAUDE.md`.
@@ -86,7 +102,7 @@ Rendimiento colectivo por equipo y partido.
 
 | Módulo | Qué registra | KPIs | Carga | Estado |
 | ------ | ------------ | ---- | ----- | ------ |
-| Partidos | Fecha, rival, equipo, resultado, jugadores que participaron | Partidos ganados/perdidos; partidos jugados por jugador | Staff | Idea |
+| Partidos | Fecha, rival, equipo, resultado, planilla (tries, conversiones, penales, drops, tarjetas) | G-E-P por equipo; partidos, tries y puntos por jugador | Staff | En curso |
 | Estadística de juego | Rucks, scrums y lines ganados/perdidos, etc. | % de obtención por equipo y partido | Staff / analista | Idea |
 | Análisis de video | Link al video (YouTube no listado, Drive u otra plataforma) + etiquetas/clips | A definir | Analista | Idea |
 | GPS (Catapult) | Resumen por jugador y sesión: distancia, sprints, carga | Carga por jugador y semana | Importación de **CSV** exportado de Catapult | Idea |
@@ -108,10 +124,17 @@ Al ingresar, cada uno ve el resumen de lo que su perfil tiene habilitado: admin 
 
 ## Orden de implementación
 
-1. Silo Jugadores (base común: temporadas, divisiones, equipos, jugadores, usuarios y roles) + importación de BD.UAR.
-2. Rendimiento: presentismo → lesiones → datos corporales.
-3. Estadística: partidos → estadística de juego.
-4. Resto de módulos a medida que se definan (nutrición, planes, destrezas, video, GPS).
+Hecho: Silo Jugadores (temporadas, divisiones, equipos, jugadores, usuarios y roles, importación de BD.UAR), presentismo, lesiones y tests físicos, con sus tarjetas en el Inicio.
+
+Próximos (cada paso se apoya en el anterior):
+
+1. **Partidos + calendario:** fixture, resultados y planilla del partido (titulares, suplentes, tries, conversiones, penales, tarjetas). Base de Estadísticas y Día de partido.
+2. **Disponibilidad y aptitud** (área médica): estado del jugador a partir de Lesiones + apto para entrenar / competir; se usa en la convocatoria.
+3. **Día de partido:** convocados, formación, cambios y minuto a minuto en vivo (Firestore en tiempo real, sin servidor).
+4. **Perfil mensual:** peso y altura con KPI "% medidos en el mes".
+5. **Nutrición** (issue #17, con Diego y el nutricionista).
+6. **Gimnasio:** rutinas y registro de pesos (después de la autorización para los jugadores).
+7. Resto: estadística de juego, video, GPS, destrezas.
 
 ## Plantilla para un nuevo módulo
 
@@ -160,3 +183,37 @@ Al ingresar, cada uno ve el resumen de lo que su perfil tiene habilitado: admin 
 - **Datos:** `testsFisicos/{division}_{fecha}_{test}` (resultados de la jornada), `testsJugador/{jugadorId}` (`resultados.{test}.{fecha}`, historial completo; se escribe en la misma operación que la jornada) y `testsEstandares/{division}`.
 - **KPIs:** % de jugadores con el test al día (últimos 3 meses), promedio de la división, cantidad debajo del estándar, evolución contra el test anterior.
 - **Inicio** (staff, coordinación, admin y preparador físico): chips para elegir el test (Bronco por defecto); % con el test al día, cuántos debajo del estándar y una fila por división (Plantel incluye M22) con % al día, promedio y debajo. Al tocar cada número, quiénes faltan o quiénes están debajo (abre la ficha). Se calcula en el navegador con los jugadores activos, `testsJugador` y `testsEstandares` (`resumenTestInicio` en `src/lib/tests.ts`).
+
+## Partidos (definiciones)
+
+- **Objetivo:** fixture y resultados por equipo, y estadísticas de cada jugador en la temporada.
+- **Carga:** staff de la división, coordinación y admin (`/partidos/`). Los jugadores no ven nada por ahora.
+- **Partido:** fecha, hora, equipo (si la división tiene equipos; si no, la división), rival, local / visitante, lugar y torneo (opcionales), estado (programado · jugado · suspendido) y resultado (puntos a favor / en contra).
+- **Planilla:** camisetas 1–15 titulares y 16–23 suplentes (con "entró"). Por jugador: tries (5), conversiones (2), penales (3), drops (3), amarillas y roja. Si la planilla no suma el resultado, se avisa (no bloquea).
+- **Datos:** `partidos/{id}` con `planilla.{jugadorId}`. Pocos documentos por temporada: los resúmenes se calculan en el navegador.
+- **KPIs:** G-E-P, puntos a favor / en contra, racha y próximo partido por equipo (Inicio); en la ficha, partidos (titular / suplente), tries, puntos y tarjetas de la temporada.
+- **Calendario:** ver "Calendario (definiciones)".
+
+## Calendario (definiciones)
+
+- **Objetivo:** un calendario por división con entrenamientos, partidos y días libres, para planificar y para que los KPIs de presentismo no cuenten días sin actividad.
+- **Pantalla `/calendario/`:** vista mensual (lista por día en celular). Entrenamientos según los horarios de la división, partidos de la división y días libres. La ven el staff, coordinación y admin; los jugadores no.
+- **Días libres:** `divisiones/{id}.diasLibres = { "AAAA-MM-DD": motivo }`. Los marca el staff en sus divisiones; coordinación y admin en cualquiera, y pueden aplicarlos a varias divisiones a la vez (se guarda en cada una).
+- **Efecto:** un día libre no tiene entrenamientos: no cuenta como lista pendiente, presentismo muestra "Día libre" y el QR no acepta presentes (también en las reglas).
+- **Más adelante:** entrenamientos extra o cambios de horario puntuales.
+
+## Disponibilidad y aptitud (definiciones)
+
+- **Objetivo:** saber cada día quién puede entrenar y competir, y que nadie juegue con el apto médico vencido.
+- **Estado del jugador** (`src/lib/disponibilidad.ts`), calculado a partir de sus lesiones abiertas y del apto médico. Prioridad: 🔴 lesionado (lesión activa en etapa *baja*) > 🟡 en recuperación (etapa *recuperación*: entrena diferenciado, no compite) > ⛔ no apto (apto vencido) > ⚪ a revisar (aviso sin revisar) > 🟢 disponible.
+- **Etapa:** campo `etapa` de la lesión (*baja* por defecto o *recuperación*). La cambian médico / kine y staff al editar la lesión. Con el alta vuelve a disponible.
+- **Apto médico anual:** `jugadores/{id}.aptoHasta` (vencimiento). Lo cargan médico / kine, coordinación y admin desde la ficha. Vence pronto: 30 días. Sin cargar no bloquea (se muestra para completarlo).
+- **Dónde se ve:** ficha (estado y apto), lista de jugadores (semáforo y filtro), Inicio (% disponible, por estado, aptos por vencer y sin cargar, con detalle) y planilla de partidos por jugar (aviso de quién no puede competir). El jugador no ve nada nuevo.
+- **KPIs:** % del plantel disponible, cantidad por estado, aptos vencidos o por vencer.
+
+## Día de partido (definiciones)
+
+- **Objetivo:** armar la convocatoria y cargar el partido en vivo en R-360, para todas las divisiones. Reemplaza de a poco a la Ficha de Partido (Supabase, juveniles), de la que se toman las reglas que ya funcionan: modelo de eventos, minutos jugados y bonus URBA.
+- **PR A · Convocatoria y formación** (`/partidos/vivo/?id=…`, pensada para celular): cancha con las camisetas 1–15 y banco 16–23. Al tocar una camiseta se elige el jugador (primero los 🟢, después los del puesto). Lo que se arma es la planilla del partido. Se guarda campo por campo y en tiempo real: varias personas pueden editar a la vez. Avisa quién no puede competir.
+- **PR B · En vivo** (pestaña "En vivo" del Día de partido): reloj por tiempos (duración elegible 30/35/40'; por defecto 40' Plantel y M22, 35' juveniles), botones grandes de eventos propios (try, conversión, penal, drop, amarilla, roja, cambio, lesión) y del rival (try, conversión, penal, drop). Los eventos van en `partidos/{id}/eventos` y se ven en tiempo real (varias personas cargando a la vez); se pueden borrar. Amarillas con su vuelta (10'). La lesión abre "Registrar lesión" con contexto partido. **Cerrar partido** completa resultado, planilla (tries, puntos, tarjetas, quién entró), **minutos jugados** por jugador y **bonus URBA** (ofensivo: 3 tries o más que el rival; defensivo: perder por 7 o menos — a validar). KPI: minutos jugados por jugador en la temporada (se ven en la ficha y en la planilla del partido).
+- Los jugadores no ven nada; la convocatoria se comunica en persona (regla de oro).

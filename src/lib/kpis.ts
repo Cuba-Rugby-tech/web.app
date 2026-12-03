@@ -1,6 +1,7 @@
 // KPIs del tablero de Inicio: funciones puras (testeables sin Firebase).
 // Los datos salen de los totales precalculados (presentismoTotales) y de las sesiones recientes.
 
+import { esLibre, type DiasLibres } from "./calendario.ts";
 import { entrenamientosDelDia, type Horario } from "./horarios.ts";
 import { cuenta, fechaLocal, idSesion, type Asistencia, type EstadoEncuesta } from "./presentismo.ts";
 
@@ -106,6 +107,7 @@ export function listasPendientes(
   tomadas: Set<string>,
   ahora: Date,
   dias = DIAS_PENDIENTES,
+  libres: Record<string, DiasLibres> = {},
 ): Pendiente[] {
   const res: Pendiente[] = [];
   const hoy = fechaLocal(ahora);
@@ -114,6 +116,7 @@ export function listasPendientes(
     const dia = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() - i);
     const fecha = fechaLocal(dia);
     for (const [divisionId, hs] of Object.entries(horarios)) {
+      if (esLibre(libres[divisionId], fecha)) continue; // día libre
       for (const h of entrenamientosDelDia(hs, dia)) {
         if (fecha === hoy && h.hora > horaAhora) continue; // todavía no empezó
         const id = idSesion(divisionId, fecha, h.hora);
@@ -153,6 +156,7 @@ export function sesionesDeLosUltimosDias(
   existentes: { id: string; divisionId: string; fecha: string }[],
   ahora: Date,
   dias = DIAS_PENDIENTES,
+  libres: Record<string, DiasLibres> = {},
 ): { id: string; divisionId: string; fecha: string }[] {
   const desde = fechaLocal(new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() - (dias - 1)));
   const por = new Map<string, { id: string; divisionId: string; fecha: string }>();
@@ -161,6 +165,7 @@ export function sesionesDeLosUltimosDias(
     const dia = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() - i);
     const fecha = fechaLocal(dia);
     for (const [divisionId, hs] of Object.entries(horarios)) {
+      if (esLibre(libres[divisionId], fecha)) continue; // día libre
       for (const h of entrenamientosDelDia(hs, dia)) {
         const id = idSesion(divisionId, fecha, h.hora);
         if (!por.has(id)) por.set(id, { id, divisionId, fecha });

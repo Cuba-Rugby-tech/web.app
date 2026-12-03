@@ -5,7 +5,9 @@ import { useCallback, useState } from "react";
 
 import { Detalle, leerNombres, type FilaDetalle } from "@/components/inicio/Detalle";
 import { useResumen } from "@/components/inicio/useResumen";
+import { PanelDisponibilidad } from "@/components/disponibilidad/PanelDisponibilidad";
 import { PanelLesiones } from "@/components/lesiones/PanelLesiones";
+import { PanelPartidos } from "@/components/partidos/PanelPartidos";
 import { PanelTests } from "@/components/tests/PanelTests";
 import { nombreDivision, nombreVista, VISTAS } from "@/lib/estructura";
 import { diaISO, nombreDia } from "@/lib/horarios";
@@ -369,9 +371,17 @@ export function Tablero({ perfil, divisiones }: { perfil: Perfil; divisiones: st
 
           {detalle && <Detalle {...detalle} nombres={nombres} onCerrar={cerrar} />}
 
+          {/* Disponibilidad y aptitud */}
+          <h2 className="etiqueta mt-8 text-tenue">Disponibilidad</h2>
+          <PanelDisponibilidad divisiones={divisiones} />
+
           {/* Lesiones */}
           <h2 className="etiqueta mt-8 text-tenue">Lesiones</h2>
           <PanelLesiones perfil={perfil} divisiones={divisiones} />
+
+          {/* Partidos */}
+          <h2 className="etiqueta mt-8 text-tenue">Partidos</h2>
+          <PanelPartidos divisiones={divisiones} />
 
           {/* Tests físicos */}
           <h2 className="etiqueta mt-8 text-tenue">Tests físicos</h2>
@@ -382,7 +392,6 @@ export function Tablero({ perfil, divisiones }: { perfil: Perfil; divisiones: st
           <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-3">
             {[
               ["Composición", "% medidos en 3 meses"],
-              ["Partidos", "G / E / P por equipo"],
               ["GPS", "Carga semanal · picos"],
             ].map(([t, d]) => (
               <div key={t} className="rounded-2xl border border-dashed border-borde p-4 opacity-60">

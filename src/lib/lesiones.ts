@@ -63,6 +63,7 @@ export interface Lesion {
   fechaAlta?: string | null;
   diasBaja?: number | null;
   diasEstimados?: number | null; // tiempo estimado de baja (lo carga el staff / médico)
+  etapa?: "baja" | "recuperacion" | null; // disponibilidad mientras está activa (sin dato = baja)
   comentario?: string | null;
   origen: "jugador" | "staff";
 }

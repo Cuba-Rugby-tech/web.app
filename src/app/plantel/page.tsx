@@ -8,8 +8,13 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { BarraApp } from "@/components/navegacion/BarraApp";
 import { useEquipos } from "@/components/equipos/useEquipos";
 import { FichaJugador } from "@/components/plantel/FichaJugador";
-import { nombreDivision, RAMAS, VISTAS } from "@/lib/estructura";
+import { DIVISIONES, nombreDivision, RAMAS, VISTAS } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
+import { leerLesionesAbiertas } from "@/components/disponibilidad/datos";
+import { Semaforo } from "@/components/disponibilidad/Semaforo";
+import { disponibilidadDe, ESTADOS_DISPONIBILIDAD, ORDEN_DISPONIBILIDAD, type EstadoDisponibilidad } from "@/lib/disponibilidad";
+import { gestionaLesiones, type Lesion } from "@/lib/lesiones";
+import { fechaLocal } from "@/lib/presentismo";
 import { contarPorDivision, edad, filtrarJugadores, PRIMERA_LINEA, textoPuesto } from "@/lib/plantel";
 import type { Jugador } from "@/lib/types";
 
@@ -29,6 +34,9 @@ export default function PlantelPage() {
   const [puesto, setPuesto] = useState("");
   const [equipo, setEquipo] = useState("");
   const [texto, setTexto] = useState("");
+  const [estado, setEstado] = useState<EstadoDisponibilidad | "">("");
+  const [lesiones, setLesiones] = useState<Lesion[] | null>(null);
+  const veDisponibilidad = gestionaLesiones(perfil);
   const [seleccionado, setSeleccionado] = useState<Jugador | null>(null);
   const cerrarFicha = useCallback(() => setSeleccionado(null), []);
   const { deDivision, nombreEquipo: nombreDeEquipo } = useEquipos(!!puedeVer);
@@ -56,6 +64,20 @@ export default function PlantelPage() {
       .catch(() => setError(true));
   }, [perfil, puedeVer]);
 
+  // Lesiones abiertas para el semáforo de disponibilidad (solo quienes gestionan lesiones)
+  useEffect(() => {
+    if (!perfil || !veDisponibilidad) return;
+    const ids = perfil.rol === "staff" ? (perfil.divisiones ?? []) : DIVISIONES.map((d) => d.id);
+    leerLesionesAbiertas(ids)
+      .then(setLesiones)
+      .catch(() => setLesiones([]));
+  }, [perfil, veDisponibilidad]);
+
+  const dispo = useMemo(
+    () => new Map(disponibilidadDe(jugadores ?? [], lesiones ?? [], fechaLocal()).map((f) => [f.jugadorId, f.estado])),
+    [jugadores, lesiones],
+  );
+
   // ?jugador=ID (desde el Inicio): abre su ficha
   const deLaUrl = useRef(false);
   useEffect(() => {
@@ -67,8 +89,8 @@ export default function PlantelPage() {
 
   const conteo = useMemo(() => contarPorDivision(jugadores ?? []), [jugadores]);
   const visibles = useMemo(
-    () => filtrarJugadores(jugadores ?? [], { division, puesto, texto, equipo }),
-    [jugadores, division, puesto, texto, equipo],
+    () => filtrarJugadores(jugadores ?? [], { division, puesto, texto, equipo }).filter((j) => !estado || dispo.get(j.id) === estado),
+    [jugadores, division, puesto, texto, equipo, estado, dispo],
   );
   const vistasVisibles = VISTAS.filter((v) => conteo[v.id]); // Plantel incluye M22
 
@@ -161,11 +183,26 @@ export default function PlantelPage() {
                 <option value="">Todos los equipos</option>
                 {equiposDivision.map((e) => (
                   <option key={e.id} value={e.id}>
-                    {e.nombre}
+                    {e.nombreCompleto}
                   </option>
                 ))}
                 {equiposDivision.length > 0 && <option value="sin-equipo">Sin equipo asignado</option>}
               </select>
+              {veDisponibilidad && lesiones && (
+                <select
+                  value={estado}
+                  onChange={(e) => setEstado(e.target.value as EstadoDisponibilidad | "")}
+                  className="rounded-xl border border-borde bg-superficie px-3 py-2 text-sm"
+                  aria-label="Disponibilidad"
+                >
+                  <option value="">Toda la disponibilidad</option>
+                  {ORDEN_DISPONIBILIDAD.map((e) => (
+                    <option key={e} value={e}>
+                      {ESTADOS_DISPONIBILIDAD[e].emoji} {ESTADOS_DISPONIBILIDAD[e].texto}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
 
             <p className="mt-4 text-sm text-tenue">{visibles.length} jugadores</p>
@@ -178,7 +215,8 @@ export default function PlantelPage() {
                   <th className="py-2 pr-3 font-medium">División</th>
                   <th className="py-2 pr-3 font-medium">Equipo</th>
                   <th className="py-2 pr-3 font-medium">Puesto</th>
-                  <th className="py-2 font-medium">Edad</th>
+                  <th className="py-2 pr-3 font-medium">Edad</th>
+                  {veDisponibilidad && <th className="py-2 font-medium">Disponibilidad</th>}
                 </tr>
               </thead>
               <tbody>
@@ -194,7 +232,8 @@ export default function PlantelPage() {
                     <td className="py-2 pr-3">{nombreDivision(j.divisionActual)}</td>
                     <td className="py-2 pr-3">{nombreEquipo(j) || "—"}</td>
                     <td className="py-2 pr-3">{textoPuesto(j)}</td>
-                    <td className="py-2">{edad(j.fechaNac) ?? "—"}</td>
+                    <td className="py-2 pr-3">{edad(j.fechaNac) ?? "—"}</td>
+                    {veDisponibilidad && <td className="py-2">{dispo.get(j.id) && lesiones ? <Semaforo estado={dispo.get(j.id)!} conTexto /> : null}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -207,7 +246,8 @@ export default function PlantelPage() {
                     onClick={() => setSeleccionado(j)}
                     className="w-full rounded-2xl border border-borde p-3 text-left bg-superficie"
                   >
-                    <p className="font-semibold text-texto">
+                    <p className="flex items-center gap-2 font-semibold text-texto">
+                      {veDisponibilidad && lesiones && dispo.get(j.id) && <Semaforo estado={dispo.get(j.id)!} />}
                       {j.apellido}, {j.nombre}
                     </p>
                     <p className="text-sm text-tenue">
@@ -222,7 +262,13 @@ export default function PlantelPage() {
         )}
       </main>
 
-      {seleccionado && <FichaJugador jugador={seleccionado} onCerrar={cerrarFicha} />}
+      {seleccionado && (
+        <FichaJugador
+          jugador={seleccionado}
+          onCerrar={cerrarFicha}
+          onApto={(aptoHasta) => setJugadores((js) => js?.map((j) => (j.id === seleccionado.id ? { ...j, aptoHasta } : j)) ?? null)}
+        />
+      )}
     </div>
   );
 }

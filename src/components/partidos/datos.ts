@@ -1,0 +1,125 @@
+"use client";
+
+import { addDoc, collection, deleteDoc, deleteField, doc, FieldPath, getDocs, onSnapshot, query, serverTimestamp, updateDoc, where } from "firebase/firestore";
+
+import { TEMPORADA_ACTUAL } from "@/lib/estructura";
+import { getDb } from "@/lib/firebase/client";
+import { bonus, marcador, planillaFinal, type Evento, type Reloj } from "@/lib/partidoVivo";
+import type { DatosPartido, Partido, Planilla } from "@/lib/partidos";
+
+// Partidos de la temporada de una o varias divisiones (el staff solo puede leer las suyas)
+export async function leerPartidos(divisiones: string[]): Promise<Partido[]> {
+  if (!divisiones.length) return [];
+  const lotes: string[][] = [];
+  for (let i = 0; i < divisiones.length; i += 10) lotes.push(divisiones.slice(i, i + 10));
+  const snaps = await Promise.all(
+    lotes.map((ds) =>
+      getDocs(
+        query(collection(getDb(), "partidos"), where("divisionId", "in", ds), where("temporada", "==", String(TEMPORADA_ACTUAL))),
+      ),
+    ),
+  );
+  return snaps.flatMap((s) => s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Partido, "id">) })));
+}
+
+// Saca los ceros de cada línea (la planilla queda más chica)
+function limpiarPlanilla(p: Planilla): Planilla {
+  return Object.fromEntries(
+    Object.entries(p).map(([jid, l]) => [jid, Object.fromEntries(Object.entries(l).filter(([k, v]) => k === "camiseta" || (v !== undefined && v !== 0 && v !== false)))]),
+  ) as Planilla;
+}
+
+export async function guardarPartido(p: {
+  id: string | null;
+  divisionId: string;
+  equipoId: string | null;
+  datos: DatosPartido;
+  planilla: Planilla;
+  uid: string;
+}) {
+  const jugado = p.datos.estado === "jugado";
+  const campos = {
+    equipoId: p.equipoId,
+    fecha: p.datos.fecha,
+    hora: p.datos.hora,
+    rival: p.datos.rival.trim(),
+    condicion: p.datos.condicion,
+    lugar: p.datos.lugar?.trim() || null,
+    torneo: p.datos.torneo?.trim() || null,
+    estado: p.datos.estado,
+    puntosFavor: jugado ? (p.datos.puntosFavor ?? null) : null,
+    puntosContra: jugado ? (p.datos.puntosContra ?? null) : null,
+    planilla: limpiarPlanilla(p.planilla), // se puede armar antes del partido
+  };
+  const db = getDb();
+  if (p.id) {
+    await updateDoc(doc(db, "partidos", p.id), { ...campos, actualizado: serverTimestamp() });
+    return p.id;
+  }
+  const ref = await addDoc(collection(db, "partidos"), {
+    ...campos,
+    divisionId: p.divisionId,
+    temporada: String(TEMPORADA_ACTUAL),
+    creadoPor: p.uid,
+    creado: serverTimestamp(),
+  });
+  return ref.id;
+}
+
+export const borrarPartido = (id: string) => deleteDoc(doc(getDb(), "partidos", id));
+
+// Guarda solo los jugadores que cambiaron (campo por campo): varias personas pueden armar la planilla a la vez
+export async function guardarCambiosPlanilla(partidoId: string, antes: Planilla, despues: Planilla) {
+  const cambios: unknown[] = [];
+  for (const jid of new Set([...Object.keys(antes), ...Object.keys(despues)])) {
+    const a = antes[jid];
+    const d = despues[jid];
+    if (JSON.stringify(a) === JSON.stringify(d)) continue;
+    cambios.push(new FieldPath("planilla", jid), d ?? deleteField());
+  }
+  if (!cambios.length) return;
+  const [primero, valor, ...resto] = cambios;
+  await updateDoc(doc(getDb(), "partidos", partidoId), primero as FieldPath, valor, ...resto, "actualizado", serverTimestamp());
+}
+
+// ---------- Partido en vivo ----------
+
+// Eventos en tiempo real (el filtro por división lo exigen las reglas al staff)
+export function escucharEventos(partidoId: string, divisionId: string, alCambiar: (es: Evento[]) => void, alFallar: (e: Error) => void) {
+  return onSnapshot(
+    query(collection(getDb(), "partidos", partidoId, "eventos"), where("divisionId", "==", divisionId)),
+    (s) => alCambiar(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Evento, "id">) }))),
+    alFallar,
+  );
+}
+
+export async function agregarEvento(p: Pick<Partido, "id" | "divisionId">, e: Omit<Evento, "id" | "momento">, uid: string) {
+  await addDoc(collection(getDb(), "partidos", p.id, "eventos"), {
+    ...e,
+    jugadorId: e.jugadorId ?? null,
+    entraId: e.entraId ?? null,
+    divisionId: p.divisionId,
+    momento: Date.now(),
+    creadoPor: uid,
+  });
+}
+
+export const borrarEvento = (partidoId: string, eventoId: string) => deleteDoc(doc(getDb(), "partidos", partidoId, "eventos", eventoId));
+
+export const guardarReloj = (partidoId: string, reloj: Reloj) =>
+  updateDoc(doc(getDb(), "partidos", partidoId), { reloj, actualizado: serverTimestamp() });
+
+// Cierra el partido: resultado, planilla (estadísticas, quién entró, minutos) y bonus URBA
+export async function cerrarPartido(p: Partido, eventos: Evento[]) {
+  const m = marcador(eventos);
+  const b = bonus(m);
+  await updateDoc(doc(getDb(), "partidos", p.id), {
+    estado: "jugado",
+    puntosFavor: m.propio,
+    puntosContra: m.rival,
+    planilla: planillaFinal(p.planilla ?? {}, eventos, p.reloj?.duracion ?? 40),
+    bonusOfensivo: b.ofensivo,
+    bonusDefensivo: b.defensivo,
+    actualizado: serverTimestamp(),
+  });
+}

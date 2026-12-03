@@ -5,12 +5,16 @@ import { useEffect, useState } from "react";
 
 import { useAuth } from "@/components/auth/AuthProvider";
 import { useEquipos } from "@/components/equipos/useEquipos";
+import { EstadoDelJugador } from "@/components/disponibilidad/EstadoDelJugador";
 import { LesionesDelJugador } from "@/components/lesiones/LesionesDelJugador";
+import { PartidosDelJugador } from "@/components/partidos/PartidosDelJugador";
 import { AccesoJugador } from "@/components/plantel/AccesoJugador";
 import { TestsDelJugador } from "@/components/tests/TestsDelJugador";
 import { AsistenciaDelJugador } from "@/components/presentismo/AsistenciaDelJugador";
 import { nombreDivision } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
+import { gestionaLesiones } from "@/lib/lesiones";
+import { cargaPartidos } from "@/lib/partidos";
 import { edad, textoPuesto } from "@/lib/plantel";
 import type { Jugador } from "@/lib/types";
 
@@ -54,7 +58,15 @@ function Seccion({ titulo, children }: { titulo: string; children: React.ReactNo
   );
 }
 
-export function FichaJugador({ jugador, onCerrar }: { jugador: Jugador; onCerrar: () => void }) {
+export function FichaJugador({
+  jugador,
+  onCerrar,
+  onApto,
+}: {
+  jugador: Jugador;
+  onCerrar: () => void;
+  onApto?: (aptoHasta: string | null) => void;
+}) {
   const [detalle, setDetalle] = useState<Detalle | null>(null);
   const [error, setError] = useState(false);
 
@@ -126,6 +138,11 @@ export function FichaJugador({ jugador, onCerrar }: { jugador: Jugador; onCerrar
           </button>
         </div>
 
+        {/* Disponibilidad y apto médico (dato de salud) */}
+        {perfil && gestionaLesiones(perfil) && sesion.estado === "conSesion" && (
+          <EstadoDelJugador perfil={perfil} uid={sesion.user.uid} jugador={jugador} onApto={onApto} />
+        )}
+
         <Seccion titulo="Datos básicos">
           <Dato etiqueta={jugador.tipoDocumento === "PAS" ? "Pasaporte" : "DNI"} valor={<span className="font-mono">{jugador.id}</span>} />
           <Dato etiqueta="Edad" valor={anios !== null ? `${anios} años` : null} />
@@ -139,6 +156,13 @@ export function FichaJugador({ jugador, onCerrar }: { jugador: Jugador; onCerrar
           <section className="mt-6">
             <h3 className="border-b border-borde pb-1 text-sm font-semibold text-acento">Asistencia</h3>
             <AsistenciaDelJugador jugadorId={jugador.id} compacta />
+          </section>
+        )}
+
+        {cargaPartidos(perfil) && (
+          <section className="mt-6">
+            <h3 className="border-b border-borde pb-1 text-sm font-semibold text-acento">Partidos de la temporada</h3>
+            <PartidosDelJugador jugadorId={jugador.id} divisionId={jugador.divisionActual} />
           </section>
         )}
 
