@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { diasDe, diasDeBaja, gravedad, ordenarLesiones, resumenLesiones, textoZona, validarLesion } from "../src/lib/lesiones.ts";
+import { diasDe, diasDeBaja, gravedad, gravedadDe, ordenarLesiones, resumenLesiones, superoEstimado, textoZona, validarLesion, vueltaEstimada } from "../src/lib/lesiones.ts";
 
 describe("lesiones", () => {
   test("días de baja", () => {
@@ -71,12 +71,29 @@ describe("lesiones", () => {
       "2026-12-01",
     );
     assert.deepEqual(r.activas.map((x) => [x.id, x.dias]), [["b", 426], ["a", 10]]);
-    assert.equal(r.avisadas, 1);
+    assert.equal(r.avisadas.length, 1);
+    assert.deepEqual(r.temporada.map((x) => x.id), ["a", "d", "c"]);
     assert.equal(r.total, 3);
     assert.deepEqual(r.porGravedad, { leve: 1, moderada: 1, grave: 1 });
     assert.equal(r.promedioDias, 22);
     assert.deepEqual(r.porContexto, { partido: 1, entrenamiento: 1, fuera: 1 });
     assert.deepEqual(r.zonas, [{ zona: "Rodilla", cantidad: 2 }, { zona: "Tobillo / pie", cantidad: 1 }]);
     assert.equal(resumenLesiones([], "2026").promedioDias, null);
+  });
+  test("tiempo estimado: vuelta, gravedad y si se pasó", () => {
+    const a = { estado: "activa", fecha: "2026-11-21", diasEstimados: 21 };
+    assert.equal(vueltaEstimada(a), "2026-12-12");
+    assert.equal(vueltaEstimada({ fecha: "2026-11-21" }), null);
+    assert.equal(gravedadDe(a, "2026-11-22"), "moderada"); // lleva 1 día, estimado 21
+    assert.equal(gravedadDe({ ...a, diasEstimados: 42 }, "2026-11-22"), "grave");
+    assert.equal(gravedadDe({ estado: "alta", fecha: "2026-11-01", diasBaja: 5, diasEstimados: 42 }), "leve"); // de alta: lo real
+    assert.equal(gravedadDe({ estado: "avisada", fecha: "2026-11-01" }), null);
+    assert.equal(superoEstimado(a, "2026-12-12"), false);
+    assert.equal(superoEstimado(a, "2026-12-13"), true);
+    assert.equal(superoEstimado({ estado: "activa", fecha: "2026-11-21" }, "2027-01-01"), false);
+    const base = { fecha: "2026-11-01", zona: "Rodilla", contexto: "partido", estado: "activa" };
+    assert.equal(validarLesion({ ...base, diasEstimados: 14 }, "2026-12-01"), null);
+    assert.ok(validarLesion({ ...base, diasEstimados: 0 }, "2026-12-01"));
+    assert.ok(validarLesion({ ...base, diasEstimados: 400 }, "2026-12-01"));
   });
 });

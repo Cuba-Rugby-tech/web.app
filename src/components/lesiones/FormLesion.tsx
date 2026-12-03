@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import type { DatosLesion } from "@/components/lesiones/datos";
+import { fechaCorta } from "@/components/lesiones/ItemLesion";
 import { fechaLocal } from "@/lib/presentismo";
 import {
   CONTEXTOS,
@@ -10,8 +11,12 @@ import {
   GRAVEDADES,
   gravedad,
   LADOS,
+  MAX_DIAS_ESTIMADOS,
+  SEMANAS_ESTIMADAS,
+  superoEstimado,
   TIPOS,
   validarLesion,
+  vueltaEstimada,
   ZONAS_CUERPO,
   type Contexto,
   type EstadoLesion,
@@ -78,6 +83,8 @@ export function FormLesion({
   // Al revisar un aviso, queda activa por defecto
   const [estado, setEstado] = useState<EstadoLesion>(staff ? (lesion?.estado === "alta" ? "alta" : "activa") : "avisada");
   const [fechaAlta, setFechaAlta] = useState(lesion?.fechaAlta ?? "");
+  const [estimado, setEstimado] = useState(lesion?.diasEstimados ? String(lesion.diasEstimados) : "");
+  const diasEstimados = estimado.trim() ? Number(estimado) : null;
   const [comentario, setComentario] = useState(lesion?.comentario ?? "");
   const [notas, setNotas] = useState(notasIniciales);
   const [guardando, setGuardando] = useState(false);
@@ -94,6 +101,7 @@ export function FormLesion({
       tipo: staff ? tipo : null,
       estado,
       fechaAlta: estado === "alta" ? fechaAlta : null,
+      diasEstimados: staff ? diasEstimados : null,
       comentario: comentario.trim() || null,
     };
     const e = validarLesion(datos, hoy);
@@ -183,10 +191,44 @@ export function FormLesion({
               </div>
             </div>
           )}
+          <div className="mt-5">
+            <label className="text-sm font-semibold text-texto" htmlFor="dias-estimados">
+              Tiempo estimado de baja <span className="font-normal text-tenue">(opcional)</span>
+            </label>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              {SEMANAS_ESTIMADAS.map((s) => (
+                <Opcion key={s} activo={diasEstimados === s * 7} onClick={() => setEstimado(diasEstimados === s * 7 ? "" : String(s * 7))}>
+                  {s} {s === 1 ? "semana" : "semanas"}
+                </Opcion>
+              ))}
+              <span className="flex items-center gap-1.5 text-sm text-suave">
+                <input
+                  id="dias-estimados"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={MAX_DIAS_ESTIMADOS}
+                  value={estimado}
+                  onChange={(e) => setEstimado(e.target.value)}
+                  className="w-20 rounded-xl border border-borde bg-superficie px-3 py-1.5 text-sm text-texto"
+                />
+                días
+              </span>
+            </div>
+            {diasEstimados && Number.isInteger(diasEstimados) && diasEstimados > 0 && (
+              <p className="mt-2 text-sm text-suave">
+                Vuelve aprox. el <b className="text-texto">{fechaCorta(vueltaEstimada({ fecha, diasEstimados }) ?? "")}</b>
+                {estado === "activa" && superoEstimado({ estado, fecha, diasEstimados }, hoy) && (
+                  <span className="text-amber-300"> · ya superó lo estimado</span>
+                )}
+              </p>
+            )}
+          </div>
           {dias !== null && (estado === "activa" || fechaAlta) && (
             <p className="mt-3 text-sm text-suave">
               {estado === "activa" ? "Lleva" : "Estuvo"} <b className="text-texto">{dias} días</b> de baja ·{" "}
-              {GRAVEDADES[gravedad(dias)]}
+              {GRAVEDADES[gravedad(estado === "activa" && diasEstimados ? Math.max(dias, diasEstimados) : dias)]}
+              {estado === "activa" && diasEstimados ? " (según lo estimado)" : ""}
             </p>
           )}
         </>

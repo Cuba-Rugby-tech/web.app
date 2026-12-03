@@ -335,7 +335,9 @@ service cloud.firestore {
         && d.contexto in ['partido', 'entrenamiento', 'fuera']
         && d.zona is string && d.zona.size() > 0 && d.zona.size() <= 40
         && d.get('lado', null) in [null, 'izq', 'der', 'ambos']
-        && (d.get('comentario', null) == null || (d.comentario is string && d.comentario.size() <= 500));
+        && (d.get('comentario', null) == null || (d.comentario is string && d.comentario.size() <= 500))
+        && (d.get('diasEstimados', null) == null
+             || (d.diasEstimados is int && d.diasEstimados >= 1 && d.diasEstimados <= 365));
     }
 
     // Lesión: id automático. Estados: avisada (por el jugador, falta revisar) · activa · alta.
@@ -346,7 +348,7 @@ service cloud.firestore {
       // Staff / médico: la registran ya revisada
       allow create: if gestionaLesion(request.resource.data.divisionId)
         && request.resource.data.keys().hasOnly(['jugadorId', 'divisionId', 'temporada', 'fecha', 'contexto',
-             'zona', 'lado', 'tipo', 'estado', 'fechaAlta', 'diasBaja', 'comentario', 'origen',
+             'zona', 'lado', 'tipo', 'estado', 'fechaAlta', 'diasBaja', 'diasEstimados', 'comentario', 'origen',
              'creadaPor', 'creada', 'actualizada'])
         && request.resource.data.divisionId == divisionDe(request.resource.data.jugadorId)
         && request.resource.data.estado in ['activa', 'alta']
@@ -369,7 +371,7 @@ service cloud.firestore {
 
       allow update: if gestionaLesion(resource.data.divisionId)
         && soloCambia(['fecha', 'contexto', 'zona', 'lado', 'tipo', 'estado', 'fechaAlta', 'diasBaja',
-             'comentario', 'actualizada', 'revisadaPor'])
+             'diasEstimados', 'comentario', 'actualizada', 'revisadaPor'])
         && request.resource.data.estado in ['activa', 'alta']
         && lesionValida(request.resource.data);
 

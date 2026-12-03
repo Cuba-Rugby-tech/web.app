@@ -102,7 +102,7 @@ Al ingresar, cada uno ve el resumen de lo que su perfil tiene habilitado: admin 
 - **Jugadores en riesgo:** menos del 60% en las últimas 4 semanas (mínimo 2 sesiones).
 - **Listas pendientes:** entrenamientos programados de la última semana sin lista.
 - **Presentes por QR** (últimos 7 días) y **estado del plantel** (última encuesta y zonas más repetidas).
-- **Lesiones** (staff, coordinación, admin y médico / kine): lesionados activos y avisos sin revisar; lesiones de la temporada por gravedad y contexto, días de baja promedio (de las dadas de alta) y zonas más frecuentes; lista de quiénes están lesionados. Se calcula en el navegador con las lesiones de la temporada y las abiertas (`resumenLesiones` en `src/lib/lesiones.ts`): son pocas, así que no se precalculan totales.
+- **Lesiones** (staff, coordinación, admin y médico / kine): lesionados activos y avisos sin revisar; lesiones de la temporada por gravedad y contexto, días de baja promedio (de las dadas de alta) y zonas más frecuentes; lista de quiénes están lesionados. Al tocar cada número (activos, avisos, total, gravedad, contexto o zona) se abre el detalle con quiénes son. Se calcula en el navegador con las lesiones de la temporada y las abiertas (`resumenLesiones` en `src/lib/lesiones.ts`): son pocas, así que no se precalculan totales.
 - Constantes en `src/lib/kpis.ts`. Al sumar módulos (lesiones, tests, composición, partidos, GPS) se agregan sus tarjetas.
 
 ## Orden de implementación
@@ -143,6 +143,7 @@ Al ingresar, cada uno ve el resumen de lo que su perfil tiene habilitado: admin 
 - **Quién carga:** el staff de la división, el **médico / kine** (todas las divisiones), coordinación y admin. El **jugador avisa** una lesión propia en cualquier momento desde "Mis lesiones" (no depende del QR); queda **Avisada** y no cuenta hasta que el staff o el médico la revisa (la pasa a Activa o De alta) o la descarta.
 - **Campos:** fecha, contexto (partido / entrenamiento / fuera del rugby), zona (las de la encuesta) y lado, tipo (muscular, ligamentaria / articular, ósea, contusión, conmoción, otra), estado (avisada · activa · de alta), fecha de alta, comentario (lo ve el jugador).
 - **Gravedad** por días de baja: leve 1–7, moderada 8–28, grave más de 28. Los días se guardan al dar el alta; si sigue activa, se cuentan hasta hoy.
+- **Tiempo estimado de baja** (`diasEstimados`, opcional, 1–365 días): lo carga el staff / médico (chips de 1 a 8 semanas o días). Muestra "13 de 21 días · vuelve aprox. dd/mm" y avisa en ámbar si sigue activa y ya pasó lo estimado. Mientras está activa, la gravedad usa el mayor entre lo estimado y lo que lleva; al dar el alta, lo real. El jugador ve su fecha estimada de vuelta.
 - **Notas médicas** en `lesiones/{id}/privado/notas`: el jugador nunca las ve (las reglas no ocultan campos, por eso van aparte).
 - **Datos:** `lesiones/{id}` (con `jugadorId` y `divisionId` de la lesión). Próximo: `lesionesTotales/{temporada}_{division}` para las tarjetas del Inicio.
 - **Integración con presentismo:** en la lista, 🩹 junto a quien tiene una lesión activa o avisada (abre la lesión); al marcarle **J** queda "Justificado · lesión" (no cuenta para el %; se puede destildar). Si respondió 😐 / 😣 en la encuesta, link **"Registrar lesión"** con la zona y el contexto (martes = partido) ya completados.

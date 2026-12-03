@@ -62,6 +62,7 @@ export interface Lesion {
   estado: EstadoLesion;
   fechaAlta?: string | null;
   diasBaja?: number | null;
+  diasEstimados?: number | null; // tiempo estimado de baja (lo carga el staff / médico)
   comentario?: string | null;
   origen: "jugador" | "staff";
 }
@@ -89,6 +90,29 @@ export function diasDe(l: Pick<Lesion, "estado" | "fecha" | "fechaAlta" | "diasB
   return diasDeBaja(l.fecha, l.estado === "alta" ? l.fechaAlta : null, hoy);
 }
 
+// ---------- Tiempo estimado ----------
+
+export const MAX_DIAS_ESTIMADOS = 365; // igual que lesionValida() en firestore.rules
+export const SEMANAS_ESTIMADAS = [1, 2, 3, 4, 6, 8];
+
+const sumarDias = (f: string, n: number) => new Date(dia(f) + n * 86_400_000).toISOString().slice(0, 10);
+
+// Fecha estimada de vuelta (AAAA-MM-DD) o null si no hay estimado
+export const vueltaEstimada = (l: Pick<Lesion, "fecha" | "diasEstimados">) =>
+  typeof l.diasEstimados === "number" ? sumarDias(l.fecha, l.diasEstimados) : null;
+
+// Gravedad: la activa con estimado usa el mayor entre lo estimado y lo que lleva; la de alta, lo real
+export function gravedadDe(l: Pick<Lesion, "estado" | "fecha" | "fechaAlta" | "diasBaja" | "diasEstimados">, hoy?: string): Gravedad | null {
+  const dias = diasDe(l, hoy);
+  if (dias === null) return null;
+  return gravedad(l.estado === "activa" && typeof l.diasEstimados === "number" ? Math.max(dias, l.diasEstimados) : dias);
+}
+
+// Sigue activa y ya pasó el tiempo estimado
+export function superoEstimado(l: Pick<Lesion, "estado" | "fecha" | "diasEstimados">, hoy?: string): boolean {
+  return l.estado === "activa" && typeof l.diasEstimados === "number" && diasDeBaja(l.fecha, null, hoy) > l.diasEstimados;
+}
+
 export const textoContexto = (c: Contexto) => CONTEXTOS.find((x) => x.valor === c)?.texto ?? c;
 export const textoTipo = (t?: TipoLesion | null) => (t ? (TIPOS.find((x) => x.valor === t)?.texto ?? t) : null);
 export const textoLado = (l?: Lado | null) => (l ? (LADOS.find((x) => x.valor === l)?.texto ?? l) : null);
@@ -107,7 +131,7 @@ export interface ErrorLesion {
 
 // Validación del formulario (las reglas lo vuelven a validar)
 export function validarLesion(
-  d: { fecha: string; zona: string; contexto?: Contexto | null; estado: EstadoLesion; fechaAlta?: string | null; comentario?: string | null },
+  d: { fecha: string; zona: string; contexto?: Contexto | null; estado: EstadoLesion; fechaAlta?: string | null; comentario?: string | null; diasEstimados?: number | null },
   hoy: string = fechaLocal(),
 ): ErrorLesion | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.fecha)) return { error: "Elegí la fecha de la lesión." };
@@ -119,6 +143,8 @@ export function validarLesion(
     if (d.fechaAlta < d.fecha) return { error: "El alta no puede ser anterior a la lesión." };
     if (d.fechaAlta > hoy) return { error: "El alta no puede ser futura." };
   }
+  if (d.diasEstimados != null && (!Number.isInteger(d.diasEstimados) || d.diasEstimados < 1 || d.diasEstimados > MAX_DIAS_ESTIMADOS))
+    return { error: `El tiempo estimado tiene que ser entre 1 y ${MAX_DIAS_ESTIMADOS} días.` };
   if ((d.comentario ?? "").length > 500) return { error: "El comentario es muy largo (máximo 500 caracteres)." };
   return null;
 }
@@ -127,7 +153,8 @@ export function validarLesion(
 
 export interface ResumenLesiones {
   activas: (Lesion & { dias: number })[]; // la de más días primero
-  avisadas: number; // avisos sin revisar
+  avisadas: Lesion[]; // avisos sin revisar
+  temporada: (Lesion & { dias: number; gravedad: Gravedad })[]; // revisadas de la temporada (para el detalle)
   total: number; // revisadas de la temporada (activas + de alta)
   porGravedad: Record<Gravedad, number>;
   promedioDias: number | null; // de las dadas de alta
@@ -139,7 +166,8 @@ export interface ResumenLesiones {
 export function resumenLesiones(ls: Lesion[], temporada: string, hoy?: string): ResumenLesiones {
   const r: ResumenLesiones = {
     activas: [],
-    avisadas: 0,
+    avisadas: [],
+    temporada: [],
     total: 0,
     porGravedad: { leve: 0, moderada: 0, grave: 0 },
     promedioDias: null,
@@ -151,14 +179,16 @@ export function resumenLesiones(ls: Lesion[], temporada: string, hoy?: string): 
   let altas = 0;
   for (const l of ls) {
     if (l.estado === "avisada") {
-      r.avisadas++;
+      r.avisadas.push(l);
       continue;
     }
     const dias = diasDe(l, hoy) ?? 0;
     if (l.estado === "activa") r.activas.push({ ...l, dias });
     if (l.temporada !== temporada) continue;
+    const g = gravedadDe(l, hoy) ?? gravedad(dias);
+    r.temporada.push({ ...l, dias, gravedad: g });
     r.total++;
-    r.porGravedad[gravedad(dias)]++;
+    r.porGravedad[g]++;
     if (l.contexto in r.porContexto) r.porContexto[l.contexto]++;
     zonas.set(l.zona, (zonas.get(l.zona) ?? 0) + 1);
     if (l.estado === "alta") {
@@ -167,6 +197,7 @@ export function resumenLesiones(ls: Lesion[], temporada: string, hoy?: string): 
     }
   }
   r.activas.sort((a, b) => b.dias - a.dias);
+  r.temporada.sort((a, b) => b.fecha.localeCompare(a.fecha));
   r.promedioDias = altas ? Math.round(diasAlta / altas) : null;
   r.zonas = [...zonas]
     .map(([zona, cantidad]) => ({ zona, cantidad }))
