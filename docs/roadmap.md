@@ -91,6 +91,16 @@ Rendimiento colectivo por equipo y partido.
 - **Video:** no se almacena en Firebase; solo links y metadatos.
 - **Catapult:** se empieza importando CSV. Los archivos crudos no se guardan (Spark no incluye almacenamiento de archivos); solo el resumen. La API de Catapult se evaluará más adelante.
 
+## Inicio (tablero de KPIs)
+
+Al ingresar, cada uno ve el resumen de lo que su perfil tiene habilitado: admin y coordinación, todas las divisiones; staff, solo las suyas; jugador, el acceso a dar el presente.
+
+- **Asistencia del mes** (total y por división, vs. el mes anterior; objetivo 80%), desde `presentismoTotales`.
+- **Jugadores en riesgo:** menos del 60% en las últimas 4 semanas (mínimo 2 sesiones).
+- **Listas pendientes:** entrenamientos programados de la última semana sin lista.
+- **Presentes por QR** (últimos 7 días) y **estado del plantel** (última encuesta y zonas más repetidas).
+- Constantes en `src/lib/kpis.ts`. Al sumar módulos (lesiones, tests, composición, partidos, GPS) se agregan sus tarjetas.
+
 ## Orden de implementación
 
 1. Silo Jugadores (base común: temporadas, divisiones, equipos, jugadores, usuarios y roles) + importación de BD.UAR.

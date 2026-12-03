@@ -38,6 +38,12 @@ export default function PresentismoPage() {
   const { divisiones } = useDivisiones(puede);
 
   const [fecha, setFecha] = useState(fechaLocal());
+
+  // ?fecha=AAAA-MM-DD (desde las listas pendientes del Inicio)
+  useEffect(() => {
+    const f = new URLSearchParams(window.location.search).get("fecha");
+    if (f && /^\d{4}-\d{2}-\d{2}$/.test(f) && f <= fechaLocal()) setFecha(f);
+  }, []);
   const [estado, setEstado] = useState<Record<string, Sesion | null>>({});
   const [porQR, setPorQR] = useState<Record<string, number>>({});
   const [abriendo, setAbriendo] = useState<string | null>(null);

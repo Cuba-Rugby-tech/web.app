@@ -36,6 +36,10 @@ const armaEquipos = (p: Perfil | null) =>
 
 const SECCIONES: Seccion[] = [
   {
+    titulo: "General",
+    items: [{ href: "/", texto: "Inicio", icono: "inicio", visible: (p) => !!p }],
+  },
+  {
     titulo: "Jugadores",
     items: [
       { href: "/plantel/", texto: "Lista", icono: "jugadores", visible: esStaffOMas },
@@ -71,6 +75,7 @@ const SECCIONES: Seccion[] = [
 
 // Íconos de trazo simples (24×24)
 const ICONOS = {
+  inicio: "M4 13h6V4H4zm10 7h6v-9h-6zM4 20h6v-4H4zm10-11h6V4h-6z",
   jugadores: "M16 7a4 4 0 11-8 0 4 4 0 018 0zM4 21a8 8 0 0116 0",
   equipos: "M8 3l-5 3 2 4 2-1v11h10V9l2 1 2-4-5-3a4 4 0 01-8 0z",
   presentismo: "M8 2v3m8-3v3M4 8h16M5 5h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1zm4 9l2 2 4-4",

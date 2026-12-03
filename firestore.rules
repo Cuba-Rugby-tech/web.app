@@ -283,7 +283,8 @@ service cloud.firestore {
     // Totales precalculados por jugador, en un documento por división y temporada
     // (uno solo, para no superar el límite de verificaciones de reglas con 100+ jugadores)
     match /presentismoTotales/{totalesId} {
-      allow read: if veTodo() || esStaffDe(resource.data.divisionId);
+      // resource == null: el tablero de Inicio pide los totales aunque la división todavía no tenga
+      allow read: if veTodo() || resource == null || esStaffDe(resource.data.divisionId);
       allow create: if tomaLista(request.resource.data.divisionId)
         && totalesId == request.resource.data.temporada + '_' + request.resource.data.divisionId
         && request.resource.data.keys().hasOnly(['divisionId', 'temporada', 'jugadores']);

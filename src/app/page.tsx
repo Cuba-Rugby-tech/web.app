@@ -1,71 +1,60 @@
-import Image from "next/image";
+"use client";
+
 import Link from "next/link";
 
-const modulos = [
-  { nombre: "Entrenamientos y presentismo", detalle: "Asistencia por jugador y división" },
-  { nombre: "Partidos", detalle: "Partidos jugados por división y equipo" },
-  { nombre: "Lesiones", detalle: "Tipo, gravedad y días de baja" },
-  { nombre: "Datos corporales", detalle: "Evolución de peso, altura y más" },
-  { nombre: "Rutinas", detalle: "Planes de entrenamiento y cumplimiento" },
-];
+import { useAuth } from "@/components/auth/AuthProvider";
+import { Portada } from "@/components/inicio/Portada";
+import { Tablero } from "@/components/inicio/Tablero";
+import { BarraApp } from "@/components/navegacion/BarraApp";
+import { DIVISIONES } from "@/lib/estructura";
 
-export default function Home() {
+// Sin sesión: portada pública. Con sesión: Inicio con el resumen de lo que cada uno puede ver
+// (admin y coordinación: todas las divisiones; staff: las suyas; jugador: acceso a dar el presente).
+export default function Inicio() {
+  const sesion = useAuth();
+
+  if (sesion.estado === "sinSesion") return <Portada />;
+
+  const perfil = sesion.estado === "conSesion" && sesion.perfil !== "cargando" ? sesion.perfil : undefined;
+  const divisiones =
+    perfil?.rol === "admin" || perfil?.rol === "coordinacion"
+      ? DIVISIONES.map((d) => d.id)
+      : perfil?.rol === "staff"
+        ? (perfil.divisiones ?? [])
+        : [];
+
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="border-b-2 border-acento">
-        <div className="mx-auto flex w-full max-w-3xl justify-end px-4 py-3">
-          <Link href="/cuenta/" className="etiqueta corte-angulo bg-acento px-5 py-2 text-fondo hover:bg-acento/90">
-            Ingresar
-          </Link>
-        </div>
-      </header>
-
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center px-4 py-12 text-center sm:py-16">
-        <Image
-          src="/brand/cuba-escudo.png"
-          alt="Escudo del Club Universitario de Buenos Aires"
-          width={120}
-          height={178}
-          priority
-        />
-
-        <h1 className="titulo mt-6 text-5xl text-texto sm:text-6xl">Rugby CUBA</h1>
-        <p className="etiqueta mt-3 text-acento">Departamento de Tecnología · Capitanía de Rugby</p>
-
-        <p className="mt-6 max-w-xl text-base leading-relaxed text-suave">
-          Herramientas para generar información valiosa y tomar mejores decisiones en el rugby del club,
-          con foco en el plantel de Mayores.
-        </p>
-
-        <span className="mt-8 inline-flex items-center gap-2 rounded-full border border-acento/40 bg-superficie px-4 py-1.5 text-sm font-medium text-acento">
-          <span className="h-2 w-2 animate-pulse rounded-full bg-acento" />
-          En construcción
-        </span>
-
-        <section className="mt-12 w-full">
-          <h2 className="etiqueta text-left text-tenue">Próximos módulos</h2>
-          <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-            {modulos.map((m, i) => (
-              <li
-                key={m.nombre}
-                className="flex items-start gap-3 rounded-2xl border border-borde bg-superficie p-4 text-left"
-              >
-                <span className="titulo flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-acento bg-cuba-azul text-sm text-texto">
-                  {i + 1}
-                </span>
-                <div>
-                  <p className="font-semibold text-texto">{m.nombre}</p>
-                  <p className="text-sm text-tenue">{m.detalle}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
+      <BarraApp />
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
+        {perfil === undefined ? (
+          <p className="mt-6 text-tenue">Cargando…</p>
+        ) : perfil === null ? (
+          <p className="mt-6 rounded-xl bg-amber-400/10 p-4 text-amber-200">
+            Tu cuenta todavía no tiene acceso.{" "}
+            <Link href="/cuenta/" className="underline">
+              Ir a Mi cuenta
+            </Link>
+          </p>
+        ) : perfil.rol === "jugador" ? (
+          <>
+            <h1 className="titulo text-4xl text-texto">Inicio</h1>
+            <p className="etiqueta mt-1 text-acento">Hola, {perfil.nombre.split(" ")[0]}</p>
+            <Link
+              href="/presentismo/qr/"
+              className="etiqueta corte-angulo mt-6 inline-block bg-acento px-6 py-3 text-fondo hover:bg-acento/90"
+            >
+              Dar el presente
+            </Link>
+          </>
+        ) : divisiones.length === 0 ? (
+          <p className="mt-6 rounded-xl bg-amber-400/10 p-4 text-amber-200">
+            Todavía no tenés divisiones asignadas. Pedile a un admin que te las asigne.
+          </p>
+        ) : (
+          <Tablero perfil={perfil} divisiones={divisiones} />
+        )}
       </main>
-
-      <footer className="border-t border-borde px-4 py-4 text-center text-xs text-tenue">
-        Club Universitario de Buenos Aires · Desde 1918
-      </footer>
     </div>
   );
 }
