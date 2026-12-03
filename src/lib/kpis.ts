@@ -127,3 +127,27 @@ export function resumenEncuesta(respuestas: { fecha: string; estado: EstadoEncue
   r.zonas = [...zonas].map(([zona, cantidad]) => ({ zona, cantidad })).sort((a, b) => b.cantidad - a.cantidad);
   return r;
 }
+
+// Sesiones de los últimos días donde puede haber presentes por QR: las programadas (aunque nadie
+// haya abierto la lista todavía; incluye las de hoy) y las que ya existen (p. ej. sesiones extra).
+export function sesionesDeLosUltimosDias(
+  horarios: Record<string, Horario[]>,
+  existentes: { id: string; divisionId: string; fecha: string }[],
+  ahora: Date,
+  dias = DIAS_PENDIENTES,
+): { id: string; divisionId: string; fecha: string }[] {
+  const desde = fechaLocal(new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() - (dias - 1)));
+  const por = new Map<string, { id: string; divisionId: string; fecha: string }>();
+  for (const s of existentes) if (s.fecha >= desde) por.set(s.id, { id: s.id, divisionId: s.divisionId, fecha: s.fecha });
+  for (let i = dias - 1; i >= 0; i--) {
+    const dia = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() - i);
+    const fecha = fechaLocal(dia);
+    for (const [divisionId, hs] of Object.entries(horarios)) {
+      for (const h of entrenamientosDelDia(hs, dia)) {
+        const id = idSesion(divisionId, fecha, h.hora);
+        if (!por.has(id)) por.set(id, { id, divisionId, fecha });
+      }
+    }
+  }
+  return [...por.values()];
+}
