@@ -64,7 +64,7 @@ const SECCIONES: Seccion[] = [
   {
     titulo: "Estadística",
     items: [
-      { texto: "Partidos", icono: "partidos", visible: esStaffOMas },
+      { href: "/partidos/", texto: "Partidos", icono: "partidos", visible: esStaffOMas },
       { texto: "GPS", icono: "gps", visible: esStaffOMas },
     ],
   },

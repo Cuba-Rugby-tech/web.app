@@ -769,3 +769,56 @@ describe("tests físicos", () => {
     );
   });
 });
+
+describe("partidos", () => {
+  const partido = (extra = {}) => ({
+    divisionId: "plantel", equipoId: null, temporada: "2026", fecha: "2026-04-04", hora: "15:30", rival: "Rival Ficticio",
+    condicion: "local", lugar: null, torneo: null, estado: "programado", puntosFavor: null, puntosContra: null, planilla: {},
+    creadoPor: STAFF.uid, ...extra,
+  });
+
+  test("el staff carga partidos de su división, no de otra", async () => {
+    const s = db(STAFF);
+    await assertSucceeds(setDoc(doc(s, "partidos", "p1"), partido()));
+    await assertFails(setDoc(doc(s, "partidos", "p2"), partido({ divisionId: "m19" })));
+    await assertSucceeds(
+      updateDoc(doc(s, "partidos", "p1"), {
+        estado: "jugado", puntosFavor: 24, puntosContra: 10, planilla: { "11111111": { camiseta: 10, tries: 1 } },
+      }),
+    );
+    await assertSucceeds(getDocs(query(collection(s, "partidos"), where("divisionId", "==", "plantel"))));
+    await assertSucceeds(deleteDoc(doc(s, "partidos", "p1")));
+  });
+
+  test("valida campos: jugado con resultado, temporada, creador y no cambia de división", async () => {
+    const s = db(STAFF);
+    await assertFails(setDoc(doc(s, "partidos", "p1"), partido({ estado: "jugado" })));
+    await assertFails(setDoc(doc(s, "partidos", "p1"), partido({ temporada: "2025" })));
+    await assertFails(setDoc(doc(s, "partidos", "p1"), partido({ creadoPor: "otro" })));
+    await assertFails(setDoc(doc(s, "partidos", "p1"), partido({ puntosFavor: -1 })));
+    await assertFails(setDoc(doc(s, "partidos", "p1"), partido({ otro: 1 })));
+    await assertSucceeds(setDoc(doc(s, "partidos", "p1"), partido()));
+    await assertFails(updateDoc(doc(s, "partidos", "p1"), { divisionId: "m19" }));
+  });
+
+  test("el equipo debe existir y ser de la división", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "temporadas", "2026", "equipos", "primera"), { divisionId: "plantel", nombre: "Primera", orden: 1 });
+      await setDoc(doc(ctx.firestore(), "temporadas", "2026", "equipos", "m19-a"), { divisionId: "m19", nombre: "M19 A", orden: 1 });
+    });
+    const s = db(STAFF);
+    await assertSucceeds(setDoc(doc(s, "partidos", "p1"), partido({ equipoId: "primera" })));
+    await assertFails(setDoc(doc(s, "partidos", "p2"), partido({ equipoId: "m19-a" })));
+    await assertFails(setDoc(doc(s, "partidos", "p3"), partido({ equipoId: "no-existe" })));
+  });
+
+  test("coordinación carga en cualquier división; jugador, médico y PF no ven ni cargan", async () => {
+    await assertSucceeds(setDoc(doc(db(COORD), "partidos", "p1"), partido({ divisionId: "m19", creadoPor: COORD.uid })));
+    await assertSucceeds(getDoc(doc(db(ADMIN), "partidos", "p1")));
+    await assertFails(getDoc(doc(db(STAFF), "partidos", "p1")));
+    for (const u of [JUG, MED, PF]) {
+      await assertFails(getDoc(doc(db(u), "partidos", "p1")));
+      await assertFails(setDoc(doc(db(u), "partidos", "p2"), partido({ creadoPor: u.uid })));
+    }
+  });
+});

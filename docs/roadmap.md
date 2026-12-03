@@ -86,7 +86,7 @@ Rendimiento colectivo por equipo y partido.
 
 | Módulo | Qué registra | KPIs | Carga | Estado |
 | ------ | ------------ | ---- | ----- | ------ |
-| Partidos | Fecha, rival, equipo, resultado, jugadores que participaron | Partidos ganados/perdidos; partidos jugados por jugador | Staff | Idea |
+| Partidos | Fecha, rival, equipo, resultado, planilla (tries, conversiones, penales, drops, tarjetas) | G-E-P por equipo; partidos, tries y puntos por jugador | Staff | En curso |
 | Estadística de juego | Rucks, scrums y lines ganados/perdidos, etc. | % de obtención por equipo y partido | Staff / analista | Idea |
 | Análisis de video | Link al video (YouTube no listado, Drive u otra plataforma) + etiquetas/clips | A definir | Analista | Idea |
 | GPS (Catapult) | Resumen por jugador y sesión: distancia, sprints, carga | Carga por jugador y semana | Importación de **CSV** exportado de Catapult | Idea |
@@ -159,3 +159,13 @@ Al ingresar, cada uno ve el resumen de lo que su perfil tiene habilitado: admin 
 - **Estándares:** los define el preparador físico por división y test.
 - **Datos:** `testsFisicos/{division}_{fecha}_{test}` (resultados de la jornada), `testsJugador/{jugadorId}` (`resultados.{test}.{fecha}`, historial completo; se escribe en la misma operación que la jornada) y `testsEstandares/{division}`.
 - **KPIs:** % de jugadores con el test al día (últimos 3 meses), promedio de la división, cantidad debajo del estándar, evolución contra el test anterior. Próximo: tarjeta en el Inicio.
+
+## Partidos (definiciones)
+
+- **Objetivo:** fixture y resultados por equipo, y estadísticas de cada jugador en la temporada.
+- **Carga:** staff de la división, coordinación y admin (`/partidos/`). Los jugadores no ven nada por ahora.
+- **Partido:** fecha, hora, equipo (si la división tiene equipos; si no, la división), rival, local / visitante, lugar y torneo (opcionales), estado (programado · jugado · suspendido) y resultado (puntos a favor / en contra).
+- **Planilla:** camisetas 1–15 titulares y 16–23 suplentes (con "entró"). Por jugador: tries (5), conversiones (2), penales (3), drops (3), amarillas y roja. Si la planilla no suma el resultado, se avisa (no bloquea).
+- **Datos:** `partidos/{id}` con `planilla.{jugadorId}`. Pocos documentos por temporada: los resúmenes se calculan en el navegador.
+- **KPIs:** G-E-P, puntos a favor / en contra, racha y próximo partido por equipo (Inicio); en la ficha, partidos (titular / suplente), tries, puntos y tarjetas de la temporada.
+- **Próximo:** Calendario por división (entrenamientos, partidos y días libres).
