@@ -47,3 +47,18 @@ describe("KPIs", () => {
     assert.equal(resumenEncuesta([]), null);
   });
 });
+
+import { sesionesDeLosUltimosDias } from "../src/lib/kpis.ts";
+
+describe("sesiones de los últimos días", () => {
+  test("programadas (aunque no haya lista) + existentes, sin repetir", () => {
+    const ahora = new Date(2026, 11, 3, 10, 0); // jueves
+    const hs = { m19: [{ dia: 4, hora: "19:30", lugar: "Núñez" }] };
+    const r = sesionesDeLosUltimosDias(hs, [
+      { id: "m19_2026-11-26_19-30", divisionId: "m19", fecha: "2026-11-26" }, // fuera de la semana
+      { id: "m19_2026-12-01_20-00", divisionId: "m19", fecha: "2026-12-01" }, // sesión extra
+      { id: "m19_2026-12-03_19-30", divisionId: "m19", fecha: "2026-12-03" },
+    ], ahora);
+    assert.deepEqual(r.map((s) => s.id).sort(), ["m19_2026-12-01_20-00", "m19_2026-12-03_19-30"]);
+  });
+});

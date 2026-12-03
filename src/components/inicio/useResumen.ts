@@ -10,12 +10,12 @@ import { getDb } from "@/lib/firebase/client";
 import type { Horario } from "@/lib/horarios";
 import {
   asistenciaDelMes,
-  DIAS_PENDIENTES,
   DIAS_RIESGO,
   jugadoresEnRiesgo,
   listasPendientes,
   mesAnterior,
   resumenEncuesta,
+  sesionesDeLosUltimosDias,
   type Conteo,
   type EnRiesgo,
   type Pendiente,
@@ -77,7 +77,6 @@ export function useResumen(divisionIds: string[]) {
       const hoy = fechaLocal(ahora);
       const mes = mesDe(hoy);
       const desdeRiesgo = haceDias(DIAS_RIESGO - 1, ahora);
-      const desdeSemana = haceDias(DIAS_PENDIENTES - 1, ahora);
 
       const porDivision = await Promise.all(
         ids.map(async (id) => {
@@ -102,21 +101,30 @@ export function useResumen(divisionIds: string[]) {
       const sesiones = porDivision.flatMap((d) => d.sesiones);
       const tomadas = sesiones.filter((s) => s.tomada);
 
-      // Presentes por QR y encuesta: sesiones de la última semana en divisiones con QR
-      const semanaQR = tomadas.filter((s) => s.fecha >= desdeSemana && porDivision.find((d) => d.id === s.divisionId)?.qr);
+      // Presentes por QR y encuesta, en divisiones con QR. La encuesta se muestra apenas el jugador
+      // responde (aunque el staff todavía no haya tomado lista); los % solo cuentan listas validadas.
+      const conQR = porDivision.filter((d) => d.qr);
+      const candidatas = sesionesDeLosUltimosDias(
+        Object.fromEntries(conQR.map((d) => [d.id, d.horarios])),
+        sesiones.filter((s) => conQR.some((d) => d.id === s.divisionId)),
+        ahora,
+      );
+      const porId = new Map(tomadas.map((s) => [s.id, s]));
       let porQR = 0;
       let presentes = 0;
       const respuestas: { fecha: string; estado: EstadoEncuesta; zona?: string }[] = [];
       await Promise.all(
-        semanaQR.map(async (s) => {
-          const checkins = await leerCheckins(s.id, s.divisionId).catch(() => ({}));
-          for (const [jid, m] of Object.entries(s.asistencia)) {
+        candidatas.map(async (c) => {
+          const checkins = await leerCheckins(c.id, c.divisionId).catch(() => ({}));
+          for (const x of Object.values(checkins)) {
+            if (x.encuesta) respuestas.push({ fecha: c.fecha, estado: x.encuesta.estado, zona: x.encuesta.zona });
+          }
+          const validada = porId.get(c.id);
+          if (!validada) return;
+          for (const [jid, m] of Object.entries(validada.asistencia)) {
             if (m.estado !== "presente") continue;
             presentes++;
             if (jid in checkins) porQR++;
-          }
-          for (const c of Object.values(checkins)) {
-            if (c.encuesta) respuestas.push({ fecha: s.fecha, estado: c.encuesta.estado, zona: c.encuesta.zona });
           }
         }),
       );
