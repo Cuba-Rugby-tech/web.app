@@ -163,7 +163,7 @@ export function Tablero({ perfil, divisiones }: { perfil: Perfil; divisiones: st
                 </>
               ) : (
                 <p className="mt-3 text-sm text-suave">
-                  Sin respuestas en la última semana. La encuesta la responden los jugadores con el QR, martes y jueves.
+                  Sin respuestas en la última semana. La encuesta la responden los jugadores al dar el presente con el QR.
                 </p>
               )}
             </Tarjeta>

@@ -25,7 +25,7 @@ import {
 } from "@/lib/presentismo";
 
 // Página a la que lleva el QR del vestuario. El jugador da su propio presente (y responde la
-// mini encuesta martes y jueves). ⚠️ Regla de oro: no se envía nada a nadie.
+// mini encuesta, en todos los entrenamientos). ⚠️ Regla de oro: no se envía nada a nadie.
 
 type Estado =
   | { tipo: "cargando" }
@@ -83,7 +83,7 @@ export default function DarPresentePage() {
         divisionId: estado.divisionId,
         hora: estado.horario.hora,
         uid: sesion.user.uid,
-        encuesta: pregunta ? encuesta : null,
+        encuesta,
       });
       setEstado({ ...estado, checkin: await leerMiCheckin(estado.sesionId, jugadorId) });
     } catch (e) {
@@ -167,7 +167,7 @@ export default function DarPresentePage() {
       </Caja>
     );
   } else {
-    const ok = encuestaValida(pregunta ? encuesta : null, !!pregunta);
+    const ok = encuestaValida(encuesta, true);
     contenido = (
       <Caja>
         <p className="titulo text-3xl text-texto">{nombreDivision(estado.divisionId)}</p>

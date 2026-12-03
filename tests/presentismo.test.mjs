@@ -53,10 +53,10 @@ describe("presente por QR", () => {
     assert.equal(sesionEnVentana(hs, new Date(2026, 11, 8, 21, 31)), null);
     assert.equal(sesionEnVentana(hs, new Date(2026, 11, 9, 19, 30)), null); // miércoles
   });
-  test("encuesta martes y jueves", () => {
+  test("encuesta todos los días (martes y jueves con su pregunta)", () => {
     assert.equal(preguntaEncuesta(new Date(2026, 11, 8)), "¿Cómo terminaste el partido?");
     assert.equal(preguntaEncuesta(new Date(2026, 11, 10)), "¿Cómo llegás al sábado?");
-    assert.equal(preguntaEncuesta(new Date(2026, 11, 9)), null);
+    assert.equal(preguntaEncuesta(new Date(2026, 11, 9)), "¿Cómo estás hoy?");
   });
   test("encuesta válida", () => {
     assert.equal(encuestaValida({ estado: "bien" }, true), true);
