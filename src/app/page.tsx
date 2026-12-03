@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import { useAuth } from "@/components/auth/AuthProvider";
 import { Portada } from "@/components/inicio/Portada";
+import { AsistenciaDelJugador } from "@/components/presentismo/AsistenciaDelJugador";
 import { Tablero } from "@/components/inicio/Tablero";
 import { BarraApp } from "@/components/navegacion/BarraApp";
 import { DIVISIONES } from "@/lib/estructura";
@@ -46,6 +47,12 @@ export default function Inicio() {
             >
               Dar el presente
             </Link>
+            {perfil.jugadorId && (
+              <section className="mt-6 max-w-xl rounded-2xl border border-borde bg-superficie p-5">
+                <h2 className="etiqueta text-tenue">Tu asistencia</h2>
+                <AsistenciaDelJugador jugadorId={perfil.jugadorId} />
+              </section>
+            )}
           </>
         ) : divisiones.length === 0 ? (
           <p className="mt-6 rounded-xl bg-amber-400/10 p-4 text-amber-200">

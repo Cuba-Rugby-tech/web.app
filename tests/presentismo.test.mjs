@@ -84,3 +84,19 @@ describe("lista: orden y grupos", () => {
     assert.deepEqual(orden, ["b", "d", "c", "a"]);
   });
 });
+
+import { asistenciaPorJugador } from "../src/lib/presentismo.ts";
+
+describe("asistencia por jugador", () => {
+  test("suma las divisiones y se queda con la de más sesiones", () => {
+    const r = asistenciaPorJugador([
+      { divisionId: "m19", jugadores: { a: { sesiones: 2, presentes: 1, justificados: 1, porMes: { "2026-11": { sesiones: 2, presentes: 1 } } } } },
+      { divisionId: "m22", jugadores: { a: { sesiones: 5, presentes: 4, justificados: 0, porMes: { "2026-11": { sesiones: 1, presentes: 1 }, "2026-12": { sesiones: 4, presentes: 3 } } }, b: { sesiones: 1, presentes: 0 } } },
+    ]);
+    assert.deepEqual(r.find((x) => x.jugadorId === "a"), {
+      jugadorId: "a", divisionId: "m22", sesiones: 7, presentes: 5, justificados: 1,
+      porMes: { "2026-11": { sesiones: 3, presentes: 2 }, "2026-12": { sesiones: 4, presentes: 3 } },
+    });
+    assert.equal(r.length, 2);
+  });
+});

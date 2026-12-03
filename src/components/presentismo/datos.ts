@@ -102,6 +102,14 @@ export async function guardarCambios(
     tx.update(refSesion, { ...cambiosSesion, totales: totalesSesion(enBase, jugadorIds), actualizada: serverTimestamp() });
     if (Object.keys(jugadores).length) {
       tx.set(refTotales, { divisionId: sesion.divisionId, temporada, jugadores }, { merge: true });
+      // Copia por jugador, para que cada uno vea solo lo suyo
+      for (const [id, totales] of Object.entries(jugadores)) {
+        tx.set(
+          doc(db, "presentismoJugador", `${temporada}_${id}`),
+          { jugadorId: id, divisionId: sesion.divisionId, temporada, ...(totales as object) },
+          { merge: true },
+        );
+      }
     }
     return enBase;
   });
@@ -147,4 +155,20 @@ export async function darPresente(datos: {
     momento: serverTimestamp(),
     ...(datos.encuesta ? { encuesta: datos.encuesta } : {}),
   });
+}
+
+// ---------- Asistencia de un jugador ----------
+
+export interface AsistenciaJugador {
+  sesiones: number;
+  presentes: number;
+  justificados: number;
+  porMes: Record<string, { sesiones?: number; presentes?: number }>;
+}
+
+export async function leerAsistenciaJugador(jugadorId: string): Promise<AsistenciaJugador | null> {
+  const snap = await getDoc(doc(getDb(), "presentismoJugador", `${temporada}_${jugadorId}`));
+  if (!snap.exists()) return null;
+  const x = snap.data();
+  return { sesiones: x.sesiones ?? 0, presentes: x.presentes ?? 0, justificados: x.justificados ?? 0, porMes: x.porMes ?? {} };
 }

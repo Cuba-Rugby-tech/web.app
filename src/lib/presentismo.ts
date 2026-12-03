@@ -158,3 +158,52 @@ export function ordenarParaLista<T extends { id: string }>(jugadores: T[], asist
   };
   return [...jugadores].sort((a, b) => rango(a.id) - rango(b.id));
 }
+
+// ---------- Asistencia por jugador (desde los totales de cada división) ----------
+
+interface TotalesDeJugador {
+  sesiones?: number;
+  presentes?: number;
+  justificados?: number;
+  porMes?: Record<string, { sesiones?: number; presentes?: number }>;
+}
+
+export interface AsistenciaCalculada {
+  jugadorId: string;
+  divisionId: string; // la división donde tuvo más sesiones
+  sesiones: number;
+  presentes: number;
+  justificados: number;
+  porMes: Record<string, { sesiones: number; presentes: number }>;
+}
+
+// Suma lo de cada jugador en todas las divisiones (por si cambió de división durante la temporada)
+export function asistenciaPorJugador(divisiones: { divisionId: string; jugadores?: Record<string, TotalesDeJugador> }[]): AsistenciaCalculada[] {
+  const por = new Map<string, AsistenciaCalculada & { maxSesiones: number }>();
+  for (const { divisionId, jugadores } of divisiones) {
+    for (const [jid, t] of Object.entries(jugadores ?? {})) {
+      const a = por.get(jid) ?? { jugadorId: jid, divisionId, sesiones: 0, presentes: 0, justificados: 0, porMes: {}, maxSesiones: -1 };
+      a.sesiones += t.sesiones ?? 0;
+      a.presentes += t.presentes ?? 0;
+      a.justificados += t.justificados ?? 0;
+      for (const [mes, m] of Object.entries(t.porMes ?? {})) {
+        const x = (a.porMes[mes] ??= { sesiones: 0, presentes: 0 });
+        x.sesiones += m.sesiones ?? 0;
+        x.presentes += m.presentes ?? 0;
+      }
+      if ((t.sesiones ?? 0) > a.maxSesiones) {
+        a.maxSesiones = t.sesiones ?? 0;
+        a.divisionId = divisionId;
+      }
+      por.set(jid, a);
+    }
+  }
+  return [...por.values()].map((a) => ({
+    jugadorId: a.jugadorId,
+    divisionId: a.divisionId,
+    sesiones: a.sesiones,
+    presentes: a.presentes,
+    justificados: a.justificados,
+    porMes: a.porMes,
+  }));
+}

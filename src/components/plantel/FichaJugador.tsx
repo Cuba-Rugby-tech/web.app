@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { useEquipos } from "@/components/equipos/useEquipos";
 import { AccesoJugador } from "@/components/plantel/AccesoJugador";
+import { AsistenciaDelJugador } from "@/components/presentismo/AsistenciaDelJugador";
 import { nombreDivision } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { edad, textoPuesto } from "@/lib/plantel";
@@ -128,6 +129,11 @@ export function FichaJugador({ jugador, onCerrar }: { jugador: Jugador; onCerrar
           <Dato etiqueta="Categoría UAR" valor={jugador.categoriaUAR} />
           <Dato etiqueta="Referee" valor={jugador.esReferee ? "Sí" : "No"} />
         </Seccion>
+
+        <section className="mt-6">
+          <h3 className="border-b border-borde pb-1 text-sm font-semibold text-acento">Asistencia</h3>
+          <AsistenciaDelJugador jugadorId={jugador.id} compacta />
+        </section>
 
         {error && <p className="mt-6 text-sm text-red-400">No se pudo cargar el resto de la ficha.</p>}
         {!detalle && !error && <p className="mt-6 text-sm text-tenue">Cargando…</p>}

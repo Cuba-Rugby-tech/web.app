@@ -521,3 +521,36 @@ describe("tablero de Inicio", () => {
     await assertFails(q(STAFF, "m19"));
   });
 });
+
+describe("asistencia por jugador", () => {
+  const datos = (jid, div = "plantel") => ({ jugadorId: jid, divisionId: div, temporada: "2026", sesiones: 3, presentes: 2, justificados: 0, porMes: { "2026-12": { sesiones: 3, presentes: 2 } } });
+
+  test("el jugador lee solo lo suyo (aunque todavía no exista)", async () => {
+    await assertSucceeds(getDoc(doc(db(JUG), "presentismoJugador", "2026_11111111")));
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "presentismoJugador", "2026_11111111"), datos("11111111"));
+      await setDoc(doc(ctx.firestore(), "presentismoJugador", "2026_22222222"), datos("22222222", "m19"));
+    });
+    await assertSucceeds(getDoc(doc(db(JUG), "presentismoJugador", "2026_11111111")));
+    await assertFails(getDoc(doc(db(JUG), "presentismoJugador", "2026_22222222")));
+    await assertSucceeds(getDoc(doc(db(STAFF), "presentismoJugador", "2026_11111111")));
+    await assertFails(getDoc(doc(db(STAFF), "presentismoJugador", "2026_22222222")));
+  });
+
+  test("solo quien toma lista lo escribe; el jugador no", async () => {
+    await assertFails(setDoc(doc(db(JUG), "presentismoJugador", "2026_11111111"), datos("11111111")));
+    await assertFails(setDoc(doc(db(STAFF), "presentismoJugador", "2026_99999999"), datos("11111111")));
+    await assertSucceeds(setDoc(doc(db(STAFF), "presentismoJugador", "2026_11111111"), datos("11111111")));
+  });
+
+  test("una lista de 100 jugadores entra en una sola escritura", async () => {
+    const d = db(STAFF);
+    const b = writeBatch(d);
+    b.set(doc(d, "presentismoTotales", "2026_plantel"), { divisionId: "plantel", temporada: "2026", jugadores: {} }, { merge: true });
+    for (let i = 0; i < 100; i++) {
+      const jid = String(80000000 + i);
+      b.set(doc(d, "presentismoJugador", `2026_${jid}`), datos(jid), { merge: true });
+    }
+    await assertSucceeds(b.commit());
+  });
+});
