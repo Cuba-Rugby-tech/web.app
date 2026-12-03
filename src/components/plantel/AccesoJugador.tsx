@@ -54,14 +54,15 @@ export function AccesoJugador({ jugador, emailFicha }: { jugador: Jugador; email
     try {
       const db = getDb();
       const existente = await getDoc(doc(db, "invitaciones", limpio));
-      if (existente.exists() && existente.data().jugadorId !== jugador.id) {
-        throw new Error("ese email ya está asociado a otro jugador");
+      // Solo se bloquea si está habilitado en otro jugador; uno deshabilitado (acceso quitado
+      // o invitación importada sin habilitar) se pasa a este jugador.
+      if (existente.exists() && existente.data().jugadorId !== jugador.id && existente.data().habilitada === true) {
+        throw new Error("ese email tiene el acceso habilitado en otro jugador; quitáselo primero");
       }
       const lote = writeBatch(db);
       lote.set(
         doc(db, "invitaciones", limpio),
         { jugadorId: jugador.id, habilitada: true, habilitadaPor: sesion.user.uid, habilitadaEl: serverTimestamp() },
-        { merge: true },
       );
       await lote.commit();
       setEstado((e) => (e ? { ...e, habilitadas: [...new Set([...e.habilitadas, limpio])] } : e));
