@@ -303,7 +303,7 @@ describe("horarios de entrenamiento", () => {
   test("admin y coordinación editan horarios; staff no", async () => {
     await assertSucceeds(updateDoc(doc(db(ADMIN), "divisiones", "plantel"), { horarios: H }));
     await assertSucceeds(updateDoc(doc(db(COORD), "divisiones", "plantel"), { horarios: H }));
-    await assertFails(updateDoc(doc(db(STAFF), "divisiones", "plantel"), { horarios: H }));
+    await assertFails(updateDoc(doc(db(STAFF), "divisiones", "plantel"), { horarios: [{ dia: 4, hora: "20:00", lugar: "Núñez" }] }));
   });
   test("coordinación no cambia el nombre de la división", async () => {
     await assertFails(updateDoc(doc(db(COORD), "divisiones", "plantel"), { nombre: "Otro" }));
@@ -485,6 +485,11 @@ describe("presente por QR", () => {
     await setDoc(doc(db(JUG), "sesiones", ID, "checkins", "11111111"), checkin());
     await assertFails(updateDoc(doc(db(JUG), "sesiones", ID, "checkins", "11111111"), { hora: "20:00" }));
     await assertFails(setDoc(doc(db(STAFF), "sesiones", ID, "checkins", "33333333"), checkin({ jugadorId: "33333333", uid: STAFF.uid })));
+  });
+
+  test("día libre en la división: no acepta presentes", async () => {
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "divisiones", "plantel"), { diasLibres: { [hoy]: "Feriado" } }, { merge: true }));
+    await assertFails(setDoc(doc(db(JUG), "sesiones", ID, "checkins", "11111111"), checkin()));
   });
 
   test("división sin QR no acepta presentes", async () => {
@@ -820,5 +825,22 @@ describe("partidos", () => {
       await assertFails(getDoc(doc(db(u), "partidos", "p1")));
       await assertFails(setDoc(doc(db(u), "partidos", "p2"), partido({ creadoPor: u.uid })));
     }
+  });
+});
+
+describe("calendario (días libres)", () => {
+  test("el staff marca y quita días libres de su división; nada más", async () => {
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "divisiones", "m19"), { nombre: "M19", orden: 3 }));
+    const s = db(STAFF);
+    await assertSucceeds(updateDoc(doc(s, "divisiones", "plantel"), { "diasLibres.2026-12-25": "Navidad" }));
+    await assertSucceeds(updateDoc(doc(s, "divisiones", "plantel"), { diasLibres: {} }));
+    await assertFails(updateDoc(doc(s, "divisiones", "plantel"), { horarios: [] }));
+    await assertFails(updateDoc(doc(s, "divisiones", "plantel"), { diasLibres: "x" }));
+    await assertFails(updateDoc(doc(s, "divisiones", "m19"), { "diasLibres.2026-12-25": "Navidad" }));
+  });
+
+  test("coordinación marca en cualquier división; jugador, médico y PF no", async () => {
+    await assertSucceeds(updateDoc(doc(db(COORD), "divisiones", "plantel"), { "diasLibres.2026-12-25": "Navidad" }));
+    for (const u of [JUG, MED, PF]) await assertFails(updateDoc(doc(db(u), "divisiones", "plantel"), { "diasLibres.2026-12-31": "" }));
   });
 });

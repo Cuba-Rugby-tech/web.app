@@ -168,4 +168,12 @@ Al ingresar, cada uno ve el resumen de lo que su perfil tiene habilitado: admin 
 - **Planilla:** camisetas 1–15 titulares y 16–23 suplentes (con "entró"). Por jugador: tries (5), conversiones (2), penales (3), drops (3), amarillas y roja. Si la planilla no suma el resultado, se avisa (no bloquea).
 - **Datos:** `partidos/{id}` con `planilla.{jugadorId}`. Pocos documentos por temporada: los resúmenes se calculan en el navegador.
 - **KPIs:** G-E-P, puntos a favor / en contra, racha y próximo partido por equipo (Inicio); en la ficha, partidos (titular / suplente), tries, puntos y tarjetas de la temporada.
-- **Próximo:** Calendario por división (entrenamientos, partidos y días libres).
+- **Calendario:** ver "Calendario (definiciones)".
+
+## Calendario (definiciones)
+
+- **Objetivo:** un calendario por división con entrenamientos, partidos y días libres, para planificar y para que los KPIs de presentismo no cuenten días sin actividad.
+- **Pantalla `/calendario/`:** vista mensual (lista por día en celular). Entrenamientos según los horarios de la división, partidos de la división y días libres. La ven el staff, coordinación y admin; los jugadores no.
+- **Días libres:** `divisiones/{id}.diasLibres = { "AAAA-MM-DD": motivo }`. Los marca el staff en sus divisiones; coordinación y admin en cualquiera, y pueden aplicarlos a varias divisiones a la vez (se guarda en cada una).
+- **Efecto:** un día libre no tiene entrenamientos: no cuenta como lista pendiente, presentismo muestra "Día libre" y el QR no acepta presentes (también en las reglas).
+- **Más adelante:** entrenamientos extra o cambios de horario puntuales.

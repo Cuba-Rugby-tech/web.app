@@ -9,6 +9,7 @@ import { useDivisiones } from "@/components/divisiones/useDivisiones";
 import { BarraApp } from "@/components/navegacion/BarraApp";
 import { abrirSesion, leerCheckins, leerSesion, type Sesion } from "@/components/presentismo/datos";
 import { DIVISIONES, nombreDivision, RAMAS } from "@/lib/estructura";
+import { esLibre } from "@/lib/calendario";
 import { entrenamientosDelDia, LUGARES, nombreDia, diaISO, type Horario } from "@/lib/horarios";
 import { fechaLocal, idSesion } from "@/lib/presentismo";
 
@@ -55,7 +56,7 @@ export default function PresentismoPage() {
     const [a, m, d] = fecha.split("-").map(Number);
     const dia = new Date(a, m - 1, d);
     return RAMAS.flatMap((r) => r.divisiones)
-      .filter((id) => permitidas.includes(id))
+      .filter((id) => permitidas.includes(id) && !esLibre(divisiones[id]?.diasLibres, fecha))
       .flatMap((divisionId) =>
         entrenamientosDelDia(divisiones[divisionId]?.horarios ?? [], dia).map((h) => ({
           ...h,
@@ -64,6 +65,11 @@ export default function PresentismoPage() {
         })),
       );
   }, [divisiones, fecha, permitidas]);
+
+  // Divisiones con día libre en la fecha elegida (calendario)
+  const libres = divisiones
+    ? RAMAS.flatMap((r) => r.divisiones).filter((id) => permitidas.includes(id) && esLibre(divisiones[id]?.diasLibres, fecha))
+    : [];
 
   // ¿Ya se tomó lista? (los ids son fijos: se leen directo, sin consultas)
   useEffect(() => {
@@ -143,9 +149,23 @@ export default function PresentismoPage() {
 
             <section className="mt-6">
               <h2 className="etiqueta text-tenue">Entrenamientos programados</h2>
+              {libres.length > 0 && (
+                <p className="mt-3 rounded-2xl border border-borde bg-superficie p-4 text-sm text-suave">
+                  🌴 Día libre:{" "}
+                  {libres.map((id, i) => (
+                    <span key={id}>
+                      {i > 0 && ", "}
+                      <b className="text-texto">{nombreDivision(id)}</b>
+                      {divisiones?.[id]?.diasLibres?.[fecha] ? ` (${divisiones[id].diasLibres![fecha]})` : ""}
+                    </span>
+                  ))}
+                  . No hay listas que tomar.
+                </p>
+              )}
               {!divisiones ? (
                 <p className="mt-3 text-tenue">Cargando…</p>
               ) : programados.length === 0 ? (
+                libres.length > 0 ? null : (
                 <p className="mt-3 rounded-2xl border border-borde bg-superficie p-5 text-sm text-suave">
                   No hay entrenamientos programados para este día. Los horarios se cargan en{" "}
                   <Link href="/admin/divisiones/" className="text-acento underline">
@@ -153,6 +173,7 @@ export default function PresentismoPage() {
                   </Link>
                   . También podés crear una sesión extra.
                 </p>
+                )
               ) : (
                 <ul className="mt-3 grid gap-3 sm:grid-cols-2">
                   {programados.map((p) => {

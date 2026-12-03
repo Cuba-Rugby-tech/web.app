@@ -9,6 +9,7 @@ import { ingresarConGoogle, salir } from "@/components/auth/acciones";
 import { useAuth } from "@/components/auth/AuthProvider";
 import type { DivisionDoc } from "@/components/divisiones/useDivisiones";
 import { darPresente, leerMiCheckin, type Checkin } from "@/components/presentismo/datos";
+import { esLibre } from "@/lib/calendario";
 import { nombreDivision } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { entrenamientosDelDia, type Horario } from "@/lib/horarios";
@@ -32,6 +33,7 @@ type Estado =
   | { tipo: "error"; mensaje: string }
   | { tipo: "sinQR"; divisionId: string }
   | { tipo: "sinSesion"; divisionId: string; hoy: Horario[] }
+  | { tipo: "libre"; divisionId: string; motivo: string }
   | { tipo: "listo"; divisionId: string; horario: Horario; sesionId: string; checkin: Checkin | null };
 
 function Caja({ children }: { children: React.ReactNode }) {
@@ -61,6 +63,8 @@ export default function DarPresentePage() {
         const div = (d.data() ?? {}) as Partial<DivisionDoc>;
         if (!usaQR(divisionId, div.qr)) return setEstado({ tipo: "sinQR", divisionId });
         const momento = new Date();
+        if (esLibre(div.diasLibres, fechaLocal(momento)))
+          return setEstado({ tipo: "libre", divisionId, motivo: div.diasLibres?.[fechaLocal(momento)] ?? "" });
         const horario = sesionEnVentana(div.horarios ?? [], momento);
         if (!horario)
           return setEstado({ tipo: "sinSesion", divisionId, hoy: entrenamientosDelDia(div.horarios ?? [], momento) });
@@ -136,6 +140,13 @@ export default function DarPresentePage() {
     contenido = (
       <Caja>
         <p className="text-suave">En {nombreDivision(estado.divisionId)} el presente lo toma el staff.</p>
+      </Caja>
+    );
+  } else if (estado.tipo === "libre") {
+    contenido = (
+      <Caja>
+        <p className="text-texto">🌴 Hoy es día libre en {nombreDivision(estado.divisionId)}.</p>
+        <p className="mt-2 text-sm text-suave">{estado.motivo ? `${estado.motivo}. ` : ""}No hay presente para dar.</p>
       </Caja>
     );
   } else if (estado.tipo === "sinSesion") {

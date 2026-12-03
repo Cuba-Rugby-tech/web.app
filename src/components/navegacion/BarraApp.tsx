@@ -40,7 +40,10 @@ const armaEquipos = (p: Perfil | null) =>
 const SECCIONES: Seccion[] = [
   {
     titulo: "General",
-    items: [{ href: "/", texto: "Inicio", icono: "inicio", visible: (p) => !!p }],
+    items: [
+      { href: "/", texto: "Inicio", icono: "inicio", visible: (p) => !!p },
+      { href: "/calendario/", texto: "Calendario", icono: "calendario", visible: esStaffOMas },
+    ],
   },
   {
     titulo: "Jugadores",
@@ -87,6 +90,7 @@ const ICONOS = {
   tests: "M6 7v10M18 7v10M3 9v6m18-6v6M6 12h12",
   composicion: "M12 3a3 3 0 100 6 3 3 0 000-6zm-6 9l6-2 6 2m-6-2v11m-4-6h8",
   lesiones: "M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z",
+  calendario: "M8 2v3m8-3v3M4 8h16M5 5h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1zm3 7h2m3 0h2m-7 4h2m3 0h2",
   partidos: "M4 20V10m6 10V4m6 16v-8m4 8H2",
   gps: "M12 21s-7-6.5-7-12a7 7 0 0114 0c0 5.5-7 12-7 12zm0-9a3 3 0 100-6 3 3 0 000 6z",
   divisiones: "M4 5h16M4 12h16M4 19h16M8 3v4m8 3v4m-4 3v4",

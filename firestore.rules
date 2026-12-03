@@ -166,14 +166,24 @@ service cloud.firestore {
 
     // ---------- Estructura ----------
 
+    // Días libres de una división: { "AAAA-MM-DD": motivo }
+    function diasLibresValidos(d) {
+      return d.get('diasLibres', {}) is map && d.get('diasLibres', {}).size() <= 400;
+    }
+
     match /divisiones/{divisionId} {
       allow read: if tienePerfil();
       allow write: if esAdmin();
-      // Coordinación solo edita los horarios de entrenamiento
+      // Coordinación solo edita los horarios de entrenamiento y los días libres
       allow update: if rol() == 'coordinacion'
-        && soloCambia(['horarios'])
-        && request.resource.data.horarios is list
-        && request.resource.data.horarios.size() <= 14;
+        && soloCambia(['horarios', 'diasLibres'])
+        && request.resource.data.get('horarios', []) is list
+        && request.resource.data.get('horarios', []).size() <= 14
+        && diasLibresValidos(request.resource.data);
+      // El staff solo marca los días libres de sus divisiones
+      allow update: if esStaffDe(divisionId)
+        && soloCambia(['diasLibres'])
+        && diasLibresValidos(request.resource.data);
     }
 
     match /temporadas/{anio} {
@@ -249,6 +259,11 @@ service cloud.firestore {
       return d.get('qr', divisionId in ['plantel', 'm22', 'm19', 'm17']) == true;
     }
 
+    // Día libre en la división (calendario): no se puede dar el presente por QR
+    function esDiaLibre(divisionId) {
+      return hoyArgentina() in get(/databases/$(database)/documents/divisiones/$(divisionId)).data.get('diasLibres', {});
+    }
+
     function dosDigitos(n) {
       return n < 10 ? '0' + string(n) : string(n);
     }
@@ -288,6 +303,7 @@ service cloud.firestore {
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.divisionId == divisionDe(jugadorId)
           && usaQR(request.resource.data.divisionId)
+          && !esDiaLibre(request.resource.data.divisionId)
           && request.resource.data.momento == request.time
           && sesionId == request.resource.data.divisionId + '_' + hoyArgentina() + '_'
                + request.resource.data.hora.replace(':', '-');
