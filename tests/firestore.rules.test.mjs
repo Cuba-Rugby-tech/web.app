@@ -20,6 +20,7 @@ const COORD = { uid: "u-coord", email: "coord@ejemplo.com" };
 const STAFF = { uid: "u-staff", email: "staff@ejemplo.com" };
 const JUG = { uid: "u-jug", email: "jugador@ejemplo.com" };
 const OTRO = { uid: "u-otro", email: "otro@ejemplo.com" };
+const MED = { uid: "u-med", email: "medico@ejemplo.com" };
 const NUEVO = { uid: "u-nuevo", email: "nuevo@ejemplo.com" };
 
 function db(u) {
@@ -46,6 +47,7 @@ beforeEach(async () => {
     await setDoc(doc(d, "users", ADMIN.uid), { email: ADMIN.email, nombre: "Admin", rol: "admin" });
     await setDoc(doc(d, "users", COORD.uid), { email: COORD.email, nombre: "Coord", rol: "coordinacion" });
     await setDoc(doc(d, "users", STAFF.uid), { email: STAFF.email, nombre: "Staff", rol: "staff", divisiones: ["plantel"] });
+    await setDoc(doc(d, "users", MED.uid), { email: MED.email, nombre: "Med", rol: "medico" });
     await setDoc(doc(d, "users", JUG.uid), { email: JUG.email, nombre: "Jug", rol: "jugador", jugadorId: "11111111" });
     await setDoc(doc(d, "divisiones", "plantel"), { nombre: "Plantel", orden: 1 });
     await setDoc(doc(d, "jugadores", "11111111"), { apellido: "Uno", nombre: "Jug", divisionActual: "plantel" });
@@ -561,5 +563,121 @@ describe("asistencia por jugador", () => {
       b.set(doc(d, "presentismoJugador", `2026_${jid}`), datos(jid), { merge: true });
     }
     await assertSucceeds(b.commit());
+  });
+});
+
+describe("lesiones", () => {
+  const base = { temporada: "2026", fecha: "2026-11-20", contexto: "partido", zona: "Rodilla", lado: "izq" };
+  const deStaff = (extra = {}) => ({
+    ...base, jugadorId: "11111111", divisionId: "plantel", tipo: "ligamentaria", estado: "activa",
+    fechaAlta: null, diasBaja: null, comentario: null, origen: "staff", creadaPor: STAFF.uid, ...extra,
+  });
+  const aviso = (extra = {}) => ({
+    ...base, jugadorId: "11111111", divisionId: "plantel", comentario: "Me doblé la rodilla",
+    estado: "avisada", origen: "jugador", creadaPor: JUG.uid, creada: serverTimestamp(), ...extra,
+  });
+  const sembrar = (id, data) =>
+    env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "lesiones", id), data));
+
+  test("staff de la división registra; staff de otra división no", async () => {
+    await assertSucceeds(setDoc(doc(db(STAFF), "lesiones", "l1"), deStaff()));
+    await assertFails(
+      setDoc(doc(db(STAFF), "lesiones", "l2"), deStaff({ jugadorId: "22222222", divisionId: "m19" })),
+    );
+  });
+
+  test("la división debe ser la del jugador", async () => {
+    await assertFails(setDoc(doc(db(MED), "lesiones", "l1"), deStaff({ divisionId: "m19", creadaPor: MED.uid })));
+  });
+
+  test("el médico registra en cualquier división y lee jugadores, pero no el presentismo", async () => {
+    const d = db(MED);
+    await assertSucceeds(
+      setDoc(doc(d, "lesiones", "l1"), deStaff({ jugadorId: "22222222", divisionId: "m19", creadaPor: MED.uid })),
+    );
+    await assertSucceeds(getDoc(doc(d, "jugadores", "22222222")));
+    await assertSucceeds(getDoc(doc(d, "jugadores", "22222222", "privado", "datos")));
+    await assertFails(getDocs(query(collection(d, "sesiones"), where("divisionId", "==", "plantel"))));
+    await assertFails(getDoc(doc(d, "users", STAFF.uid)));
+  });
+
+  test("el jugador avisa una lesión propia (queda avisada)", async () => {
+    await assertSucceeds(setDoc(doc(db(JUG), "lesiones", "l1"), aviso()));
+  });
+
+  test("el jugador no avisa por otro, ni como activa, ni con tipo", async () => {
+    const d = db(JUG);
+    await assertFails(setDoc(doc(d, "lesiones", "l1"), aviso({ jugadorId: "22222222", divisionId: "m19" })));
+    await assertFails(setDoc(doc(d, "lesiones", "l2"), aviso({ estado: "activa" })));
+    await assertFails(setDoc(doc(d, "lesiones", "l3"), aviso({ tipo: "osea" })));
+    await assertFails(setDoc(doc(d, "lesiones", "l4"), aviso({ contexto: "otro" })));
+  });
+
+  test("el jugador lee solo sus lesiones; no las notas médicas", async () => {
+    await sembrar("l1", deStaff());
+    await sembrar("l2", deStaff({ jugadorId: "22222222", divisionId: "m19" }));
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), "lesiones", "l1", "privado", "notas"), { divisionId: "plantel", texto: "RM pendiente" }),
+    );
+    const d = db(JUG);
+    await assertSucceeds(getDocs(query(collection(d, "lesiones"), where("jugadorId", "==", "11111111"))));
+    await assertFails(getDocs(collection(d, "lesiones")));
+    await assertFails(getDoc(doc(d, "lesiones", "l2")));
+    await assertFails(getDoc(doc(d, "lesiones", "l1", "privado", "notas")));
+  });
+
+  test("el jugador no edita; borra solo su aviso sin revisar", async () => {
+    await sembrar("l1", { ...aviso(), creada: new Date() });
+    await sembrar("l2", deStaff());
+    const d = db(JUG);
+    await assertFails(updateDoc(doc(d, "lesiones", "l1"), { zona: "Hombro" }));
+    await assertFails(deleteDoc(doc(d, "lesiones", "l2")));
+    await assertSucceeds(deleteDoc(doc(d, "lesiones", "l1")));
+  });
+
+  test("staff consulta las de su división; otro staff no ve las de otra", async () => {
+    await sembrar("l1", deStaff());
+    await sembrar("l2", deStaff({ jugadorId: "22222222", divisionId: "m19" }));
+    const d = db(STAFF);
+    await assertSucceeds(getDocs(query(collection(d, "lesiones"), where("divisionId", "in", ["plantel"]))));
+    await assertSucceeds(
+      getDocs(query(collection(d, "lesiones"), where("jugadorId", "==", "11111111"), where("divisionId", "in", ["plantel"]))),
+    );
+    await assertFails(getDocs(collection(d, "lesiones")));
+    await assertFails(getDoc(doc(d, "lesiones", "l2")));
+  });
+
+  test("staff revisa un aviso: pasa a activa con tipo; no puede cambiar jugador ni dejarla avisada", async () => {
+    await sembrar("l1", { ...aviso(), creada: new Date() });
+    const d = db(STAFF);
+    await assertFails(updateDoc(doc(d, "lesiones", "l1"), { jugadorId: "22222222", estado: "activa" }));
+    await assertFails(updateDoc(doc(d, "lesiones", "l1"), { tipo: "osea" }));
+    await assertSucceeds(updateDoc(doc(d, "lesiones", "l1"), { tipo: "ligamentaria", estado: "activa", revisadaPor: STAFF.uid }));
+    await assertSucceeds(updateDoc(doc(d, "lesiones", "l1"), { estado: "alta", fechaAlta: "2026-11-30", diasBaja: 10 }));
+  });
+
+  test("notas médicas: staff y médico las escriben junto con la lesión; el jugador no", async () => {
+    const d = db(STAFF);
+    const lote = writeBatch(d);
+    lote.set(doc(d, "lesiones", "l1"), deStaff());
+    lote.set(doc(d, "lesiones", "l1", "privado", "notas"), { divisionId: "plantel", texto: "Hielo y control", actualizadaPor: STAFF.uid });
+    await assertSucceeds(lote.commit());
+    await assertSucceeds(getDoc(doc(db(MED), "lesiones", "l1", "privado", "notas")));
+    await assertSucceeds(getDoc(doc(d, "lesiones", "otra", "privado", "notas")));
+    await assertFails(
+      setDoc(doc(db(JUG), "lesiones", "l1", "privado", "notas"), { divisionId: "plantel", texto: "x" }),
+    );
+    await assertFails(
+      setDoc(doc(db(MED), "lesiones", "l1", "privado", "notas"), { divisionId: "m19", texto: "x" }),
+    );
+  });
+
+  test("admin autoriza a un médico, que crea su perfil", async () => {
+    await assertSucceeds(
+      setDoc(doc(db(ADMIN), "autorizaciones", NUEVO.email), { email: NUEVO.email, nombre: "Nuevo", rol: "medico" }),
+    );
+    await assertSucceeds(
+      setDoc(doc(db(NUEVO), "users", NUEVO.uid), { email: NUEVO.email, nombre: "Nuevo", rol: "medico" }),
+    );
   });
 });

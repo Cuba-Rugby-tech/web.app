@@ -1,0 +1,135 @@
+"use client";
+
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+  type QueryConstraint,
+} from "firebase/firestore";
+
+import { TEMPORADA_ACTUAL } from "@/lib/estructura";
+import { getDb } from "@/lib/firebase/client";
+import { diasDeBaja, type Contexto, type EstadoLesion, type Lado, type Lesion, type TipoLesion } from "@/lib/lesiones";
+import type { Perfil } from "@/lib/types";
+
+// ⚠️ Regla de oro: registrar o revisar una lesión no le envía nada a nadie.
+
+const col = () => collection(getDb(), "lesiones");
+
+// Filtro que exigen las reglas según el rol (el staff solo ve sus divisiones)
+function alcance(perfil: Perfil): QueryConstraint[] {
+  if (perfil.rol === "staff") return [where("divisionId", "in", perfil.divisiones?.length ? perfil.divisiones : ["-"])];
+  if (perfil.rol === "jugador") return [where("jugadorId", "==", perfil.jugadorId ?? "-")];
+  return [];
+}
+
+const aLesion = (id: string, x: Record<string, unknown>) => ({ id, ...x }) as Lesion;
+
+export async function leerLesiones(perfil: Perfil): Promise<Lesion[]> {
+  const snap = await getDocs(query(col(), ...alcance(perfil)));
+  return snap.docs.map((d) => aLesion(d.id, d.data()));
+}
+
+export async function leerLesionesDeJugador(perfil: Perfil, jugadorId: string): Promise<Lesion[]> {
+  const filtros = perfil.rol === "jugador" ? alcance(perfil) : [where("jugadorId", "==", jugadorId), ...alcance(perfil)];
+  const snap = await getDocs(query(col(), ...filtros));
+  return snap.docs.map((d) => aLesion(d.id, d.data()));
+}
+
+export interface DatosLesion {
+  fecha: string;
+  contexto: Contexto;
+  zona: string;
+  lado: Lado | null;
+  tipo: TipoLesion | null;
+  estado: EstadoLesion;
+  fechaAlta: string | null;
+  comentario: string | null;
+}
+
+// Al dar el alta se guardan los días de baja (para los totales); si no, se calculan hasta hoy
+const conDias = (d: DatosLesion) => ({
+  ...d,
+  fechaAlta: d.estado === "alta" ? d.fechaAlta : null,
+  diasBaja: d.estado === "alta" && d.fechaAlta ? diasDeBaja(d.fecha, d.fechaAlta) : null,
+});
+
+// Jugador: avisa una lesión propia
+export async function avisarLesion(p: {
+  jugadorId: string;
+  divisionId: string;
+  uid: string;
+  fecha: string;
+  contexto: Contexto;
+  zona: string;
+  lado: Lado | null;
+  comentario: string | null;
+}) {
+  const { uid, ...resto } = p;
+  await addDoc(col(), {
+    ...resto,
+    temporada: String(TEMPORADA_ACTUAL),
+    estado: "avisada",
+    origen: "jugador",
+    creadaPor: uid,
+    creada: serverTimestamp(),
+  });
+}
+
+// Staff / médico: registra una lesión ya revisada (y sus notas, aparte)
+export async function registrarLesion(p: { jugadorId: string; divisionId: string; uid: string; datos: DatosLesion; notas: string }) {
+  const db = getDb();
+  const ref = doc(col());
+  const lote = writeBatch(db);
+  lote.set(ref, {
+    ...conDias(p.datos),
+    jugadorId: p.jugadorId,
+    divisionId: p.divisionId,
+    temporada: String(TEMPORADA_ACTUAL),
+    origen: "staff",
+    creadaPor: p.uid,
+    creada: serverTimestamp(),
+  });
+  if (p.notas.trim()) lote.set(doc(ref, "privado", "notas"), notasDoc(p.divisionId, p.uid, p.notas));
+  await lote.commit();
+}
+
+// Staff / médico: edita o revisa (un aviso pasa a activa o de alta)
+export async function actualizarLesion(l: Lesion, uid: string, datos: DatosLesion) {
+  await updateDoc(doc(col(), l.id), {
+    ...conDias(datos),
+    actualizada: serverTimestamp(),
+    ...(l.estado === "avisada" ? { revisadaPor: uid } : {}),
+  });
+}
+
+export async function borrarLesion(id: string) {
+  // Las notas se borran antes: si no, quedan huérfanas (las subcolecciones no se borran solas)
+  await deleteDoc(doc(col(), id, "privado", "notas")).catch(() => undefined);
+  await deleteDoc(doc(col(), id));
+}
+
+const notasDoc = (divisionId: string, uid: string, texto: string) => ({
+  divisionId,
+  texto: texto.trim(),
+  actualizada: serverTimestamp(),
+  actualizadaPor: uid,
+});
+
+export async function leerNotas(lesionId: string): Promise<string> {
+  const s = await getDoc(doc(col(), lesionId, "privado", "notas"));
+  return s.exists() ? String(s.data().texto ?? "") : "";
+}
+
+export async function guardarNotas(l: Lesion, uid: string, texto: string) {
+  await setDoc(doc(col(), l.id, "privado", "notas"), notasDoc(l.divisionId, uid, texto));
+}

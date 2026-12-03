@@ -22,6 +22,7 @@ Generar información valiosa para la toma de decisiones en el rugby del CUBA, or
 | --- | ----- |
 | Jugador | Cargar y ver **solo sus propios** datos |
 | Staff | Ver y validar datos de su división, incluidas lesiones y datos corporales |
+| Médico / kinesiólogo | Ver jugadores y cargar/validar lesiones de todas las divisiones (sin presentismo ni administración) |
 | Coordinación de Rugby | Ver todo; reportes de todas las divisiones |
 | Admin (Tecnología) | Gestionar usuarios, roles y configuración |
 
@@ -69,7 +70,7 @@ Información individual de cada jugador para seguir su desarrollo. **El mapa com
 | Módulo | Qué registra | KPIs | Carga | Estado |
 | ------ | ------------ | ---- | ----- | ------ |
 | Presentismo | Sesiones de entrenamiento y asistencia | % asistencia por jugador / división / mes | Staff toma lista; jugador por QR (M17 en adelante), valida staff | En desarrollo |
-| Lesiones | Tipo, zona, gravedad, contexto, fecha de alta | Cantidad y tipo; días de baja; lesiones por división | Jugador, completa/valida staff | Idea |
+| Lesiones | Tipo, zona, gravedad, contexto, fecha de alta | Cantidad y tipo; días de baja; lesiones por división | Jugador avisa; staff / médico registra y valida | En desarrollo |
 | Datos corporales | Peso, estatura y otras mediciones periódicas | Evolución por jugador; promedios por división | Jugador (push periódico) | Idea |
 | Nutrición | Datos nutricionales (a definir) | A definir | A definir | Idea |
 | Planes de entrenamiento | Rutinas asignadas y cumplimiento | % de cumplimiento | Staff asigna, jugador registra | Idea |
@@ -132,3 +133,14 @@ Al ingresar, cada uno ve el resumen de lo que su perfil tiene habilitado: admin 
   - Divisiones con QR: configurable en `/admin/divisiones/` (por defecto Plantel, M22, M19 y M17).
   - Se guarda en `sesiones/{id}/checkins/{jugadorId}`. Al abrir la lista, el staff ve esos jugadores ya marcados como presentes (con la respuesta de la encuesta) y los valida; recién ahí cuentan para los KPIs.
   - No se envía ninguna comunicación (regla de oro).
+
+## Lesiones (definiciones)
+
+- **Objetivo:** saber quién está lesionado, cuánto tiempo pierde y dónde se repiten las lesiones, para ajustar cargas y prevención.
+- **Quién carga:** el staff de la división, el **médico / kine** (todas las divisiones), coordinación y admin. El **jugador avisa** una lesión propia en cualquier momento desde "Mis lesiones" (no depende del QR); queda **Avisada** y no cuenta hasta que el staff o el médico la revisa (la pasa a Activa o De alta) o la descarta.
+- **Campos:** fecha, contexto (partido / entrenamiento / fuera del rugby), zona (las de la encuesta) y lado, tipo (muscular, ligamentaria / articular, ósea, contusión, conmoción, otra), estado (avisada · activa · de alta), fecha de alta, comentario (lo ve el jugador).
+- **Gravedad** por días de baja: leve 1–7, moderada 8–28, grave más de 28. Los días se guardan al dar el alta; si sigue activa, se cuentan hasta hoy.
+- **Notas médicas** en `lesiones/{id}/privado/notas`: el jugador nunca las ve (las reglas no ocultan campos, por eso van aparte).
+- **Datos:** `lesiones/{id}` (con `jugadorId` y `divisionId` de la lesión). Próximo: `lesionesTotales/{temporada}_{division}` para las tarjetas del Inicio y la integración con la encuesta y la lista de presentismo.
+- **KPIs:** lesionados activos, días de baja (total y promedio), zonas y tipos más frecuentes. Lesiones cada 1000 h: cuando exista Partidos.
+- No se envía ninguna comunicación (regla de oro).

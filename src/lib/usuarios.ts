@@ -1,6 +1,8 @@
 // Utilidades puras de gestión de usuarios (testeables sin Firebase).
 import type { Rol } from "./types";
 
+export type RolAutorizable = "staff" | "medico" | "coordinacion";
+
 export interface PersonaDirectorio {
   nombre: string;
   email: string;
@@ -11,7 +13,7 @@ export interface PersonaDirectorio {
 export interface Autorizacion {
   email: string;
   nombre: string;
-  rol: "staff" | "coordinacion";
+  rol: RolAutorizable;
   divisiones?: string[];
 }
 
@@ -56,7 +58,7 @@ export function mapearPersonas(respuesta: { people?: PersonaAPI[] }, dominio: st
 // Arma la autorización validando las reglas de negocio (las Security Rules lo vuelven a validar)
 export function armarAutorizacion(
   persona: PersonaDirectorio,
-  rol: "staff" | "coordinacion",
+  rol: RolAutorizable,
   divisiones: string[],
 ): Autorizacion | { error: string } {
   if (rol === "staff" && divisiones.length === 0) return { error: "Elegí al menos una división para el staff." };
@@ -74,7 +76,7 @@ export function pendientes(autorizaciones: Autorizacion[], usuarios: UsuarioList
   return autorizaciones.filter((a) => !conCuenta.has(a.email.toLowerCase()));
 }
 
-const ORDEN_ROL: Record<Rol, number> = { admin: 0, coordinacion: 1, staff: 2, jugador: 3 };
+const ORDEN_ROL: Record<Rol, number> = { admin: 0, coordinacion: 1, medico: 2, staff: 3, jugador: 4 };
 
 export function ordenarUsuarios(usuarios: UsuarioListado[]): UsuarioListado[] {
   return [...usuarios].sort(

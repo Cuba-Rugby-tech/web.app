@@ -26,13 +26,14 @@ import {
   ordenarUsuarios,
   pendientes,
   type Autorizacion,
+  type RolAutorizable,
   type PersonaDirectorio,
   type UsuarioListado,
 } from "@/lib/usuarios";
 
 // ⚠️ Regla de oro: autorizar a alguien NO le envía ningún aviso. El admin le avisa por su cuenta.
 
-const ROLES_ASIGNABLES: ("staff" | "coordinacion")[] = ["staff", "coordinacion"];
+const ROLES_ASIGNABLES: RolAutorizable[] = ["staff", "medico", "coordinacion"];
 
 function SelectorDivisiones({ valor, onChange }: { valor: string[]; onChange: (v: string[]) => void }) {
   return (
@@ -146,7 +147,7 @@ function FilaUsuario({
                 className="rounded-xl border border-borde px-2 py-1 text-sm bg-superficie"
                 aria-label="Rol"
               >
-                {(["jugador", "staff", "coordinacion"] as Rol[]).map((r) => (
+                {(["jugador", ...ROLES_ASIGNABLES] as Rol[]).map((r) => (
                   <option key={r} value={r}>
                     {NOMBRE_ROL[r]}
                   </option>
@@ -192,7 +193,7 @@ export default function UsuariosPage() {
 
   // Formulario de autorización
   const [persona, setPersona] = useState<PersonaDirectorio | null>(null);
-  const [rolNuevo, setRolNuevo] = useState<"staff" | "coordinacion">("staff");
+  const [rolNuevo, setRolNuevo] = useState<RolAutorizable>("staff");
   const [divisionesNuevas, setDivisionesNuevas] = useState<string[]>([]);
   const [mensaje, setMensaje] = useState<string | null>(null);
 
@@ -264,7 +265,7 @@ export default function UsuariosPage() {
           <>
             {/* Autorizar */}
             <section className="mt-6 rounded-2xl border border-borde p-5 bg-superficie">
-              <h2 className="font-semibold text-texto">Autorizar staff o coordinación</h2>
+              <h2 className="font-semibold text-texto">Autorizar staff, médico o coordinación</h2>
               <p className="mt-1 text-sm text-tenue">
                 Buscá a la persona en el directorio de Google del club. No se le envía ningún aviso.
               </p>
@@ -361,7 +362,7 @@ export default function UsuariosPage() {
                   aria-label="Filtrar por rol"
                 >
                   <option value="">Todos los roles</option>
-                  {(["admin", "coordinacion", "staff", "jugador"] as Rol[]).map((r) => (
+                  {(["admin", "coordinacion", "medico", "staff", "jugador"] as Rol[]).map((r) => (
                     <option key={r} value={r}>
                       {NOMBRE_ROL[r]}
                     </option>

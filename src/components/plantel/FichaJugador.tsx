@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 
 import { useAuth } from "@/components/auth/AuthProvider";
 import { useEquipos } from "@/components/equipos/useEquipos";
+import { LesionesDelJugador } from "@/components/lesiones/LesionesDelJugador";
 import { AccesoJugador } from "@/components/plantel/AccesoJugador";
 import { AsistenciaDelJugador } from "@/components/presentismo/AsistenciaDelJugador";
 import { nombreDivision } from "@/lib/estructura";
@@ -97,7 +98,8 @@ export function FichaJugador({ jugador, onCerrar }: { jugador: Jugador; onCerrar
 
   const { deDivision, nombreEquipo } = useEquipos();
   const sesion = useAuth();
-  const esAdmin = sesion.estado === "conSesion" && sesion.perfil !== "cargando" && sesion.perfil?.rol === "admin";
+  const perfil = sesion.estado === "conSesion" && sesion.perfil !== "cargando" ? sesion.perfil : null;
+  const esAdmin = perfil?.rol === "admin";
   const anios = edad(jugador.fechaNac);
   const p = detalle?.privado;
   const m = detalle?.medicion;
@@ -130,10 +132,15 @@ export function FichaJugador({ jugador, onCerrar }: { jugador: Jugador; onCerrar
           <Dato etiqueta="Referee" valor={jugador.esReferee ? "Sí" : "No"} />
         </Seccion>
 
-        <section className="mt-6">
-          <h3 className="border-b border-borde pb-1 text-sm font-semibold text-acento">Asistencia</h3>
-          <AsistenciaDelJugador jugadorId={jugador.id} compacta />
-        </section>
+        {/* El médico ve jugadores y lesiones, no el presentismo */}
+        {perfil && perfil.rol !== "medico" && (
+          <section className="mt-6">
+            <h3 className="border-b border-borde pb-1 text-sm font-semibold text-acento">Asistencia</h3>
+            <AsistenciaDelJugador jugadorId={jugador.id} compacta />
+          </section>
+        )}
+
+        {perfil && <LesionesDelJugador perfil={perfil} jugadorId={jugador.id} />}
 
         {error && <p className="mt-6 text-sm text-red-400">No se pudo cargar el resto de la ficha.</p>}
         {!detalle && !error && <p className="mt-6 text-sm text-tenue">Cargando…</p>}
