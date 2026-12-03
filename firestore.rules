@@ -55,6 +55,16 @@ service cloud.firestore {
       return rol() == 'staff' && divisionId in perfil().get('divisiones', []);
     }
 
+    // Médico / kinesiólogo: todas las divisiones, solo jugadores y lesiones
+    function esMedico() {
+      return rol() == 'medico';
+    }
+
+    // Ven datos de salud de cualquier jugador (ficha, lesiones)
+    function veSalud() {
+      return veTodo() || esMedico();
+    }
+
     function esElJugador(jugadorId) {
       return rol() == 'jugador' && perfil().get('jugadorId', '') == jugadorId;
     }
@@ -89,7 +99,7 @@ service cloud.firestore {
 
     // Roles que se pueden asignar desde la app. "admin" NO: los admins son la lista fija.
     function rolAsignable(r) {
-      return r in ['jugador', 'staff', 'coordinacion'];
+      return r in ['jugador', 'staff', 'medico', 'coordinacion'];
     }
 
     function rutaAutorizacion() {
@@ -145,7 +155,7 @@ service cloud.firestore {
       allow delete: if esAdmin();
       allow create, update: if esAdmin()
         && request.resource.data.email == email
-        && request.resource.data.rol in ['staff', 'coordinacion']
+        && request.resource.data.rol in ['staff', 'medico', 'coordinacion']
         && (request.resource.data.rol != 'staff' || request.resource.data.get('divisiones', []).size() > 0);
     }
 
@@ -175,7 +185,7 @@ service cloud.firestore {
     // ---------- Jugadores ----------
 
     match /jugadores/{jugadorId} {
-      allow read: if veTodo()
+      allow read: if veSalud()
         || esElJugador(jugadorId)
         || esStaffDe(resource.data.divisionActual);
 
@@ -193,7 +203,7 @@ service cloud.firestore {
 
       // Datos sensibles
       match /privado/{docId} {
-        allow read: if veTodo()
+        allow read: if veSalud()
           || esElJugador(jugadorId)
           || esStaffDe(divisionDe(jugadorId));
 
@@ -206,7 +216,7 @@ service cloud.firestore {
 
       // División del jugador por temporada
       match /temporadas/{anio} {
-        allow read: if veTodo()
+        allow read: if veSalud()
           || esElJugador(jugadorId)
           || esStaffDe(divisionDe(jugadorId));
         allow write: if esAdmin();
@@ -219,7 +229,7 @@ service cloud.firestore {
 
       // Mediciones corporales (dato de salud; silo Rendimiento)
       match /mediciones/{medicionId} {
-        allow read: if veTodo()
+        allow read: if veSalud()
           || esElJugador(jugadorId)
           || esStaffDe(divisionDe(jugadorId));
         allow write: if esAdmin();
@@ -306,6 +316,73 @@ service cloud.firestore {
              'sesiones', 'presentes', 'justificados', 'porMes'])
         && (resource == null || request.resource.data.jugadorId == resource.data.jugadorId);
       allow delete: if esAdmin();
+    }
+
+    // ---------- Lesiones (dato de salud: Ley 25.326) ----------
+
+    // Cargan y editan: staff de la división, médico, coordinación y admin
+    function gestionaLesion(divisionId) {
+      return veSalud() || esStaffDe(divisionId);
+    }
+
+    function lesionValida(d) {
+      return d.fecha is string && d.fecha.size() == 10
+        && d.contexto in ['partido', 'entrenamiento', 'fuera']
+        && d.zona is string && d.zona.size() > 0 && d.zona.size() <= 40
+        && d.get('lado', null) in [null, 'izq', 'der', 'ambos']
+        && (d.get('comentario', null) == null || (d.comentario is string && d.comentario.size() <= 500));
+    }
+
+    // Lesión: id automático. Estados: avisada (por el jugador, falta revisar) · activa · alta.
+    // Las notas médicas van aparte (privado/notas): las reglas no pueden ocultar un campo al jugador.
+    match /lesiones/{lesionId} {
+      allow read: if gestionaLesion(resource.data.divisionId) || esElJugador(resource.data.jugadorId);
+
+      // Staff / médico: la registran ya revisada
+      allow create: if gestionaLesion(request.resource.data.divisionId)
+        && request.resource.data.keys().hasOnly(['jugadorId', 'divisionId', 'temporada', 'fecha', 'contexto',
+             'zona', 'lado', 'tipo', 'estado', 'fechaAlta', 'diasBaja', 'comentario', 'origen',
+             'creadaPor', 'creada', 'actualizada'])
+        && request.resource.data.divisionId == divisionDe(request.resource.data.jugadorId)
+        && request.resource.data.estado in ['activa', 'alta']
+        && request.resource.data.origen == 'staff'
+        && request.resource.data.creadaPor == request.auth.uid
+        && request.resource.data.temporada == temporadaActual()
+        && lesionValida(request.resource.data);
+
+      // Jugador: avisa una lesión propia, en cualquier momento (queda "avisada" hasta que la revisen)
+      allow create: if esElJugador(request.resource.data.jugadorId)
+        && request.resource.data.keys().hasOnly(['jugadorId', 'divisionId', 'temporada', 'fecha', 'contexto',
+             'zona', 'lado', 'comentario', 'estado', 'origen', 'creadaPor', 'creada'])
+        && request.resource.data.divisionId == divisionDe(request.resource.data.jugadorId)
+        && request.resource.data.estado == 'avisada'
+        && request.resource.data.origen == 'jugador'
+        && request.resource.data.creadaPor == request.auth.uid
+        && request.resource.data.creada == request.time
+        && request.resource.data.temporada == temporadaActual()
+        && lesionValida(request.resource.data);
+
+      allow update: if gestionaLesion(resource.data.divisionId)
+        && soloCambia(['fecha', 'contexto', 'zona', 'lado', 'tipo', 'estado', 'fechaAlta', 'diasBaja',
+             'comentario', 'actualizada', 'revisadaPor'])
+        && request.resource.data.estado in ['activa', 'alta']
+        && lesionValida(request.resource.data);
+
+      // Borrar (o descartar un aviso): quien la gestiona; el jugador, solo su aviso sin revisar
+      allow delete: if gestionaLesion(resource.data.divisionId)
+        || (esElJugador(resource.data.jugadorId) && resource.data.estado == 'avisada');
+
+      // Notas médicas: nunca las ve el jugador
+      match /privado/{docId} {
+        allow read: if resource == null || gestionaLesion(resource.data.divisionId);
+        allow create, update: if docId == 'notas'
+          && gestionaLesion(request.resource.data.divisionId)
+          && request.resource.data.divisionId
+               == getAfter(/databases/$(database)/documents/lesiones/$(lesionId)).data.divisionId
+          && request.resource.data.keys().hasOnly(['divisionId', 'texto', 'actualizada', 'actualizadaPor'])
+          && request.resource.data.texto is string && request.resource.data.texto.size() <= 2000;
+        allow delete: if gestionaLesion(resource.data.divisionId);
+      }
     }
 
     // ---------- Registro de importaciones (auditoría) ----------

@@ -53,6 +53,31 @@ export default function Inicio() {
                 <AsistenciaDelJugador jugadorId={perfil.jugadorId} />
               </section>
             )}
+            <section className="mt-3 max-w-xl rounded-2xl border border-borde bg-superficie p-5">
+              <h2 className="etiqueta text-tenue">Lesiones</h2>
+              <p className="mt-2 text-sm text-suave">¿Te lesionaste? Avisalo en cualquier momento; lo revisa tu staff o el médico.</p>
+              <div className="mt-4 flex flex-wrap items-center gap-4">
+                <Link href="/lesiones/mias/?avisar=1" className="etiqueta corte-angulo bg-acento px-5 py-2.5 text-fondo hover:bg-acento/90">
+                  🩹 Avisar una lesión
+                </Link>
+                <Link href="/lesiones/mias/" className="text-sm text-acento hover:underline">
+                  Ver mis lesiones →
+                </Link>
+              </div>
+            </section>
+          </>
+        ) : perfil.rol === "medico" ? (
+          <>
+            <h1 className="titulo text-4xl text-texto">Inicio</h1>
+            <p className="etiqueta mt-1 text-acento">Hola, {perfil.nombre.split(" ")[0]} · Todas las divisiones</p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link href="/lesiones/" className="etiqueta corte-angulo bg-acento px-6 py-3 text-fondo hover:bg-acento/90">
+                Lesiones
+              </Link>
+              <Link href="/plantel/" className="rounded-xl border border-borde px-5 py-3 text-suave hover:bg-superficie-alta">
+                Jugadores
+              </Link>
+            </div>
           </>
         ) : divisiones.length === 0 ? (
           <p className="mt-6 rounded-xl bg-amber-400/10 p-4 text-amber-200">

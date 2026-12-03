@@ -31,6 +31,7 @@ interface Seccion {
 const esStaffOMas = (p: Perfil | null) => p?.rol === "admin" || p?.rol === "coordinacion" || p?.rol === "staff";
 const esAdminOCoord = (p: Perfil | null) => p?.rol === "admin" || p?.rol === "coordinacion";
 const esAdmin = (p: Perfil | null) => p?.rol === "admin";
+const veJugadores = (p: Perfil | null) => esStaffOMas(p) || p?.rol === "medico";
 const armaEquipos = (p: Perfil | null) =>
   esAdminOCoord(p) || (p?.rol === "staff" && (p.divisiones ?? []).length > 0);
 
@@ -42,7 +43,7 @@ const SECCIONES: Seccion[] = [
   {
     titulo: "Jugadores",
     items: [
-      { href: "/plantel/", texto: "Lista", icono: "jugadores", visible: esStaffOMas },
+      { href: "/plantel/", texto: "Lista", icono: "jugadores", visible: veJugadores },
       { href: "/plantel/equipos/", texto: "Equipos", icono: "equipos", visible: armaEquipos },
     ],
   },
@@ -53,7 +54,8 @@ const SECCIONES: Seccion[] = [
       { href: "/presentismo/qr/", texto: "Dar el presente", icono: "presentismo", visible: (p) => p?.rol === "jugador" },
       { texto: "Tests físicos", icono: "tests", visible: esStaffOMas },
       { texto: "Composición corporal", icono: "composicion", visible: esStaffOMas },
-      { texto: "Lesiones", icono: "lesiones", visible: esStaffOMas },
+      { href: "/lesiones/", texto: "Lesiones", icono: "lesiones", visible: veJugadores },
+      { href: "/lesiones/mias/", texto: "Mis lesiones", icono: "lesiones", visible: (p) => p?.rol === "jugador" },
     ],
   },
   {

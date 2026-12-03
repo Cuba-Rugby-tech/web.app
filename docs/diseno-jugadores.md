@@ -112,6 +112,7 @@ El rol se lee de `users/{uid}`.
 | --- | --- | --- | --- |
 | Jugador | Solo el suyo | Solo el suyo; puede editar contacto, emergencia y consentimiento | — |
 | Staff | Los de sus divisiones | Los de sus divisiones (todo) | Lectura de divisiones, temporadas, equipos |
+| Médico / kine | Todos | Todos | Lesiones de todas las divisiones; no ve presentismo ni administración |
 | Coordinación | Todos | Todos | Lectura de todo |
 | Admin | Lectura y escritura | Lectura y escritura | Gestiona usuarios, roles, invitaciones |
 

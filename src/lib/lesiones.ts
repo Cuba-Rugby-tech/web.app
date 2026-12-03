@@ -1,0 +1,124 @@
+// Lesiones: tipos y cálculos puros (testeables sin Firebase). Ver docs/roadmap.md.
+// ⚠️ Dato de salud (Ley 25.326): acceso restringido por las reglas. Regla de oro: no se envía nada.
+
+import { fechaLocal, ZONAS_CUERPO } from "./presentismo.ts";
+
+export { ZONAS_CUERPO };
+
+// Cargan y revisan lesiones (igual que gestionaLesion() en firestore.rules)
+export const gestionaLesiones = (p: { rol: string } | null | undefined) =>
+  !!p && ["admin", "coordinacion", "medico", "staff"].includes(p.rol);
+
+export type Contexto = "partido" | "entrenamiento" | "fuera";
+export type Lado = "izq" | "der" | "ambos";
+export type TipoLesion = "muscular" | "ligamentaria" | "osea" | "contusion" | "conmocion" | "otra";
+export type EstadoLesion = "avisada" | "activa" | "alta";
+export type Gravedad = "leve" | "moderada" | "grave";
+
+export const CONTEXTOS: { valor: Contexto; texto: string }[] = [
+  { valor: "partido", texto: "Partido" },
+  { valor: "entrenamiento", texto: "Entrenamiento" },
+  { valor: "fuera", texto: "Fuera del rugby" },
+];
+
+export const LADOS: { valor: Lado; texto: string }[] = [
+  { valor: "izq", texto: "Izquierdo" },
+  { valor: "der", texto: "Derecho" },
+  { valor: "ambos", texto: "Ambos" },
+];
+
+export const TIPOS: { valor: TipoLesion; texto: string }[] = [
+  { valor: "muscular", texto: "Muscular" },
+  { valor: "ligamentaria", texto: "Ligamentaria / articular" },
+  { valor: "osea", texto: "Ósea" },
+  { valor: "contusion", texto: "Contusión" },
+  { valor: "conmocion", texto: "Conmoción" },
+  { valor: "otra", texto: "Otra" },
+];
+
+export const ESTADOS: Record<EstadoLesion, string> = {
+  avisada: "Avisada",
+  activa: "Activa",
+  alta: "De alta",
+};
+
+// Criterio de rugby por días de baja: leve 1–7, moderada 8–28, grave más de 28
+export const GRAVEDADES: Record<Gravedad, string> = {
+  leve: "Leve (1–7 días)",
+  moderada: "Moderada (8–28 días)",
+  grave: "Grave (+28 días)",
+};
+
+export interface Lesion {
+  id: string;
+  jugadorId: string;
+  divisionId: string;
+  temporada: string;
+  fecha: string; // AAAA-MM-DD
+  contexto: Contexto;
+  zona: string;
+  lado?: Lado | null;
+  tipo?: TipoLesion | null;
+  estado: EstadoLesion;
+  fechaAlta?: string | null;
+  diasBaja?: number | null;
+  comentario?: string | null;
+  origen: "jugador" | "staff";
+}
+
+const dia = (f: string) => {
+  const [a, m, d] = f.split("-").map(Number);
+  return Date.UTC(a, m - 1, d);
+};
+
+// Días entre la lesión y el alta (o hoy, si sigue activa). Nunca negativo.
+export function diasDeBaja(fecha: string, fechaAlta?: string | null, hoy: string = fechaLocal()): number {
+  return Math.max(0, Math.round((dia(fechaAlta || hoy) - dia(fecha)) / 86_400_000));
+}
+
+export function gravedad(dias: number): Gravedad {
+  if (dias <= 7) return "leve";
+  if (dias <= 28) return "moderada";
+  return "grave";
+}
+
+// Días de una lesión: los guardados al dar el alta, o los que lleva hasta hoy. Un aviso todavía no cuenta.
+export function diasDe(l: Pick<Lesion, "estado" | "fecha" | "fechaAlta" | "diasBaja">, hoy?: string): number | null {
+  if (l.estado === "avisada") return null;
+  if (l.estado === "alta" && typeof l.diasBaja === "number") return l.diasBaja;
+  return diasDeBaja(l.fecha, l.estado === "alta" ? l.fechaAlta : null, hoy);
+}
+
+export const textoContexto = (c: Contexto) => CONTEXTOS.find((x) => x.valor === c)?.texto ?? c;
+export const textoTipo = (t?: TipoLesion | null) => (t ? (TIPOS.find((x) => x.valor === t)?.texto ?? t) : null);
+export const textoLado = (l?: Lado | null) => (l ? (LADOS.find((x) => x.valor === l)?.texto ?? l) : null);
+export const textoZona = (l: Pick<Lesion, "zona" | "lado">) =>
+  l.lado && l.lado !== "ambos" ? `${l.zona} (${l.lado === "izq" ? "izq." : "der."})` : l.zona;
+
+// Avisadas primero (hay que revisarlas), después activas y de alta; dentro de cada grupo, la más reciente primero
+const ORDEN_ESTADO: Record<EstadoLesion, number> = { avisada: 0, activa: 1, alta: 2 };
+export function ordenarLesiones<T extends Pick<Lesion, "estado" | "fecha">>(ls: T[]): T[] {
+  return [...ls].sort((a, b) => ORDEN_ESTADO[a.estado] - ORDEN_ESTADO[b.estado] || b.fecha.localeCompare(a.fecha));
+}
+
+export interface ErrorLesion {
+  error: string;
+}
+
+// Validación del formulario (las reglas lo vuelven a validar)
+export function validarLesion(
+  d: { fecha: string; zona: string; contexto?: Contexto | null; estado: EstadoLesion; fechaAlta?: string | null; comentario?: string | null },
+  hoy: string = fechaLocal(),
+): ErrorLesion | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d.fecha)) return { error: "Elegí la fecha de la lesión." };
+  if (d.fecha > hoy) return { error: "La fecha no puede ser futura." };
+  if (!d.contexto) return { error: "Elegí dónde fue (partido, entrenamiento o fuera del rugby)." };
+  if (!d.zona) return { error: "Elegí la zona del cuerpo." };
+  if (d.estado === "alta") {
+    if (!d.fechaAlta) return { error: "Elegí la fecha de alta." };
+    if (d.fechaAlta < d.fecha) return { error: "El alta no puede ser anterior a la lesión." };
+    if (d.fechaAlta > hoy) return { error: "El alta no puede ser futura." };
+  }
+  if ((d.comentario ?? "").length > 500) return { error: "El comentario es muy largo (máximo 500 caracteres)." };
+  return null;
+}
