@@ -14,6 +14,7 @@ import { PesoDelJugador } from "@/components/mediciones/PesoDelJugador";
 import { fechaLocal } from "@/lib/presentismo";
 import { mesDe, type MedicionMes } from "@/lib/mediciones";
 import { GimnasioDelJugador } from "@/components/gimnasio/GimnasioDelJugador";
+import { RutinasIndividuales, veIndividuales } from "@/components/gimnasio/RutinasIndividuales";
 import { cargaGimnasio } from "@/lib/gimnasio";
 import { AsistenciaDelJugador } from "@/components/presentismo/AsistenciaDelJugador";
 import { nombreDivision } from "@/lib/estructura";
@@ -194,6 +195,13 @@ export function FichaJugador({
           <section className="mt-6">
             <h3 className="border-b border-borde pb-1 text-sm font-semibold text-acento">Gimnasio</h3>
             <GimnasioDelJugador jugadorId={jugador.id} divisionId={jugador.divisionActual} />
+          </section>
+        )}
+
+        {perfil && veIndividuales(perfil) && sesion.estado === "conSesion" && (
+          <section className="mt-6">
+            <h3 className="border-b border-borde pb-1 text-sm font-semibold text-acento">Rutinas individuales</h3>
+            <RutinasIndividuales perfil={perfil} uid={sesion.user.uid} jugador={jugador} />
           </section>
         )}
 

@@ -7,6 +7,7 @@ import {
   GRUPOS,
   GRUPOS_RUTINA,
   MAX_EJERCICIOS,
+  validarHasta,
   validarRutina,
   type Ejercicio,
   type GrupoRutina,
@@ -66,11 +67,15 @@ export function FormRutina({
   onGuardar,
   onCancelar,
   onBorrar,
+  individual,
 }: {
   rutina: Rutina | null;
+  // Rutina individual: sin "Para" (siempre todos) y con vencimiento opcional
+  individual?: { hasta: string | null };
   ejercicios: Ejercicio[];
   onGuardar: (
     d: Pick<Rutina, "nombre" | "grupo" | "dias" | "ejercicios">,
+    hasta: string | null,
   ) => Promise<void>;
   onCancelar: () => void;
   onBorrar?: () => Promise<void>;
@@ -78,6 +83,7 @@ export function FormRutina({
   const [nombre, setNombre] = useState(rutina?.nombre ?? "");
   const [grupo, setGrupo] = useState<GrupoRutina>(rutina?.grupo ?? "todos");
   const [dias, setDias] = useState<number[]>(rutina?.dias ?? []);
+  const [hasta, setHasta] = useState(individual?.hasta ?? "");
   const [filas, setFilas] = useState<Fila[]>(
     rutina?.ejercicios.map(aFila) ?? [filaNueva()],
   );
@@ -95,12 +101,12 @@ export function FormRutina({
 
   async function guardar() {
     const d = { nombre, grupo, dias, ejercicios: filas.map(aLinea) };
-    const e = validarRutina(d, ejercicios);
+    const e = validarRutina(d, ejercicios) ?? validarHasta(hasta || null);
     if (e) return setError(e);
     setError(null);
     setGuardando(true);
     try {
-      await onGuardar(d);
+      await onGuardar(d, individual ? hasta || null : null);
     } catch (x) {
       setError(`No se pudo guardar: ${(x as Error).message}`);
       setGuardando(false);
@@ -123,18 +129,32 @@ export function FormRutina({
         />
       </label>
 
-      <p className="mt-4 text-sm text-suave">Para</p>
-      <div className="mt-1 flex flex-wrap gap-2">
-        {GRUPOS_RUTINA.map((g) => (
-          <Opcion
-            key={g.id}
-            activo={grupo === g.id}
-            onClick={() => setGrupo(g.id)}
-          >
-            {g.texto}
-          </Opcion>
-        ))}
-      </div>
+      {individual ? (
+        <label className="mt-4 block text-sm text-suave">
+          Vence el (opcional)
+          <input
+            type="date"
+            value={hasta}
+            onChange={(e) => setHasta(e.target.value)}
+            className={`mt-1 block ${campo}`}
+          />
+        </label>
+      ) : (
+        <>
+          <p className="mt-4 text-sm text-suave">Para</p>
+          <div className="mt-1 flex flex-wrap gap-2">
+            {GRUPOS_RUTINA.map((g) => (
+              <Opcion
+                key={g.id}
+                activo={grupo === g.id}
+                onClick={() => setGrupo(g.id)}
+              >
+                {g.texto}
+              </Opcion>
+            ))}
+          </div>
+        </>
+      )}
 
       <p className="mt-4 text-sm text-suave">Días (opcional)</p>
       <div className="mt-1 flex flex-wrap gap-2">

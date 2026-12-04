@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { ejerciciosDelJugador, epley, lunesDe, resumenSemana, semanasDelJugador, sumarDias, totalesSemana, variacion, cargaInterna, catalogo, jugadoresDeRutina, planificado, resumenSesion, tonelaje, validarDuracion, validarRegistro, EJERCICIOS_BASE, idEjercicio, kgDesdePct, rutinasPara, textoLinea, validarEjercicio, validarRutina, totalesConAvisos, validarAviso, sesionesConAvisos } from "../src/lib/gimnasio.ts";
+import { ejerciciosDelJugador, epley, lunesDe, resumenSemana, semanasDelJugador, sumarDias, totalesSemana, variacion, cargaInterna, catalogo, jugadoresDeRutina, planificado, resumenSesion, tonelaje, validarDuracion, validarRegistro, EJERCICIOS_BASE, idEjercicio, kgDesdePct, rutinasPara, textoLinea, validarEjercicio, validarRutina, totalesConAvisos, validarAviso, sesionesConAvisos, vigente, validarHasta } from "../src/lib/gimnasio.ts";
 
 test("idEjercicio arma un id sin tildes ni símbolos", () => {
   assert.equal(idEjercicio("Press inclinado c/ mancuernas"), "press-inclinado-c-mancuernas");
@@ -174,5 +174,18 @@ describe("avisos del jugador", () => {
     const xs = sesionesConAvisos([], [aviso()]);
     assert.equal(xs.length, 1);
     assert.equal(xs[0].registros.j1.rpe, 7);
+  });
+});
+
+describe("rutinas individuales", () => {
+  test("vigente: sin vencimiento o hasta hoy inclusive", () => {
+    assert.equal(vigente({ hasta: null }, "2026-12-04"), true);
+    assert.equal(vigente({ hasta: "2026-12-04" }, "2026-12-04"), true);
+    assert.equal(vigente({ hasta: "2026-12-03" }, "2026-12-04"), false);
+  });
+  test("validarHasta: vacío o AAAA-MM-DD", () => {
+    assert.equal(validarHasta(null), null);
+    assert.equal(validarHasta("2026-12-31"), null);
+    assert.ok(validarHasta("31/12/2026"));
   });
 });
