@@ -795,6 +795,14 @@ describe("partidos", () => {
     await assertSucceeds(deleteDoc(doc(s, "partidos", "p1")));
   });
 
+  test("formación precargada: guarda de qué partido vino o null al vaciar", async () => {
+    const s = db(STAFF);
+    await assertSucceeds(setDoc(doc(s, "partidos", "p1"), partido({ formacionDe: "p0" })));
+    await assertSucceeds(updateDoc(doc(s, "partidos", "p1"), { planilla: { "11111111": { camiseta: 1 } }, formacionDe: "p0" }));
+    await assertSucceeds(updateDoc(doc(s, "partidos", "p1"), { planilla: {}, formacionDe: null }));
+    await assertFails(updateDoc(doc(s, "partidos", "p1"), { formacionDe: 5 }));
+  });
+
   test("valida campos: jugado con resultado, temporada, creador y no cambia de división", async () => {
     const s = db(STAFF);
     await assertFails(setDoc(doc(s, "partidos", "p1"), partido({ estado: "jugado" })));

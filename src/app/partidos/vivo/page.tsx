@@ -9,14 +9,20 @@ import {
   where,
 } from "firebase/firestore";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useAuth } from "@/components/auth/AuthProvider";
 import { leerLesionesAbiertas } from "@/components/disponibilidad/datos";
 import { Semaforo } from "@/components/disponibilidad/Semaforo";
 import { useEquipos } from "@/components/equipos/useEquipos";
 import { BarraApp } from "@/components/navegacion/BarraApp";
-import { guardarCambiosPlanilla } from "@/components/partidos/datos";
+import { useConfirmar } from "@/components/ui/Confirmacion";
+import {
+  guardarCambiosPlanilla,
+  leerPartidos,
+  precargarFormacion,
+  vaciarFormacion,
+} from "@/components/partidos/datos";
 import { EnVivo } from "@/components/partidos/EnVivo";
 import { fechaPartido } from "@/components/partidos/ItemPartido";
 import {
@@ -33,6 +39,7 @@ import {
   cargaPartidos,
   conteoPlanilla,
   FILAS_CANCHA,
+  formacionAnterior,
   jugadorEnCamiseta,
   NOMBRES_POSICION,
   quitarDePlanilla,
@@ -75,6 +82,9 @@ export default function DiaDePartidoPage() {
   const [error, setError] = useState<string | null>(null);
   const [eligiendo, setEligiendo] = useState<number | null>(null);
   const [pestana, setPestana] = useState<"formacion" | "vivo">("formacion");
+  const [partidosDiv, setPartidosDiv] = useState<Partido[] | null>(null);
+  const precargaIntentada = useRef(false);
+  const confirmar = useConfirmar();
 
   useEffect(
     () => setId(new URLSearchParams(window.location.search).get("id")),
@@ -106,9 +116,11 @@ export default function DiaDePartidoPage() {
         ),
       ),
       leerLesionesAbiertas([division]).catch(() => []),
+      leerPartidos([division]),
     ])
-      .then(([snap, lesiones]) => {
+      .then(([snap, lesiones, ps]) => {
         if (!vigente) return;
+        setPartidosDiv(ps);
         const js = snap.docs
           .map((d) => ({ id: d.id, ...(d.data() as Omit<Jugador, "id">) }))
           .filter((j) => j.activo !== false)
@@ -135,6 +147,48 @@ export default function DiaDePartidoPage() {
   }, [division]);
 
   const planilla = useMemo(() => partido?.planilla ?? {}, [partido]);
+
+  // Partido por jugar sin planilla (y que nunca se precargó): trae la última formación del mismo equipo
+  useEffect(() => {
+    if (precargaIntentada.current || !partido || !jugadores || !partidosDiv)
+      return;
+    precargaIntentada.current = true;
+    if (
+      partido.estado !== "programado" ||
+      Object.keys(partido.planilla ?? {}).length > 0 ||
+      partido.formacionDe !== undefined
+    )
+      return;
+    const previa = formacionAnterior(
+      partidosDiv,
+      partido,
+      new Set(jugadores.map((j) => j.id)),
+    );
+    if (previa)
+      precargarFormacion(partido.id, previa.planilla, previa.desde.id).catch(
+        (e) => setError(`No se pudo precargar la formación: ${e.message}`),
+      );
+  }, [partido, jugadores, partidosDiv]);
+  const precargadaDe =
+    partido?.formacionDe && Object.keys(planilla).length > 0
+      ? partidosDiv?.find((p) => p.id === partido.formacionDe)
+      : undefined;
+
+  async function vaciar() {
+    if (!partido) return;
+    const ok = await confirmar({
+      titulo: "¿Vaciar la formación?",
+      mensaje: "Se sacan todos los jugadores de la planilla de este partido.",
+      confirmar: "Vaciar",
+      peligro: true,
+    });
+    if (!ok) return;
+    try {
+      await vaciarFormacion(partido.id);
+    } catch (e) {
+      setError(`No se pudo vaciar: ${(e as Error).message}`);
+    }
+  }
   const nombre = (jid: string) => {
     const j = jugadores?.find((x) => x.id === jid);
     return j ? j.apellido : "Otra división";
@@ -242,6 +296,20 @@ export default function DiaDePartidoPage() {
               />
             ) : (
               <>
+                {precargadaDe && (
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-acento/40 bg-acento/10 p-3 text-sm">
+                    <span className="text-texto">
+                      Formación precargada del partido vs.{" "}
+                      {precargadaDe.rival} ({fechaPartido(precargadaDe.fecha)})
+                    </span>
+                    <button
+                      onClick={vaciar}
+                      className="text-red-300 hover:underline"
+                    >
+                      Vaciar
+                    </button>
+                  </div>
+                )}
                 <p className="mt-4 text-sm text-suave">
                   <b className="text-texto">{titulares}</b>/{TITULARES}{" "}
                   titulares · <b className="text-texto">{suplentes}</b>/

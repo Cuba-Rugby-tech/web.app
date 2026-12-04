@@ -1,14 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import type { Equipo } from "@/components/equipos/useEquipos";
 import { Opcion } from "@/components/lesiones/FormLesion";
+import { fechaPartido } from "@/components/partidos/ItemPartido";
 import { ESTADOS_DISPONIBILIDAD, puedeCompetir, type EstadoDisponibilidad } from "@/lib/disponibilidad";
 import {
   ANOTACIONES,
   avisoPuntos,
   ESTADOS_PARTIDO,
+  formacionAnterior,
   MAX_CAMISETA,
   puntosPlanilla,
   TITULARES,
@@ -62,6 +64,8 @@ const aPlanilla = (filas: Fila[]): Planilla =>
 
 export function FormPartido({
   partido,
+  divisionId,
+  partidos,
   equipos,
   jugadores,
   onGuardar,
@@ -71,9 +75,11 @@ export function FormPartido({
 }: {
   estados?: Record<string, EstadoDisponibilidad>; // disponibilidad de hoy (para la convocatoria)
   partido: Partido | null;
+  divisionId: string;
+  partidos: Partido[]; // de la división (para precargar la última formación)
   equipos: Equipo[]; // de la división (vacío si no tiene equipos)
   jugadores: Jugador[];
-  onGuardar: (equipoId: string | null, datos: DatosPartido, planilla: Planilla) => Promise<void>;
+  onGuardar: (equipoId: string | null, datos: DatosPartido, planilla: Planilla, formacionDe?: string | null) => Promise<void>;
   onCancelar: () => void;
   onBorrar?: () => Promise<void>;
 }) {
@@ -87,9 +93,32 @@ export function FormPartido({
   const [estado, setEstado] = useState<EstadoPartido>(partido?.estado ?? "programado");
   const [pf, setPf] = useState(partido?.puntosFavor?.toString() ?? "");
   const [pc, setPc] = useState(partido?.puntosContra?.toString() ?? "");
-  const [filas, setFilas] = useState<Fila[]>(() => aFilas(partido?.planilla));
+  // Formación precargada: partido por jugar, sin planilla y que nunca se precargó → la última del mismo equipo
+  const activos = useMemo(() => new Set(jugadores.map((j) => j.id)), [jugadores]);
+  const sinPlanilla = !partido || (partido.estado === "programado" && Object.keys(partido.planilla ?? {}).length === 0 && partido.formacionDe === undefined);
+  const previaDe = (eq: string, f: string, h: string) =>
+    sinPlanilla ? formacionAnterior(partidos, { id: partido?.id, divisionId, equipoId: equipos.length ? eq || null : null, fecha: f, hora: h }, activos) : null;
+  const [precarga, setPrecarga] = useState(() => previaDe(equipoId, fecha, hora));
+  const [formacionDe, setFormacionDe] = useState<string | null | undefined>(precarga?.desde.id);
+  const [tocada, setTocada] = useState(false); // ya la cambiaron a mano: no se vuelve a precargar
+  const [filas, setFilas] = useState<Fila[]>(() => aFilas(precarga?.planilla ?? partido?.planilla));
   const conMinutos = filas.some((f) => typeof f.minutos === "number");
-  const [verPlanilla, setVerPlanilla] = useState(!!partido?.planilla && Object.keys(partido.planilla).length > 0);
+  const [verPlanilla, setVerPlanilla] = useState(!!precarga || (!!partido?.planilla && Object.keys(partido.planilla).length > 0));
+
+  // Si cambian equipo, fecha u hora antes de tocar la planilla, se vuelve a buscar la formación
+  function recalcular(eq: string, f: string, h: string) {
+    if (tocada || !sinPlanilla) return;
+    const p = previaDe(eq, f, h);
+    setPrecarga(p);
+    setFormacionDe(p?.desde.id);
+    setFilas(aFilas(p?.planilla));
+  }
+  function vaciar() {
+    setFilas(aFilas());
+    setPrecarga(null);
+    setFormacionDe(null);
+    setTocada(true);
+  }
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -109,7 +138,10 @@ export function FormPartido({
   };
   const marca = (jid: string) => (estado === "programado" && estados[jid] && !puedeCompetir(estados[jid]) ? `${ESTADOS_DISPONIBILIDAD[estados[jid]].emoji} ` : "");
 
-  const cambiar = (i: number, cambio: Partial<Fila>) => setFilas((fs) => fs.map((f, k) => (k === i ? { ...f, ...cambio } : f)));
+  const cambiar = (i: number, cambio: Partial<Fila>) => {
+    setTocada(true);
+    setFilas((fs) => fs.map((f, k) => (k === i ? { ...f, ...cambio } : f)));
+  };
 
   async function guardar() {
     if (equipos.length && !equipoId) return setError("Elegí el equipo.");
@@ -118,7 +150,7 @@ export function FormPartido({
     setError(null);
     setGuardando(true);
     try {
-      await onGuardar(equipos.length ? equipoId : null, datos, planilla);
+      await onGuardar(equipos.length ? equipoId : null, datos, planilla, formacionDe);
     } catch (err) {
       setError(`No se pudo guardar: ${(err as Error).message}`);
       setGuardando(false);
@@ -131,7 +163,10 @@ export function FormPartido({
         <Campo titulo="Equipo">
           <div className="flex flex-wrap gap-2">
             {equipos.map((e) => (
-              <Opcion key={e.id} activo={equipoId === e.id} onClick={() => setEquipoId(e.id)}>
+              <Opcion key={e.id} activo={equipoId === e.id} onClick={() => {
+                setEquipoId(e.id);
+                recalcular(e.id, fecha, hora);
+              }}>
                 {e.nombreCompleto}
               </Opcion>
             ))}
@@ -141,10 +176,16 @@ export function FormPartido({
 
       <div className="grid grid-cols-2 gap-3">
         <Campo titulo="Fecha" id="p-fecha">
-          <input id="p-fecha" type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} className={input} />
+          <input id="p-fecha" type="date" value={fecha} onChange={(e) => {
+              setFecha(e.target.value);
+              recalcular(equipoId, e.target.value, hora);
+            }} className={input} />
         </Campo>
         <Campo titulo="Hora" id="p-hora">
-          <input id="p-hora" type="time" value={hora} onChange={(e) => setHora(e.target.value)} className={input} />
+          <input id="p-hora" type="time" value={hora} onChange={(e) => {
+              setHora(e.target.value);
+              recalcular(equipoId, fecha, e.target.value);
+            }} className={input} />
         </Campo>
       </div>
 
@@ -202,6 +243,16 @@ export function FormPartido({
           <span className="text-acento">{verPlanilla ? "▲" : "▼"}</span>
         </button>
 
+        {precarga && (
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-acento/40 bg-acento/10 p-2 text-sm">
+            <span className="text-texto">
+              Formación precargada del partido vs. {precarga.desde.rival} ({fechaPartido(precarga.desde.fecha)})
+            </span>
+            <button type="button" onClick={vaciar} className="text-red-300 hover:underline">
+              Vaciar
+            </button>
+          </div>
+        )}
         {aviso && <p className="mt-2 rounded-xl bg-amber-400/10 p-2 text-sm text-amber-200">⚠ {aviso}</p>}
         {noAptos.length > 0 && (
           <p className="mt-2 rounded-xl bg-red-500/10 p-2 text-sm text-red-300">

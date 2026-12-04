@@ -242,12 +242,14 @@ export default function PartidosPage() {
             <FormPartido
               key={abierto === "nuevo" ? "nuevo" : abierto.id}
               partido={abierto === "nuevo" ? null : abierto}
+              divisionId={div}
+              partidos={datos.partidos}
               equipos={equipos}
               jugadores={datos.jugadores}
               estados={datos.estados}
               onCancelar={() => setAbierto(null)}
-              onGuardar={async (equipoId, d, planilla) => {
-                await guardarPartido({ id: abierto === "nuevo" ? null : abierto.id, divisionId: div, equipoId, datos: d, planilla, uid });
+              onGuardar={async (equipoId, d, planilla, formacionDe) => {
+                await guardarPartido({ id: abierto === "nuevo" ? null : abierto.id, divisionId: div, equipoId, datos: d, planilla, uid, formacionDe });
                 setAbierto(null);
                 cargar();
               }}
