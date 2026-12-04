@@ -54,6 +54,7 @@ Plantel y M22 se muestran juntas como "Plantel" en filtros y tableros; los permi
 | Tests físicos: estándares por división | — | Ve | Ve | — | — | Carga | Carga | Carga |  |
 | Gimnasio: ejercicios y rutinas | Propio: ve las rutinas de su división (con sus kg) | Su div.: ve | Su div.: ve | — | — | Carga | Carga | Carga |  |
 | Gimnasio: sesiones (series × reps × kg, RPE, duración) | Propio: avisa "la hice" (fecha, RPE, minutos); cuenta directo | Su div.: ve | Su div.: ve | — | — | Carga | Carga | Carga |  |
+| Gimnasio: rutinas individuales (asignar desde la ficha) | Propio: ve las suyas vigentes y avisa "la hice" | Su div.: ve | Su div.: ve | Su div.: carga | Carga | Carga | Carga | Carga |  |
 | Gimnasio: objetivo semanal y KPIs (cumplen, carga interna) | — | Su div.: ve | Su div.: ve | — | — | Carga | Carga | Carga |  |
 | Peso y altura (mensual) | — (no hay pantalla) | Su div.: carga | Su div.: carga | — | Carga | Carga | Carga | Carga |  |
 | Peso y altura: % medidos en el mes y evolución en la ficha | — | Su div. | Su div. | — | Ve | Ve | Ve | Ve |  |

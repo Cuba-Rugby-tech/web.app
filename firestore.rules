@@ -533,7 +533,7 @@ service cloud.firestore {
 
     // Ejercicios propios (los del catálogo fijo están en el código). Se crean y se borran; no se editan.
     match /gimnasioEjercicios/{ejercicioId} {
-      allow read: if veGimnasio() || rol() == 'jugador';
+      allow read: if veGimnasio() || rol() in ['jugador', 'medico', 'at'];
       allow create: if cargaTests()
         && request.resource.data.keys().hasOnly(['nombre', 'grupo', 'test', 'creado', 'creadoPor'])
         && request.resource.data.nombre is string
@@ -639,11 +639,44 @@ service cloud.firestore {
         && d.fecha <= hoyArgentina() && d.fecha >= haceDiasArgentina(7)
         && d.semana is string && d.semana.size() == 10 && d.semana <= d.fecha
         && avisoId == d.jugadorId + '_' + d.fecha + '_' + d.rutinaId
-        && get(/databases/$(database)/documents/gimnasioRutinas/$(d.rutinaId)).data.divisionId == d.divisionId
+        // Rutina de su división o rutina individual asignada a él
+        && ((exists(/databases/$(database)/documents/gimnasioRutinas/$(d.rutinaId))
+              && get(/databases/$(database)/documents/gimnasioRutinas/$(d.rutinaId)).data.divisionId == d.divisionId)
+            || (exists(/databases/$(database)/documents/gimnasioIndividuales/$(d.rutinaId))
+              && get(/databases/$(database)/documents/gimnasioIndividuales/$(d.rutinaId)).data.jugadorId == d.jugadorId))
         && d.rutinaNombre is string && d.rutinaNombre.size() <= 60
         && (d.rpe == null || (d.rpe is int && d.rpe >= 1 && d.rpe <= 10))
         && (d.minutos == null || (d.minutos is int && d.minutos >= 1 && d.minutos <= 300))
         && d.creado == request.time;
+    }
+
+    // Rutinas individuales (readaptación, trabajo extra): las asignan PF, médico / kine, AT de la división,
+    // Capitanía y admin. Las ven además el staff / manager de la división y el propio jugador.
+    function asignaIndividual(divisionId) {
+      return cargaTests() || esMedico() || esATDe(divisionId);
+    }
+
+    function hastaValido(d) {
+      return d.hasta == null || (d.hasta is string && d.hasta.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'));
+    }
+
+    match /gimnasioIndividuales/{rutinaId} {
+      allow read: if asignaIndividual(resource.data.divisionId) || esStaffDe(resource.data.divisionId)
+        || esElJugador(resource.data.jugadorId);
+      allow create: if asignaIndividual(request.resource.data.divisionId)
+        && request.resource.data.keys().hasOnly(['jugadorId', 'divisionId', 'temporada', 'nombre', 'grupo', 'dias',
+             'ejercicios', 'hasta', 'actualizada', 'actualizadaPor'])
+        && request.resource.data.divisionId == divisionDe(request.resource.data.jugadorId)
+        && request.resource.data.grupo == 'todos'
+        && rutinaValida(request.resource.data)
+        && hastaValido(request.resource.data)
+        && request.resource.data.actualizadaPor == request.auth.uid;
+      allow update: if asignaIndividual(resource.data.divisionId)
+        && soloCambia(['nombre', 'dias', 'ejercicios', 'hasta', 'actualizada', 'actualizadaPor'])
+        && rutinaValida(request.resource.data)
+        && hastaValido(request.resource.data)
+        && request.resource.data.actualizadaPor == request.auth.uid;
+      allow delete: if asignaIndividual(resource.data.divisionId);
     }
 
     match /gimnasioAvisos/{avisoId} {
