@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { catalogo, EJERCICIOS_BASE, idEjercicio, kgDesdePct, rutinasPara, textoLinea, validarEjercicio, validarRutina } from "../src/lib/gimnasio.ts";
+import { cargaInterna, catalogo, jugadoresDeRutina, planificado, resumenSesion, tonelaje, validarDuracion, validarRegistro, EJERCICIOS_BASE, idEjercicio, kgDesdePct, rutinasPara, textoLinea, validarEjercicio, validarRutina } from "../src/lib/gimnasio.ts";
 
 test("idEjercicio arma un id sin tildes ni símbolos", () => {
   assert.equal(idEjercicio("Press inclinado c/ mancuernas"), "press-inclinado-c-mancuernas");
@@ -57,4 +57,42 @@ test("validarRutina: el % del 1RM solo en ejercicios con test", () => {
   const c = catalogo([]);
   assert.equal(validarRutina(ok, c), null);
   assert.match(validarRutina({ ...ok, ejercicios: [{ ejercicioId: "dominadas", series: 3, reps: 8, pct: 70 }] }, c), /Dominadas/);
+});
+
+test("planificado: kg fijo, % con el 1RM y sin carga", () => {
+  const rutina = { ejercicios: [
+    { ejercicioId: "sentadilla", series: 4, reps: 6, pct: 80 },
+    { ejercicioId: "remo", series: 3, reps: 10, kg: 40 },
+    { ejercicioId: "dominadas", series: 3, reps: 8 },
+    { ejercicioId: "banca", series: 3, reps: 5, pct: 75 },
+  ] };
+  const ls = planificado(rutina, catalogo([]), (t) => (t === "sentadilla" ? 140 : null));
+  assert.deepEqual(ls.map((l) => l.kg), [112.5, 40, null, null]);
+});
+
+test("tonelaje, carga interna y resumen de la sesión", () => {
+  const r1 = { rpe: 7, ejercicios: [{ ejercicioId: "sentadilla", series: 4, reps: 6, kg: 100 }, { ejercicioId: "dominadas", series: 3, reps: 8, kg: null }] };
+  const r2 = { rpe: null, ejercicios: [{ ejercicioId: "sentadilla", series: 3, reps: 5, kg: 80 }] };
+  assert.equal(tonelaje(r1), 2400);
+  assert.equal(cargaInterna(7, 60), 420);
+  assert.equal(cargaInterna(null, 60), null);
+  assert.deepEqual(resumenSesion({ registros: { a: r1, b: r2 }, duracion: 60 }), { jugadores: 2, rpe: 7, cargaInterna: 420, tonelaje: 3600 });
+  assert.deepEqual(resumenSesion({ registros: {}, duracion: null }), { jugadores: 0, rpe: null, cargaInterna: null, tonelaje: 0 });
+});
+
+test("validarRegistro y validarDuracion", () => {
+  const l = { ejercicioId: "x", series: 3, reps: 8, kg: 40 };
+  assert.equal(validarRegistro({ rpe: 8, ejercicios: [l] }), null);
+  assert.equal(validarRegistro({ rpe: null, ejercicios: [{ ...l, series: 0 }] }), null); // no lo hizo
+  assert.match(validarRegistro({ rpe: 11, ejercicios: [l] }), /RPE/);
+  assert.match(validarRegistro({ rpe: 5, ejercicios: [{ ...l, kg: 0 }] }), /Carga/);
+  assert.equal(validarDuracion(60), null);
+  assert.equal(validarDuracion(null), null);
+  assert.match(validarDuracion(0), /Duración/);
+});
+
+test("jugadoresDeRutina filtra por puesto; sin puesto entran siempre", () => {
+  const js = [{ t: "forward" }, { t: "back" }, { t: null }];
+  assert.equal(jugadoresDeRutina(js, { grupo: "todos" }, (j) => j.t).length, 3);
+  assert.deepEqual(jugadoresDeRutina(js, { grupo: "backs" }, (j) => j.t).map((j) => j.t), ["back", null]);
 });

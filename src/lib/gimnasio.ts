@@ -185,3 +185,114 @@ export function rutinasPara(
       r.grupo === (tipo === "forward" ? "forwards" : "backs"),
   );
 }
+
+// ---------- Sesiones (PR B) ----------
+// Una sesión = división + fecha + rutina. El PF registra por jugador lo que hizo y el RPE de la sesión (1–10).
+// Carga del día = Σ series × repeticiones × kg. Carga interna = RPE × duración (minutos).
+
+export interface LineaHecha {
+  ejercicioId: string;
+  series: number;
+  reps: number;
+  kg: number | null; // null = sin carga
+}
+
+export interface Registro {
+  rpe: number | null;
+  ejercicios: LineaHecha[];
+}
+
+export interface SesionGimnasio {
+  id: string;
+  divisionId: string;
+  fecha: string;
+  rutinaId: string;
+  rutinaNombre: string;
+  temporada: string;
+  duracion: number | null; // minutos
+  registros: Record<string, Registro>; // { jugadorId: registro }
+}
+
+export const MAX_DURACION = 300;
+export const DURACIONES_GIMNASIO = [45, 60, 75, 90];
+export const RPES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+
+export const idSesion = (divisionId: string, fecha: string, rutinaId: string) =>
+  `${divisionId}_${fecha}_${rutinaId}`;
+
+// Lo planificado para un jugador: el % se pasa a kg con su 1RM (si no tiene, queda sin kg para que lo complete el PF)
+export function planificado(
+  rutina: Pick<Rutina, "ejercicios">,
+  catalogo: Ejercicio[],
+  rm: (test: TestRM) => number | null,
+): LineaHecha[] {
+  return rutina.ejercicios.map((l) => {
+    const test = catalogo.find((e) => e.id === l.ejercicioId)?.test;
+    const base = l.pct != null && test ? rm(test) : null;
+    return {
+      ejercicioId: l.ejercicioId,
+      series: l.series,
+      reps: l.reps,
+      kg: l.kg ?? (l.pct != null && base ? kgDesdePct(l.pct, base) : null),
+    };
+  });
+}
+
+export const tonelaje = (r: Pick<Registro, "ejercicios">) =>
+  r.ejercicios.reduce((s, l) => s + l.series * l.reps * (l.kg ?? 0), 0);
+
+export const cargaInterna = (
+  rpe: number | null | undefined,
+  duracion: number | null | undefined,
+) => (rpe && duracion ? rpe * duracion : null);
+
+export function validarRegistro(r: Registro): string | null {
+  if (r.rpe !== null && !entero(r.rpe, 1, 10)) return "RPE: de 1 a 10.";
+  if (r.ejercicios.length === 0 || r.ejercicios.length > MAX_EJERCICIOS)
+    return "Revisá los ejercicios.";
+  for (const l of r.ejercicios) {
+    if (!entero(l.series, 0, 10)) return "Series: de 0 a 10.";
+    if (!entero(l.reps, 0, 50)) return "Repeticiones: de 0 a 50.";
+    if (l.kg !== null && !(typeof l.kg === "number" && l.kg > 0 && l.kg <= 500))
+      return "Carga: de 0,5 a 500 kg (o vacío si es sin carga).";
+  }
+  return null;
+}
+
+export const validarDuracion = (d: number | null) =>
+  d === null || entero(d, 1, MAX_DURACION)
+    ? null
+    : `Duración: de 1 a ${MAX_DURACION} minutos.`;
+
+// Jugadores que hacen la rutina según su puesto (los que no tienen puesto, siempre)
+export function jugadoresDeRutina<J>(
+  jugadores: J[],
+  rutina: Pick<Rutina, "grupo">,
+  tipo: (j: J) => "forward" | "back" | null,
+): J[] {
+  if (rutina.grupo === "todos") return jugadores;
+  return jugadores.filter((j) => {
+    const t = tipo(j);
+    return !t || t === (rutina.grupo === "forwards" ? "forward" : "back");
+  });
+}
+
+// Resumen de la sesión: cuántos registrados, RPE promedio, carga interna promedio y carga total
+export function resumenSesion(
+  s: Pick<SesionGimnasio, "registros" | "duracion">,
+) {
+  const rs = Object.values(s.registros ?? {});
+  const rpes = rs
+    .map((r) => r.rpe)
+    .filter((x): x is number => typeof x === "number");
+  const rpe = rpes.length
+    ? rpes.reduce((a, b) => a + b, 0) / rpes.length
+    : null;
+  return {
+    jugadores: rs.length,
+    rpe,
+    cargaInterna:
+      rpe !== null && s.duracion ? Math.round(rpe * s.duracion) : null,
+    tonelaje: rs.reduce((t, r) => t + tonelaje(r), 0),
+  };
+}
