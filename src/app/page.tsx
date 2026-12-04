@@ -92,6 +92,31 @@ export default function Inicio() {
                 </Link>
               </div>
             </section>
+            <section className="mt-3 max-w-xl rounded-2xl border border-borde bg-superficie p-5">
+              <h2 className="etiqueta text-tenue">Nutrición</h2>
+              <p className="mt-2 text-sm text-suave">Tu resumen, el agua que tomás y tu peso en casa.</p>
+              <div className="mt-4 flex flex-wrap items-center gap-4">
+                <Link href="/nutricion/registro/" className="etiqueta corte-angulo bg-acento px-5 py-2.5 text-fondo hover:bg-acento/90">
+                  💧 Cargar agua
+                </Link>
+                <Link href="/nutricion/" className="text-sm text-acento hover:underline">
+                  Ver mi resumen →
+                </Link>
+              </div>
+            </section>
+          </>
+        ) : perfil.rol === "nutricionista" ? (
+          <>
+            <h1 className="titulo text-4xl text-texto">Inicio</h1>
+            <p className="etiqueta mt-1 text-acento">Hola, {perfil.nombre.split(" ")[0]} · Todas las divisiones</p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link href="/nutricion/ficha/" className="etiqueta corte-angulo bg-acento px-6 py-3 text-fondo hover:bg-acento/90">
+                Ficha nutricional
+              </Link>
+              <Link href="/nutricion/" className="rounded-xl border border-borde px-5 py-3 text-suave hover:bg-superficie-alta">
+                Resumen por jugador
+              </Link>
+            </div>
           </>
         ) : perfil.rol === "medico" || perfil.rol === "preparador" ? (
           <>

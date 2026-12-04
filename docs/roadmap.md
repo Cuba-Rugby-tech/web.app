@@ -40,6 +40,7 @@ Pedido de la capitanía: **centralizar toda la información deportiva, física, 
 | Staff | Ver y validar datos de su división, incluidas lesiones y datos corporales |
 | Preparador físico | Ver jugadores y cargar tests físicos y estándares de todas las divisiones (sin datos privados, presentismo, lesiones ni administración) |
 | Médico / kinesiólogo | Ver jugadores y cargar/validar lesiones de todas las divisiones (sin presentismo ni administración) |
+| Nutricionista | Ver jugadores (sin datos privados) y cargar objetivos y controles de Nutrición de todas las divisiones |
 | Coordinación de Rugby | Ver todo; reportes de todas las divisiones |
 | Admin (Tecnología) | Gestionar usuarios, roles y configuración |
 
@@ -89,7 +90,7 @@ Información individual de cada jugador para seguir su desarrollo. **El mapa com
 | Presentismo | Sesiones de entrenamiento y asistencia | % asistencia por jugador / división / mes | Staff toma lista; jugador por QR (M17 en adelante), valida staff | En desarrollo |
 | Lesiones | Tipo, zona, gravedad, contexto, fecha de alta | Cantidad y tipo; días de baja; lesiones por división | Jugador avisa; staff / médico registra y valida | En desarrollo |
 | Datos corporales | Peso, estatura y otras mediciones periódicas | Evolución por jugador; promedios por división | Jugador (push periódico) | Idea |
-| Nutrición | Datos nutricionales (a definir) | A definir | A definir | Idea |
+| Nutrición | Objetivos (kcal, macros, minerales, agua), antropometría (peso, masa adiposa y muscular), agua y peso del jugador | Masa adiposa en rango; agua del día vs. ideal; kcal indicadas | Nutricionista; jugador (agua y peso en casa) | En desarrollo (parte 1) |
 | Planes de entrenamiento | Rutinas asignadas y cumplimiento | % de cumplimiento | Staff asigna, jugador registra | Idea |
 | Destrezas | Tests y mediciones de habilidades (a definir) | Evolución por test | Staff | Idea |
 | Tests físicos | Bronco, Yo-Yo IR1, Sprint 10/40 m, CMJ, sentadilla y press de banca 1RM | % con test al día; promedio por división; debajo del estándar | Preparador físico | En desarrollo |
@@ -240,3 +241,12 @@ Próximos (cada paso se apoya en el anterior):
 - **"La hice":** el jugador avisa la sesión (fecha hasta 7 días atrás, RPE y minutos opcionales) en `gimnasioAvisos/{jugadorId}_{fecha}_{rutina}`. **Cuenta directo** para el objetivo semanal y la carga interna (sin confirmación del PF: se confía en lo que comparten). Si el PF también lo registró en la sesión de esa rutina y fecha, cuenta una sola vez (`claves` en `gimnasioSemanas`).
 - El PF y el staff ven los avisos en la sesión ("Avisaron que la hicieron"), en el Inicio y en la ficha. El jugador no ve los registros de nadie más. No se envía nada (regla de oro).
 
+## Nutrición (definiciones)
+
+Preview acordado con Diego (12/2026): https://claude.ai/artifact/A9nmVkcxnkrUwZoJwUQAd8. Amplía el issue #17 (composición corporal).
+
+- **Objetivo:** que la nutricionista cargue lo que indica a cada jugador y que todo el staff vea, de un pantallazo, cómo estaba, cómo venía y cómo está.
+- **Resumen** (`/nutricion/`): la vista común de **todos los perfiles** (el jugador ve el suyo; staff y manager de su división, PF, médico / kine, nutricionista, Capitanía y admin eligen un jugador). Peso de hoy (consultorio o casa), masa adiposa contra el rango ideal, kcal indicadas, agua de hoy contra el ideal, próximo control; inicio de temporada / hace ~3 meses / hoy; curva de peso; agua de los últimos 7 días y color de orina; **línea de tiempo por división** (una línea por año, de enero a diciembre, con el color de la división en la que estaba ese año: por ejemplo M19 2025 contra Plantel 2026); macros indicados (g, g/kg y % de las kcal), minerales y agua ideal. No muestra el detalle de las comidas.
+- **Ficha nutricional** (`/nutricion/ficha/`, nutricionista y admin): objetivos en `nutricion/{jugadorId}`: MTB y G.A.F. (kcal objetivo = MTB + G.A.F. o ajustada a mano), hidratos y proteínas en g/kg (las grasas son el resto de las kcal; aviso si quedan por debajo de 0,8 g/kg), minerales en mg/día (hierro, calcio, magnesio, zinc, sodio, potasio), hidratación (ml por kg + extra en días de entrenamiento, que salen de los horarios de la división; indicaciones para el jugador), rango de masa adiposa ideal, próximo control y objetivos. Controles de consultorio en `jugadores/{id}/antropometria/{AAAA-MM-DD}`: peso (kg), masa adiposa y muscular (g), con la **división y la temporada de ese momento** (para la línea de tiempo). Variación contra el control anterior y contra el inicio.
+- **Jugador · Agua y peso** (`/nutricion/registro/`, ampliación autorizada 12/2026): agua del día con botones de 250 / 500 / 750 ml, qué tomó (agua, bebida deportiva, bebida casera, mate / infusión, otra) y cuándo (durante el día, antes / durante / después de entrenar), y el color de la orina (escala de 8: 1–3 bien, 4–5 justa, 6–8 deshidratado) en `hidratacion/{jugadorId}_{fecha}` (total precalculado). Peso en casa en `antropometria/casa-{fecha}`: se suma a la curva diferenciado del consultorio. Los dos, hasta 7 días atrás. No se envía nada (regla de oro).
+- **Próximas partes:** plan de comidas (estructura diaria A/B, módulos de porciones, protocolos deportivos), banco de recetas y PDF; muro de fotos de comidas (necesita Cloud Storage, que pide el plan Blaze); kcal consumidas contra las indicadas (depende del registro de comidas); laboratorio y esquema semanal de entrenamiento (definir quién los ve).

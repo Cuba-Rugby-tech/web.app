@@ -33,7 +33,7 @@ import {
 
 // ⚠️ Regla de oro: autorizar a alguien NO le envía ningún aviso. El admin le avisa por su cuenta.
 
-const ROLES_ASIGNABLES: RolAutorizable[] = ["staff", "manager", "at", "medico", "preparador", "coordinacion"];
+const ROLES_ASIGNABLES: RolAutorizable[] = ["staff", "manager", "at", "medico", "preparador", "nutricionista", "coordinacion"];
 
 function SelectorDivisiones({ valor, onChange }: { valor: string[]; onChange: (v: string[]) => void }) {
   return (
@@ -362,7 +362,7 @@ export default function UsuariosPage() {
                   aria-label="Filtrar por rol"
                 >
                   <option value="">Todos los roles</option>
-                  {(["admin", "coordinacion", "medico", "preparador", "manager", "staff", "at", "jugador"] as Rol[]).map((r) => (
+                  {(["admin", "coordinacion", "medico", "preparador", "nutricionista", "manager", "staff", "at", "jugador"] as Rol[]).map((r) => (
                     <option key={r} value={r}>
                       {NOMBRE_ROL[r]}
                     </option>
