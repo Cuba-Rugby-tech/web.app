@@ -63,7 +63,14 @@ Plantel y M22 se muestran juntas como "Plantel" en filtros y tableros; los permi
 | Lesiones: notas médicas | — | Su div. | — | — | Carga | — | Carga | Carga |  |
 | Composición corporal | — | Pronto | Pronto | — | Pronto | Pronto | Pronto | Pronto |  |
 
-## 4. Estadística
+## 4. Entrenamientos
+
+| Funcionalidad / dato | Jugador | Staff | Manager | AT | Médico | PF | Capitanía | Admin | OK |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Biblioteca de ejercicios (con video) | — | Ve | Ve | Carga | — | — | Carga | Carga |  |
+| Plan de entrenamiento por sesión | — | Pronto | Pronto | Pronto | — | — | Pronto | Pronto |  |
+
+## 5. Estadística
 
 | Funcionalidad / dato | Jugador | Staff | Manager | AT | Médico | PF | Capitanía | Admin | OK |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -73,7 +80,7 @@ Plantel y M22 se muestran juntas como "Plantel" en filtros y tableros; los permi
 | Partidos y minutos jugados en la ficha | — | Su div. | Su div. | Su div. | — | — | Ve | Ve |  |
 | GPS | — | Pronto | Pronto | — | — | — | Pronto | Pronto |  |
 
-## 5. Administración
+## 6. Administración
 
 | Funcionalidad | Jugador | Staff | Manager | AT | Médico | PF | Capitanía | Admin | OK |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

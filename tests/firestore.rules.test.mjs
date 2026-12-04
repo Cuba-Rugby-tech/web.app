@@ -1181,3 +1181,38 @@ describe("rutinas individuales", () => {
     await assertSucceeds(getDocs(collection(db(AT), "gimnasioEjercicios")));
   });
 });
+
+describe("entrenamientos: biblioteca de ejercicios", () => {
+  const ej = (uid, extra = {}) => ({
+    nombre: "Rondo 4 vs 2", categoria: "tecnica", objetivo: "Pase bajo presión", descripcion: "Cuadrado de 10 m.",
+    minutos: 10, jugadores: "6", video: "https://youtu.be/abc123", actualizado: serverTimestamp(), actualizadoPor: uid, ...extra,
+  });
+
+  test("cargan AT, Capitanía y admin; staff, manager, PF, médico y jugador no", async () => {
+    await assertSucceeds(setDoc(doc(db(AT), "entrenamientoEjercicios", "e1"), ej(AT.uid)));
+    await assertSucceeds(setDoc(doc(db(COORD), "entrenamientoEjercicios", "e2"), ej(COORD.uid, { video: null, minutos: null })));
+    await assertSucceeds(setDoc(doc(db(ADMIN), "entrenamientoEjercicios", "e3"), ej(ADMIN.uid, { video: "https://drive.google.com/file/d/x/view" })));
+    for (const u of [STAFF, MAN, PF, MED, JUG]) {
+      await assertFails(setDoc(doc(db(u), "entrenamientoEjercicios", `x-${u.uid}`), ej(u.uid)));
+    }
+    await assertSucceeds(updateDoc(doc(db(AT), "entrenamientoEjercicios", "e2"), { minutos: 15, actualizadoPor: AT.uid }));
+    await assertSucceeds(deleteDoc(doc(db(AT), "entrenamientoEjercicios", "e3")));
+  });
+
+  test("leen AT, staff y manager; PF, médico y jugador no", async () => {
+    await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), "entrenamientoEjercicios", "e1"), ej(AT.uid)));
+    for (const u of [AT, STAFF, MAN, COORD]) await assertSucceeds(getDocs(collection(db(u), "entrenamientoEjercicios")));
+    for (const u of [PF, MED, JUG]) await assertFails(getDocs(collection(db(u), "entrenamientoEjercicios")));
+  });
+
+  test("ejercicio inválido: categoría rara, video que no es de YouTube/Drive, minutos fuera de rango, campo extra", async () => {
+    const a = (extra) => setDoc(doc(db(AT), "entrenamientoEjercicios", "e1"), ej(AT.uid, extra));
+    await assertFails(a({ categoria: "otra" }));
+    await assertFails(a({ video: "https://ejemplo.com/video" }));
+    await assertFails(a({ video: "http://youtu.be/abc" }));
+    await assertFails(a({ minutos: 0 }));
+    await assertFails(a({ nombre: "" }));
+    await assertFails(a({ extra: true }));
+    await assertFails(a({ actualizadoPor: "otro" }));
+  });
+});
