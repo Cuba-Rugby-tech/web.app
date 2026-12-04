@@ -25,6 +25,7 @@ const PF = { uid: "u-pf", email: "pf@ejemplo.com" };
 const NUEVO = { uid: "u-nuevo", email: "nuevo@ejemplo.com" };
 const MAN = { uid: "u-man", email: "manager@ejemplo.com" };
 const AT = { uid: "u-at", email: "at@ejemplo.com" };
+const NUT = { uid: "u-nut", email: "nutri@ejemplo.com" };
 
 function db(u) {
   return env
@@ -54,6 +55,7 @@ beforeEach(async () => {
     await setDoc(doc(d, "users", AT.uid), { email: AT.email, nombre: "AT", rol: "at", divisiones: ["plantel"] });
     await setDoc(doc(d, "users", MED.uid), { email: MED.email, nombre: "Med", rol: "medico" });
     await setDoc(doc(d, "users", PF.uid), { email: PF.email, nombre: "PF", rol: "preparador" });
+    await setDoc(doc(d, "users", NUT.uid), { email: NUT.email, nombre: "Nut", rol: "nutricionista" });
     await setDoc(doc(d, "users", JUG.uid), { email: JUG.email, nombre: "Jug", rol: "jugador", jugadorId: "11111111" });
     await setDoc(doc(d, "divisiones", "plantel"), { nombre: "Plantel", orden: 1 });
     await setDoc(doc(d, "jugadores", "11111111"), { apellido: "Uno", nombre: "Jug", divisionActual: "plantel" });
@@ -1121,5 +1123,89 @@ describe("manager y asistente táctico", () => {
     await assertFails(setDoc(doc(t, "lesiones", "l2"), { ...lesion, creadaPor: AT.uid }));
     await assertFails(updateDoc(doc(t, "jugadores", "11111111"), { equipoActual: null }));
     await assertFails(getDocs(collection(t, "tests")));
+  });
+});
+
+describe("nutrición", () => {
+  const hoy = () => {
+    const t = new Date(Date.now() - 3 * 3600 * 1000);
+    return t.toISOString().slice(0, 10);
+  };
+  const objetivos = (uid) => ({
+    jugadorId: "11111111", mtb: 2150, gaf: 1350, kcal: null, hcGkg: 5, protGkg: 2,
+    minerales: { hierro: 15, calcio: 1000 }, aguaMlKg: 35, aguaExtraMl: 700, aguaIndicaciones: "500 ml antes",
+    adiposaMinG: 15000, adiposaMaxG: 17500, proximoControl: "2027-01-15", proximoControlNota: "Antropometría",
+    objetivos: "Bajar masa adiposa", actualizada: serverTimestamp(), actualizadaPor: uid,
+  });
+  const control = (uid, extra = {}) => ({
+    fecha: "2026-03-10", origen: "consultorio", pesoKg: 98.4, adiposaG: 21800, muscularG: 46200,
+    divisionId: "plantel", temporada: 2026, cargadoPor: uid, creado: serverTimestamp(), ...extra,
+  });
+  const agua = (extra = {}) => ({
+    jugadorId: "11111111", divisionId: "plantel", fecha: hoy(),
+    registros: [{ hora: "08:00", ml: 500, tipo: "Agua", momento: "Durante el día" }],
+    totalMl: 500, orina: 3, actualizado: serverTimestamp(), ...extra,
+  });
+
+  test("el admin autoriza una nutricionista y le asigna el rol", async () => {
+    await assertSucceeds(setDoc(doc(db(ADMIN), "autorizaciones", "n2@ejemplo.com"), { email: "n2@ejemplo.com", nombre: "N2", rol: "nutricionista" }));
+    await assertSucceeds(updateDoc(doc(db(ADMIN), "users", STAFF.uid), { rol: "nutricionista" }));
+  });
+
+  test("la nutricionista ve jugadores de todas las divisiones, pero no los datos privados", async () => {
+    await assertSucceeds(getDoc(doc(db(NUT), "jugadores", "22222222")));
+    await assertFails(getDoc(doc(db(NUT), "jugadores", "22222222", "privado", "datos")));
+  });
+
+  test("objetivos: los carga la nutricionista; los ven el jugador, el staff de la división, PF y médico", async () => {
+    await assertSucceeds(setDoc(doc(db(NUT), "nutricion", "11111111"), objetivos(NUT.uid)));
+    for (const u of [JUG, STAFF, MAN, PF, MED, COORD]) await assertSucceeds(getDoc(doc(db(u), "nutricion", "11111111")));
+    await assertFails(getDoc(doc(db(AT), "nutricion", "11111111")));
+    await assertFails(getDoc(doc(db(OTRO), "nutricion", "11111111")));
+    for (const u of [JUG, STAFF, PF, MED]) await assertFails(setDoc(doc(db(u), "nutricion", "11111111"), objetivos(u.uid)));
+  });
+
+  test("objetivos inválidos: campo de más, proteínas fuera de rango, otro jugadorId o mineral desconocido", async () => {
+    await assertFails(setDoc(doc(db(NUT), "nutricion", "11111111"), { ...objetivos(NUT.uid), extra: 1 }));
+    await assertFails(setDoc(doc(db(NUT), "nutricion", "11111111"), { ...objetivos(NUT.uid), protGkg: 6 }));
+    await assertFails(setDoc(doc(db(NUT), "nutricion", "11111111"), { ...objetivos(NUT.uid), jugadorId: "22222222" }));
+    await assertFails(setDoc(doc(db(NUT), "nutricion", "11111111"), { ...objetivos(NUT.uid), minerales: { plomo: 1 } }));
+  });
+
+  test("controles de consultorio: los carga la nutricionista; el jugador y el staff los leen pero no los cargan", async () => {
+    const ref = (u) => doc(db(u), "jugadores", "11111111", "antropometria", "2026-03-10");
+    await assertSucceeds(setDoc(ref(NUT), control(NUT.uid)));
+    await assertSucceeds(getDoc(ref(JUG)));
+    await assertSucceeds(getDoc(ref(STAFF)));
+    await assertFails(getDoc(ref(AT)));
+    await assertFails(setDoc(ref(JUG), control(JUG.uid)));
+    await assertFails(setDoc(ref(STAFF), control(STAFF.uid)));
+    await assertFails(setDoc(doc(db(NUT), "jugadores", "11111111", "antropometria", "2026-03-11"), control(NUT.uid)));
+    await assertFails(setDoc(ref(NUT), control(NUT.uid, { pesoKg: 250 })));
+    await assertFails(setDoc(ref(NUT), control(NUT.uid, { temporada: 2025 })));
+  });
+
+  test("peso en casa: el jugador carga solo el peso, de los últimos 7 días", async () => {
+    const f = hoy();
+    const ok = control(JUG.uid, { fecha: f, origen: "casa", adiposaG: null, muscularG: null, temporada: Number(f.slice(0, 4)) });
+    await assertSucceeds(setDoc(doc(db(JUG), "jugadores", "11111111", "antropometria", `casa-${f}`), ok));
+    await assertFails(setDoc(doc(db(JUG), "jugadores", "11111111", "antropometria", `casa-${f}`), { ...ok, adiposaG: 20000 }));
+    await assertFails(setDoc(doc(db(JUG), "jugadores", "11111111", "antropometria", f), ok));
+    await assertFails(setDoc(doc(db(JUG), "jugadores", "22222222", "antropometria", `casa-${f}`), { ...ok, divisionId: "m19" }));
+    await assertSucceeds(deleteDoc(doc(db(JUG), "jugadores", "11111111", "antropometria", `casa-${f}`)));
+  });
+
+  test("hidratación: el jugador registra su día; la leen el staff de la división y la nutricionista", async () => {
+    const id = `11111111_${hoy()}`;
+    await assertSucceeds(setDoc(doc(db(JUG), "hidratacion", id), agua()));
+    await assertSucceeds(getDoc(doc(db(STAFF), "hidratacion", id)));
+    await assertSucceeds(getDoc(doc(db(NUT), "hidratacion", id)));
+    await assertSucceeds(getDoc(doc(db(JUG), "hidratacion", "11111111_2026-01-01")));
+    await assertFails(getDoc(doc(db(AT), "hidratacion", id)));
+    await assertFails(getDoc(doc(db(JUG), "hidratacion", `22222222_${hoy()}`)));
+    await assertFails(setDoc(doc(db(STAFF), "hidratacion", id), agua()));
+    await assertFails(setDoc(doc(db(JUG), "hidratacion", id), agua({ orina: 9 })));
+    await assertFails(setDoc(doc(db(JUG), "hidratacion", "11111111_2025-01-01"), agua({ fecha: "2025-01-01" })));
+    await assertFails(setDoc(doc(db(JUG), "hidratacion", `22222222_${hoy()}`), agua({ jugadorId: "22222222", divisionId: "m19" })));
   });
 });

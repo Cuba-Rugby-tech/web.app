@@ -14,7 +14,7 @@ Qué puede ver y cargar cada perfil en R-360, funcionalidad por funcionalidad. E
 | **Propio** | Solo lo suyo (jugador) |
 | — | No ve nada |
 
-**Perfiles:** **Jugador** (con invitación habilitada por un admin) · **Staff** (entrenador, por división) · **Manager** (por división: como el staff, sin notas médicas) · **AT** (asistente táctico, por división: solo consulta) · **Médico** (médico / kinesiólogo, todas las divisiones) · **PF** (preparador físico, todas las divisiones) · **Capitanía** (todas las divisiones) · **Admin**.
+**Perfiles:** **Jugador** (con invitación habilitada por un admin) · **Staff** (entrenador, por división) · **Manager** (por división: como el staff, sin notas médicas) · **AT** (asistente táctico, por división: solo consulta) · **Médico** (médico / kinesiólogo, todas las divisiones) · **PF** (preparador físico, todas las divisiones) · **Nutricionista** (todas las divisiones; solo jugadores y Nutrición, ver la sección 3 bis) · **Capitanía** (todas las divisiones) · **Admin**.
 
 Plantel y M22 se muestran juntas como "Plantel" en filtros y tableros; los permisos siguen siendo por división.
 
@@ -60,7 +60,19 @@ Plantel y M22 se muestran juntas como "Plantel" en filtros y tableros; los permi
 | Lesiones: registrar y editar | Propio: avisa una lesión | Su div.: carga | Su div.: carga | — | Carga | — | Carga | Carga |  |
 | Lesiones: historial | Propio (sin notas médicas) | Su div. | Su div. | — | Ve | — | Ve | Ve |  |
 | Lesiones: notas médicas | — | Su div. | — | — | Carga | — | Carga | Carga |  |
-| Composición corporal | — | Pronto | Pronto | — | Pronto | Pronto | Pronto | Pronto |  |
+
+## 3 bis. Nutrición
+
+La nutricionista solo ve la lista de jugadores (datos básicos, sin datos privados) y Nutrición. En las demás secciones no ve nada.
+
+| Funcionalidad / dato | Jugador | Staff | Manager | AT | Médico | PF | Nutricionista | Capitanía | Admin | OK |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Resumen (peso, masa adiposa, kcal y macros indicados, agua, línea de tiempo por división, próximos controles) | Propio | Su div. | Su div. | — | Ve | Ve | Ve | Ve | Ve |  |
+| Objetivos: kcal (MTB + G.A.F.), hidratos y proteínas (g/kg), minerales, hidratación ideal, rango de masa adiposa, próximo control | Propio: ve | Su div.: ve | Su div.: ve | — | Ve | Ve | Carga | Ve | Carga |  |
+| Controles de consultorio (peso, masa adiposa, masa muscular) | Propio: ve | Su div.: ve | Su div.: ve | — | Ve | Ve | Carga | Ve | Carga |  |
+| Peso en casa | Propio: carga (últimos 7 días) | Su div.: ve | Su div.: ve | — | Ve | Ve | Ve (y borra) | Ve | Carga |  |
+| Agua del día (qué tomó, cuándo) y color de orina | Propio: carga (últimos 7 días) | Su div.: ve | Su div.: ve | — | Ve | Ve | Ve | Ve | Ve |  |
+| Plan de comidas, recetas, fotos de comidas | Pronto | Pronto | Pronto | — | Pronto | Pronto | Pronto | Pronto | Pronto |  |
 
 ## 4. Estadística
 

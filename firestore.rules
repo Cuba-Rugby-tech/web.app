@@ -76,6 +76,11 @@ service cloud.firestore {
       return rol() == 'preparador';
     }
 
+    // Nutricionista: todas las divisiones, solo jugadores y nutrición
+    function esNutri() {
+      return rol() == 'nutricionista';
+    }
+
     function esElJugador(jugadorId) {
       return rol() == 'jugador' && perfil().get('jugadorId', '') == jugadorId;
     }
@@ -121,7 +126,7 @@ service cloud.firestore {
 
     // Roles que se pueden asignar desde la app. "admin" NO: los admins son la lista fija.
     function rolAsignable(r) {
-      return r in ['jugador', 'staff', 'manager', 'at', 'medico', 'preparador', 'coordinacion'];
+      return r in ['jugador', 'staff', 'manager', 'at', 'medico', 'preparador', 'nutricionista', 'coordinacion'];
     }
 
     function rutaAutorizacion() {
@@ -177,7 +182,7 @@ service cloud.firestore {
       allow delete: if esAdmin();
       allow create, update: if esAdmin()
         && request.resource.data.email == email
-        && request.resource.data.rol in ['staff', 'manager', 'at', 'medico', 'preparador', 'coordinacion']
+        && request.resource.data.rol in ['staff', 'manager', 'at', 'medico', 'preparador', 'nutricionista', 'coordinacion']
         && (!(request.resource.data.rol in ['staff', 'manager', 'at'])
             || request.resource.data.get('divisiones', []).size() > 0);
     }
@@ -218,7 +223,7 @@ service cloud.firestore {
     // ---------- Jugadores ----------
 
     match /jugadores/{jugadorId} {
-      allow read: if veSalud() || esPF()
+      allow read: if veSalud() || esPF() || esNutri()
         || esElJugador(jugadorId)
         || esStaffDe(resource.data.divisionActual)
         || esATDe(resource.data.divisionActual);
@@ -283,6 +288,28 @@ service cloud.firestore {
           && medicionValida(request.resource.data)
           && request.resource.data.cargadoPor == request.auth.uid;
         allow delete: if cargaMediciones(divisionDe(jugadorId)) && medicionId.matches('^[0-9]{4}-[0-9]{2}$');
+      }
+
+      // Nutrición · controles antropométricos (dato de salud). id = AAAA-MM-DD (consultorio, lo carga la
+      // nutricionista) o casa-AAAA-MM-DD (peso autorreportado por el jugador, últimos 7 días; ampliación 12/2026).
+      match /antropometria/{controlId} {
+        allow read: if veNutricion(jugadorId);
+        allow create, update: if controlValido(request.resource.data)
+          && (
+            (cargaNutricion()
+              && request.resource.data.origen == 'consultorio'
+              && controlId == request.resource.data.fecha)
+            ||
+            (esElJugador(jugadorId)
+              && request.resource.data.origen == 'casa'
+              && controlId == 'casa-' + request.resource.data.fecha
+              && request.resource.data.adiposaG == null
+              && request.resource.data.muscularG == null
+              && request.resource.data.divisionId == divisionDe(jugadorId)
+              && request.resource.data.fecha <= hoyArgentina()
+              && request.resource.data.fecha >= haceDiasArgentina(7))
+          );
+        allow delete: if cargaNutricion() || (esElJugador(jugadorId) && controlId.matches('^casa-.*'));
       }
     }
 
@@ -467,6 +494,84 @@ service cloud.firestore {
           && request.resource.data.texto is string && request.resource.data.texto.size() <= 2000;
         allow delete: if veNotas(resource.data.divisionId);
       }
+    }
+
+    // ---------- Nutrición ----------
+    // Cargan la nutricionista y los admins. Ven el Resumen: el jugador (propio), staff y manager de su
+    // división, PF, médico / kine, Capitanía, nutricionista y admin. Es dato de salud. Regla de oro: no se envía nada.
+
+    function cargaNutricion() {
+      return esAdmin() || esNutri();
+    }
+
+    function veNutricion(jugadorId) {
+      return veSalud() || esPF() || esNutri() || esElJugador(jugadorId) || esStaffDe(divisionDe(jugadorId));
+    }
+
+    function enRango(v, min, max) {
+      return v == null || (v is number && v >= min && v <= max);
+    }
+
+    function controlValido(d) {
+      return d.keys().hasOnly(['fecha', 'origen', 'pesoKg', 'adiposaG', 'muscularG', 'divisionId', 'temporada', 'cargadoPor', 'creado'])
+        && d.fecha is string && d.fecha.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.fecha <= hoyArgentina()
+        && d.origen in ['consultorio', 'casa']
+        && d.pesoKg is number && d.pesoKg >= 30 && d.pesoKg <= 200
+        && enRango(d.get('adiposaG', null), 1000, 80000)
+        && enRango(d.get('muscularG', null), 5000, 100000)
+        && d.divisionId in ['plantel', 'm22', 'm19', 'm17', 'm16', 'm15']
+        && d.temporada is int && d.fecha.matches('^' + string(d.temporada) + '-.*')
+        && d.cargadoPor == request.auth.uid
+        && d.creado == request.time;
+    }
+
+    function objetivosValidos(d) {
+      return d.keys().hasOnly(['jugadorId', 'mtb', 'gaf', 'kcal', 'hcGkg', 'protGkg', 'minerales', 'aguaMlKg', 'aguaExtraMl',
+             'aguaIndicaciones', 'adiposaMinG', 'adiposaMaxG', 'proximoControl', 'proximoControlNota', 'objetivos',
+             'actualizada', 'actualizadaPor'])
+        && enRango(d.mtb, 800, 4000) && enRango(d.gaf, 0, 4000) && enRango(d.kcal, 1000, 8000)
+        && d.hcGkg is number && d.hcGkg >= 0 && d.hcGkg <= 12
+        && d.protGkg is number && d.protGkg >= 0 && d.protGkg <= 4
+        && d.minerales is map && d.minerales.keys().hasOnly(['hierro', 'calcio', 'magnesio', 'zinc', 'sodio', 'potasio'])
+        && d.aguaMlKg is number && d.aguaMlKg >= 20 && d.aguaMlKg <= 80
+        && d.aguaExtraMl is number && d.aguaExtraMl >= 0 && d.aguaExtraMl <= 3000
+        && enRango(d.adiposaMinG, 1000, 60000) && enRango(d.adiposaMaxG, 1000, 60000)
+        && (d.proximoControl == null || (d.proximoControl is string && d.proximoControl.size() == 10))
+        && d.aguaIndicaciones is string && d.aguaIndicaciones.size() <= 500
+        && d.objetivos is string && d.objetivos.size() <= 500
+        && d.proximoControlNota is string && d.proximoControlNota.size() <= 80
+        && d.actualizadaPor == request.auth.uid;
+    }
+
+    // Objetivos de cada jugador (kcal, macros, minerales, hidratación, rango de masa adiposa, próximo control): id = jugadorId
+    match /nutricion/{jugadorId} {
+      allow read: if veNutricion(jugadorId);
+      allow create, update: if cargaNutricion()
+        && request.resource.data.jugadorId == jugadorId
+        && objetivosValidos(request.resource.data);
+      allow delete: if esAdmin();
+    }
+
+    // Hidratación del día: la registra el jugador (últimos 7 días; ampliación autorizada 12/2026).
+    // id = {jugadorId}_{AAAA-MM-DD}; registros = [{ hora, ml, tipo, momento }]; totalMl precalculado; orina = 1–8.
+    function hidratacionValida(d, hidId) {
+      return d.keys().hasOnly(['jugadorId', 'divisionId', 'fecha', 'registros', 'totalMl', 'orina', 'actualizado'])
+        && esElJugador(d.jugadorId)
+        && d.divisionId == divisionDe(d.jugadorId)
+        && d.fecha is string && d.fecha.size() == 10
+        && d.fecha <= hoyArgentina() && d.fecha >= haceDiasArgentina(7)
+        && hidId == d.jugadorId + '_' + d.fecha
+        && d.registros is list && d.registros.size() <= 40
+        && d.totalMl is int && d.totalMl >= 0 && d.totalMl <= 20000
+        && (d.orina == null || (d.orina is int && d.orina >= 1 && d.orina <= 8))
+        && d.actualizado == request.time;
+    }
+
+    match /hidratacion/{hidId} {
+      allow read: if veNutricion(hidId.split('_')[0]);
+      allow create, update: if hidratacionValida(request.resource.data, hidId);
+      allow delete: if esElJugador(resource.data.jugadorId);
     }
 
     // ---------- Tests físicos ----------

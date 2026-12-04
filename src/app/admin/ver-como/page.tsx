@@ -15,7 +15,7 @@ import { NOMBRE_ROL, porDivision, type Jugador, type Rol } from "@/lib/types";
 // "Ver como" (solo admins): elegir un perfil y ver la app como la vería esa persona.
 // Es solo visual: Firestore sigue con los permisos del admin. No crea cuentas ni envía nada (regla de oro).
 
-const ROLES: Rol[] = ["staff", "manager", "at", "medico", "preparador", "coordinacion", "jugador"];
+const ROLES: Rol[] = ["staff", "manager", "at", "medico", "preparador", "nutricionista", "coordinacion", "jugador"];
 
 export default function VerComoPage() {
   const { perfilReal, verComo, cambiar } = useVerComo();
