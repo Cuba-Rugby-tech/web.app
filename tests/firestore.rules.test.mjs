@@ -907,3 +907,46 @@ describe("partido en vivo", () => {
     }
   });
 });
+
+describe("gimnasio", () => {
+  const rutina = (extra = {}) => ({
+    divisionId: "plantel", temporada: "2026", nombre: "Fuerza A", grupo: "forwards", dias: [1, 4],
+    ejercicios: [{ ejercicioId: "sentadilla", series: 4, reps: 6, pct: 80 }],
+    actualizada: serverTimestamp(), actualizadaPor: PF.uid, ...extra,
+  });
+
+  test("el PF crea, edita y borra rutinas; el staff de la división las lee", async () => {
+    await assertSucceeds(setDoc(doc(db(PF), "gimnasioRutinas", "r1"), rutina()));
+    await assertSucceeds(updateDoc(doc(db(PF), "gimnasioRutinas", "r1"), { nombre: "Fuerza B", actualizadaPor: PF.uid }));
+    await assertSucceeds(getDocs(query(collection(db(STAFF), "gimnasioRutinas"), where("divisionId", "==", "plantel"))));
+    await assertFails(getDocs(query(collection(db(STAFF), "gimnasioRutinas"), where("divisionId", "==", "m19"))));
+    await assertSucceeds(deleteDoc(doc(db(PF), "gimnasioRutinas", "r1")));
+  });
+
+  test("staff, médico y jugador no arman rutinas; el jugador no las lee", async () => {
+    await assertFails(setDoc(doc(db(STAFF), "gimnasioRutinas", "r1"), rutina({ actualizadaPor: STAFF.uid })));
+    await assertFails(setDoc(doc(db(MED), "gimnasioRutinas", "r1"), rutina({ actualizadaPor: MED.uid })));
+    await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), "gimnasioRutinas", "r1"), rutina()));
+    await assertFails(getDoc(doc(db(JUG), "gimnasioRutinas", "r1")));
+    await assertFails(getDoc(doc(db(MED), "gimnasioRutinas", "r1")));
+  });
+
+  test("rutina inválida: sin ejercicios, grupo raro, otra temporada o cambiar la división", async () => {
+    await assertFails(setDoc(doc(db(PF), "gimnasioRutinas", "r1"), rutina({ ejercicios: [] })));
+    await assertFails(setDoc(doc(db(PF), "gimnasioRutinas", "r1"), rutina({ grupo: "otros" })));
+    await assertFails(setDoc(doc(db(PF), "gimnasioRutinas", "r1"), rutina({ temporada: "2025" })));
+    await assertSucceeds(setDoc(doc(db(COORD), "gimnasioRutinas", "r1"), rutina({ actualizadaPor: COORD.uid })));
+    await assertFails(updateDoc(doc(db(COORD), "gimnasioRutinas", "r1"), { divisionId: "m19", actualizadaPor: COORD.uid }));
+  });
+
+  test("ejercicios propios: los crea el PF; los lee el staff; el jugador no", async () => {
+    const e = { nombre: "Face pull", grupo: "traccion", test: null, creado: serverTimestamp(), creadoPor: PF.uid };
+    await assertSucceeds(setDoc(doc(db(PF), "gimnasioEjercicios", "face-pull"), e));
+    await assertFails(setDoc(doc(db(STAFF), "gimnasioEjercicios", "x"), { ...e, creadoPor: STAFF.uid }));
+    await assertFails(setDoc(doc(db(PF), "gimnasioEjercicios", "y"), { ...e, grupo: "brazos" }));
+    await assertSucceeds(getDocs(collection(db(STAFF), "gimnasioEjercicios")));
+    await assertFails(getDocs(collection(db(JUG), "gimnasioEjercicios")));
+    await assertFails(updateDoc(doc(db(PF), "gimnasioEjercicios", "face-pull"), { nombre: "Otro" }));
+    await assertSucceeds(deleteDoc(doc(db(PF), "gimnasioEjercicios", "face-pull")));
+  });
+});
