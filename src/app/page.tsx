@@ -9,6 +9,7 @@ import { PanelDisponibilidad } from "@/components/disponibilidad/PanelDisponibil
 import { Tablero } from "@/components/inicio/Tablero";
 import { PanelLesiones } from "@/components/lesiones/PanelLesiones";
 import { PanelTests } from "@/components/tests/PanelTests";
+import { PanelGimnasio } from "@/components/gimnasio/PanelGimnasio";
 import { BarraApp } from "@/components/navegacion/BarraApp";
 import { DIVISIONES } from "@/lib/estructura";
 
@@ -104,7 +105,12 @@ export default function Inicio() {
                 <PanelLesiones perfil={perfil} divisiones={DIVISIONES.map((d) => d.id)} />
               </>
             ) : (
-              <PanelTests divisiones={DIVISIONES.map((d) => d.id)} />
+              <>
+                <h2 className="etiqueta mt-8 text-tenue">Tests físicos</h2>
+                <PanelTests divisiones={DIVISIONES.map((d) => d.id)} />
+                <h2 className="etiqueta mt-8 text-tenue">Gimnasio</h2>
+                <PanelGimnasio divisiones={DIVISIONES.map((d) => d.id)} />
+              </>
             )}
           </>
         ) : divisiones.length === 0 ? (

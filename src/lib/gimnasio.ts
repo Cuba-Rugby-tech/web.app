@@ -296,3 +296,169 @@ export function resumenSesion(
     tonelaje: rs.reduce((t, r) => t + tonelaje(r), 0),
   };
 }
+
+// ---------- KPIs (PR C) ----------
+// Totales por semana (lunes a domingo) y división, precalculados al guardar: gimnasioSemanas/{division}_{lunes}.
+
+export const OBJETIVO_SEMANAL = 2; // sesiones por semana, por defecto (lo cambia el PF por división)
+export const SEMANAS_FICHA = 4;
+export const MESES_EJERCICIOS = 3;
+
+const aFecha = (f: string) => new Date(`${f}T12:00:00Z`);
+const aTexto = (d: Date) => d.toISOString().slice(0, 10);
+
+// Lunes de la semana de la fecha (AAAA-MM-DD)
+export function lunesDe(fecha: string): string {
+  const d = aFecha(fecha);
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return aTexto(d);
+}
+
+export function sumarDias(fecha: string, dias: number): string {
+  const d = aFecha(fecha);
+  d.setUTCDate(d.getUTCDate() + dias);
+  return aTexto(d);
+}
+
+export const idSemana = (divisionId: string, lunes: string) =>
+  `${divisionId}_${lunes}`;
+
+export interface TotalJugador {
+  sesiones: number;
+  carga: number; // kg
+  cargaInterna: number; // RPE × minutos (solo las sesiones con RPE y duración)
+}
+
+// Totales por jugador de un conjunto de sesiones (las de una semana)
+export function totalesSemana(
+  sesiones: Pick<SesionGimnasio, "registros" | "duracion">[],
+): Record<string, TotalJugador> {
+  const t: Record<string, TotalJugador> = {};
+  for (const s of sesiones)
+    for (const [jid, r] of Object.entries(s.registros ?? {})) {
+      const x = (t[jid] ??= { sesiones: 0, carga: 0, cargaInterna: 0 });
+      x.sesiones++;
+      x.carga += tonelaje(r);
+      x.cargaInterna += cargaInterna(r.rpe, s.duracion) ?? 0;
+    }
+  return t;
+}
+
+export interface FilaGimnasio {
+  jugadorId: string;
+  divisionId: string;
+  sesiones: number;
+  objetivo: number;
+  cumple: boolean;
+  cargaInterna: number;
+}
+
+// Resumen de una semana: quién cumple el objetivo y la carga interna promedio de los que entrenaron
+export function resumenSemana(
+  jugadores: { id: string; divisionId: string }[],
+  semana: Record<string, TotalJugador>, // totales de la semana, de todas las divisiones
+  objetivos: Record<string, number>,
+) {
+  const filas: FilaGimnasio[] = jugadores.map((j) => {
+    const t = semana[j.id];
+    const objetivo = objetivos[j.divisionId] ?? OBJETIVO_SEMANAL;
+    return {
+      jugadorId: j.id,
+      divisionId: j.divisionId,
+      sesiones: t?.sesiones ?? 0,
+      objetivo,
+      cumple: (t?.sesiones ?? 0) >= objetivo,
+      cargaInterna: t?.cargaInterna ?? 0,
+    };
+  });
+  return { filas, ...promedios(filas) };
+}
+
+export function promedios(filas: FilaGimnasio[]) {
+  const entrenaron = filas.filter((f) => f.sesiones > 0 && f.cargaInterna > 0);
+  return {
+    total: filas.length,
+    cumplen: filas.filter((f) => f.cumple).length,
+    cargaInterna: entrenaron.length
+      ? Math.round(
+          entrenaron.reduce((s, f) => s + f.cargaInterna, 0) /
+            entrenaron.length,
+        )
+      : null,
+  };
+}
+
+// Variación % contra la semana anterior (null si no hay con qué comparar)
+export const variacion = (actual: number | null, anterior: number | null) =>
+  actual === null || !anterior
+    ? null
+    : Math.round(((actual - anterior) / anterior) * 100);
+
+export const VARIACION_PICO = 30; // ▲ 30 % o más contra la semana anterior: aviso de pico de carga
+
+// 1RM estimado (Epley). Solo con 1 a 10 repeticiones (con más, la estimación no sirve).
+export const epley = (kg: number, reps: number) =>
+  reps >= 1 && reps <= 10 && kg > 0
+    ? Math.round(kg * (1 + reps / 30) * 2) / 2
+    : null;
+
+export interface EjercicioJugador {
+  ejercicioId: string;
+  mejorKg: number;
+  reps: number; // de la serie con el mejor kg
+  fecha: string;
+  rmEstimado: number | null; // mejor 1RM estimado (Epley) del período
+}
+
+// Mejor kg y 1RM estimado por ejercicio de un jugador desde una fecha (sesiones de su división)
+export function ejerciciosDelJugador(
+  sesiones: Pick<SesionGimnasio, "fecha" | "registros">[],
+  jugadorId: string,
+  desde: string,
+): EjercicioJugador[] {
+  const m = new Map<string, EjercicioJugador>();
+  for (const s of sesiones) {
+    if (s.fecha < desde) continue;
+    for (const l of s.registros?.[jugadorId]?.ejercicios ?? []) {
+      if (l.kg === null || l.series < 1 || l.reps < 1) continue;
+      const rm = epley(l.kg, l.reps);
+      const x = m.get(l.ejercicioId);
+      if (!x)
+        m.set(l.ejercicioId, {
+          ejercicioId: l.ejercicioId,
+          mejorKg: l.kg,
+          reps: l.reps,
+          fecha: s.fecha,
+          rmEstimado: rm,
+        });
+      else {
+        if (l.kg > x.mejorKg || (l.kg === x.mejorKg && s.fecha > x.fecha))
+          Object.assign(x, { mejorKg: l.kg, reps: l.reps, fecha: s.fecha });
+        if (rm !== null && (x.rmEstimado === null || rm > x.rmEstimado))
+          x.rmEstimado = rm;
+      }
+    }
+  }
+  return [...m.values()];
+}
+
+// Últimas N semanas de un jugador (de la más vieja a la actual): sesiones y carga interna
+export function semanasDelJugador(
+  sesiones: Pick<SesionGimnasio, "fecha" | "registros" | "duracion">[],
+  jugadorId: string,
+  hoy: string,
+  n = SEMANAS_FICHA,
+) {
+  const actual = lunesDe(hoy);
+  return Array.from({ length: n }, (_, i) => {
+    const lunes = sumarDias(actual, -7 * (n - 1 - i));
+    const t = totalesSemana(sesiones.filter((s) => lunesDe(s.fecha) === lunes))[
+      jugadorId
+    ];
+    return {
+      lunes,
+      sesiones: t?.sesiones ?? 0,
+      cargaInterna: t?.cargaInterna ?? 0,
+    };
+  });
+}

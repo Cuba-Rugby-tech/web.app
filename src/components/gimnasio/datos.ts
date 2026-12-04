@@ -29,6 +29,11 @@ import {
   idSesion,
   type Registro,
   type SesionGimnasio,
+  idSemana,
+  lunesDe,
+  OBJETIVO_SEMANAL,
+  totalesSemana,
+  type TotalJugador,
 } from "@/lib/gimnasio";
 
 // Gimnasio: lectura y escritura en Firestore (las reglas están en firestore.rules).
@@ -175,6 +180,7 @@ async function asegurarSesion(p: {
     t.set(ref, {
       divisionId: p.divisionId,
       fecha: p.fecha,
+      semana: lunesDe(p.fecha),
       rutinaId: p.rutinaId,
       rutinaNombre: p.rutinaNombre,
       temporada: String(TEMPORADA_ACTUAL),
@@ -201,12 +207,88 @@ export async function guardarRegistro(
     ref,
     new FieldPath("registros", jugadorId),
     r ?? deleteField(),
+    "semana",
+    lunesDe(p.fecha),
     "actualizada",
     serverTimestamp(),
   );
+  await recalcularSemana(p.divisionId, p.fecha);
 }
 
 export async function guardarDuracion(p: DatosSesion, duracion: number | null) {
   const ref = await asegurarSesion(p);
-  await updateDoc(ref, { duracion, actualizada: serverTimestamp() });
+  await updateDoc(ref, {
+    duracion,
+    semana: lunesDe(p.fecha),
+    actualizada: serverTimestamp(),
+  });
+  await recalcularSemana(p.divisionId, p.fecha);
+}
+
+// ---------- KPIs ----------
+
+// Recalcula los totales de la semana de esa fecha a partir de sus sesiones (gimnasioSemanas).
+// Se llama después de cada cambio; así el Inicio lee un solo documento por división y semana.
+export async function recalcularSemana(divisionId: string, fecha: string) {
+  const db = getDb();
+  const lunes = lunesDe(fecha);
+  const snap = await getDocs(
+    query(
+      collection(db, "gimnasioSesiones"),
+      where("divisionId", "==", divisionId),
+      where("semana", "==", lunes),
+    ),
+  );
+  const sesiones = snap.docs.map((d) => d.data() as SesionGimnasio);
+  await setDoc(doc(db, "gimnasioSemanas", idSemana(divisionId, lunes)), {
+    divisionId,
+    lunes,
+    jugadores: totalesSemana(sesiones),
+    actualizada: serverTimestamp(),
+  });
+}
+
+// Totales de varias divisiones para una semana: { jugadorId: totales }
+export async function leerSemana(
+  divisiones: string[],
+  lunes: string,
+): Promise<Record<string, TotalJugador>> {
+  const docs = await Promise.all(
+    divisiones.map((d) =>
+      getDoc(doc(getDb(), "gimnasioSemanas", idSemana(d, lunes))),
+    ),
+  );
+  return Object.assign(
+    {},
+    ...docs.map(
+      (s) => (s.data()?.jugadores ?? {}) as Record<string, TotalJugador>,
+    ),
+  );
+}
+
+// Objetivo de sesiones por semana de cada división (por defecto OBJETIVO_SEMANAL)
+export async function leerObjetivos(
+  divisiones: string[],
+): Promise<Record<string, number>> {
+  const docs = await Promise.all(
+    divisiones.map((d) => getDoc(doc(getDb(), "gimnasioConfig", d))),
+  );
+  return Object.fromEntries(
+    divisiones.map((d, i) => [
+      d,
+      Number(docs[i].data()?.objetivoSemanal ?? OBJETIVO_SEMANAL),
+    ]),
+  );
+}
+
+export async function guardarObjetivo(
+  divisionId: string,
+  objetivoSemanal: number,
+  uid: string,
+) {
+  await setDoc(doc(getDb(), "gimnasioConfig", divisionId), {
+    objetivoSemanal,
+    actualizada: serverTimestamp(),
+    actualizadaPor: uid,
+  });
 }

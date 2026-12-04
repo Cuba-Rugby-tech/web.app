@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { cargaInterna, catalogo, jugadoresDeRutina, planificado, resumenSesion, tonelaje, validarDuracion, validarRegistro, EJERCICIOS_BASE, idEjercicio, kgDesdePct, rutinasPara, textoLinea, validarEjercicio, validarRutina } from "../src/lib/gimnasio.ts";
+import { ejerciciosDelJugador, epley, lunesDe, resumenSemana, semanasDelJugador, sumarDias, totalesSemana, variacion, cargaInterna, catalogo, jugadoresDeRutina, planificado, resumenSesion, tonelaje, validarDuracion, validarRegistro, EJERCICIOS_BASE, idEjercicio, kgDesdePct, rutinasPara, textoLinea, validarEjercicio, validarRutina } from "../src/lib/gimnasio.ts";
 
 test("idEjercicio arma un id sin tildes ni símbolos", () => {
   assert.equal(idEjercicio("Press inclinado c/ mancuernas"), "press-inclinado-c-mancuernas");
@@ -95,4 +95,57 @@ test("jugadoresDeRutina filtra por puesto; sin puesto entran siempre", () => {
   const js = [{ t: "forward" }, { t: "back" }, { t: null }];
   assert.equal(jugadoresDeRutina(js, { grupo: "todos" }, (j) => j.t).length, 3);
   assert.deepEqual(jugadoresDeRutina(js, { grupo: "backs" }, (j) => j.t).map((j) => j.t), ["back", null]);
+});
+
+test("lunesDe y sumarDias", () => {
+  assert.equal(lunesDe("2026-12-03"), "2026-11-30"); // jueves
+  assert.equal(lunesDe("2026-11-30"), "2026-11-30"); // lunes
+  assert.equal(lunesDe("2026-12-06"), "2026-11-30"); // domingo
+  assert.equal(sumarDias("2026-11-30", -7), "2026-11-23");
+});
+
+const reg = (rpe, kg) => ({ rpe, ejercicios: [{ ejercicioId: "sentadilla", series: 3, reps: 5, kg }] });
+
+test("totalesSemana suma sesiones, carga y carga interna por jugador", () => {
+  const t = totalesSemana([
+    { duracion: 60, registros: { a: reg(7, 100), b: reg(null, 80) } },
+    { duracion: null, registros: { a: reg(8, 100) } },
+  ]);
+  assert.deepEqual(t.a, { sesiones: 2, carga: 3000, cargaInterna: 420 });
+  assert.deepEqual(t.b, { sesiones: 1, carga: 1200, cargaInterna: 0 });
+});
+
+test("resumenSemana: objetivo por división (2 por defecto) y carga interna promedio", () => {
+  const js = [{ id: "a", divisionId: "m19" }, { id: "b", divisionId: "m19" }, { id: "c", divisionId: "plantel" }];
+  const semana = { a: { sesiones: 2, carga: 0, cargaInterna: 400 }, b: { sesiones: 1, carga: 0, cargaInterna: 200 }, c: { sesiones: 2, carga: 0, cargaInterna: 0 } };
+  const r = resumenSemana(js, semana, { plantel: 3 });
+  assert.equal(r.total, 3);
+  assert.equal(r.cumplen, 1); // a (2/2); c no llega a 3
+  assert.equal(r.cargaInterna, 300); // promedio de a y b (c sin carga interna)
+  assert.equal(variacion(390, 300), 30);
+  assert.equal(variacion(300, null), null);
+});
+
+test("epley y ejerciciosDelJugador", () => {
+  assert.equal(epley(100, 5), 116.5);
+  assert.equal(epley(100, 12), null);
+  const ses = [
+    { fecha: "2026-09-01", registros: { a: reg(7, 150) } }, // antes del período
+    { fecha: "2026-11-02", registros: { a: { rpe: 7, ejercicios: [{ ejercicioId: "sentadilla", series: 4, reps: 6, kg: 110 }, { ejercicioId: "dominadas", series: 3, reps: 8, kg: null }] } } },
+    { fecha: "2026-11-20", registros: { a: { rpe: 8, ejercicios: [{ ejercicioId: "sentadilla", series: 3, reps: 3, kg: 120 }] } } },
+  ];
+  const [s] = ejerciciosDelJugador(ses, "a", "2026-09-04");
+  assert.deepEqual(s, { ejercicioId: "sentadilla", mejorKg: 120, reps: 3, fecha: "2026-11-20", rmEstimado: 132 }); // 110×1,2=132 vs 120×1,1=132
+});
+
+test("semanasDelJugador: últimas 4 semanas de la más vieja a la actual", () => {
+  const ses = [
+    { fecha: "2026-12-01", duracion: 60, registros: { a: reg(7, 100) } },
+    { fecha: "2026-12-03", duracion: 60, registros: { a: reg(6, 100) } },
+    { fecha: "2026-11-17", duracion: 60, registros: { a: reg(5, 100) } },
+  ];
+  const s = semanasDelJugador(ses, "a", "2026-12-04");
+  assert.deepEqual(s.map((x) => x.lunes), ["2026-11-09", "2026-11-16", "2026-11-23", "2026-11-30"]);
+  assert.deepEqual(s.map((x) => x.sesiones), [0, 1, 0, 2]);
+  assert.equal(s[3].cargaInterna, 780);
 });
