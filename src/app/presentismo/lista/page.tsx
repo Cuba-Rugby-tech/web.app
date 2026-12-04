@@ -374,7 +374,8 @@ function Lista() {
           type="search"
           value={texto}
           onChange={(e) => setTexto(e.target.value)}
-          placeholder="Buscar jugador"
+          placeholder="Buscar por apellido, nombre o DNI"
+          aria-label="Buscar jugador"
           className="min-w-0 flex-1 rounded-xl border border-borde px-3 py-2 text-sm"
         />
         <button

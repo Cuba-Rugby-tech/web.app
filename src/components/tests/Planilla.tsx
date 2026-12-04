@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { coincideJugador } from "@/lib/plantel";
 import { fechaLocal } from "@/lib/presentismo";
 import { formatoValor, leerValor, type TestFisico } from "@/lib/tests";
 import type { Jugador } from "@/lib/types";
@@ -31,6 +32,7 @@ export function Planilla({
   const [textos, setTextos] = useState<Record<string, string>>(() =>
     Object.fromEntries(Object.entries(resultados).map(([j, v]) => [j, formatoValor(test, v).replace(/\./g, "")])),
   );
+  const [buscar, setBuscar] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -81,8 +83,16 @@ export function Planilla({
         </p>
       </div>
 
-      <ul className="mt-4 divide-y divide-borde">
-        {jugadores.map((j) => {
+      <input
+        type="search"
+        value={buscar}
+        onChange={(e) => setBuscar(e.target.value)}
+        placeholder="Buscar por apellido, nombre o DNI"
+        aria-label="Buscar jugador"
+        className="mt-4 w-full rounded-xl border border-borde bg-superficie px-3 py-2 text-sm text-texto"
+      />
+      <ul className="mt-2 divide-y divide-borde">
+        {jugadores.filter((j) => coincideJugador(j, buscar)).map((j) => {
           const mal = invalidos.includes(j);
           return (
             <li key={j.id} className="flex items-center justify-between gap-3 py-1.5">

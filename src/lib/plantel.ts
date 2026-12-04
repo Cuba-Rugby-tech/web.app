@@ -42,7 +42,6 @@ export interface Filtros {
 }
 
 export function filtrarJugadores(jugadores: Jugador[], f: Filtros): Jugador[] {
-  const q = normalizarBusqueda(f.texto);
   return jugadores
     .filter((j) => !f.division || vistaDe(j.divisionActual).id === f.division)
     .filter((j) => !f.puesto || clavePuesto(j) === f.puesto)
@@ -51,7 +50,7 @@ export function filtrarJugadores(jugadores: Jugador[], f: Filtros): Jugador[] {
         !f.equipo ||
         (f.equipo === "sin-equipo" ? !j.equipoActual : j.equipoActual === f.equipo),
     )
-    .filter((j) => !q || normalizarBusqueda(`${j.apellido} ${j.nombre}`).includes(q))
+    .filter((j) => coincideJugador(j, f.texto))
     .sort((a, b) => a.apellido.localeCompare(b.apellido, "es") || a.nombre.localeCompare(b.nombre, "es"));
 }
 

@@ -20,6 +20,7 @@ import { useConfirmar } from "@/components/ui/Confirmacion";
 import { nombreDivision, vistaDe, VISTAS } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { CONTEXTOS, gestionaLesiones, ordenarLesiones, textoZona, ZONAS_CUERPO, type Contexto, type EstadoLesion, type Lesion } from "@/lib/lesiones";
+import { coincideJugador } from "@/lib/plantel";
 import type { Jugador, Perfil } from "@/lib/types";
 
 // Lesiones: las cargan y revisan el staff de la división, el médico / kine, coordinación y admin.
@@ -53,9 +54,8 @@ async function leerJugadores(perfil: Perfil): Promise<Jugador[]> {
 
 function ElegirJugador({ jugadores, onElegir }: { jugadores: Jugador[]; onElegir: (j: Jugador) => void }) {
   const [texto, setTexto] = useState("");
-  const t = texto.trim().toLowerCase();
-  const lista = t
-    ? jugadores.filter((j) => `${j.apellido} ${j.nombre} ${j.id}`.toLowerCase().includes(t)).slice(0, 30)
+  const lista = texto.trim()
+    ? jugadores.filter((j) => coincideJugador(j, texto)).slice(0, 30)
     : [];
   return (
     <div className="mt-4">
@@ -75,7 +75,7 @@ function ElegirJugador({ jugadores, onElegir }: { jugadores: Jugador[]; onElegir
           </li>
         ))}
       </ul>
-      {t && lista.length === 0 && <p className="mt-2 text-sm text-tenue">Sin resultados.</p>}
+      {texto.trim() && lista.length === 0 && <p className="mt-2 text-sm text-tenue">Sin resultados.</p>}
     </div>
   );
 }

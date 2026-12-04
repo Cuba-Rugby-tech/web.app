@@ -156,7 +156,8 @@ export default function PlantelPage() {
                 type="search"
                 value={texto}
                 onChange={(e) => setTexto(e.target.value)}
-                placeholder="Buscar por apellido o nombre"
+                placeholder="Buscar por apellido, nombre o DNI"
+                aria-label="Buscar jugador"
                 className="rounded-xl border border-borde px-3 py-2 text-sm bg-superficie"
               />
               <select
