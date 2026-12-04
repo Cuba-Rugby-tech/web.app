@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
 import {
+  coincideJugador,
   clavePuesto,
   contarPorDivision,
   edad,
@@ -73,4 +74,16 @@ describe("filtro por equipo", () => {
     assert.deepEqual(filtrarJugadores(conEquipo, { division: "", puesto: "", texto: "", equipo: "mayores-primera" }).map((x) => x.apellido), ["Uno"]));
   test("sin equipo asignado dentro de una división", () =>
     assert.deepEqual(filtrarJugadores(conEquipo, { division: "mayores", puesto: "", texto: "", equipo: "sin-equipo" }).map((x) => x.apellido), ["Dos"]));
+});
+
+test("coincideJugador: por nombre (sin acentos, en cualquier orden) o por DNI (con puntos)", () => {
+  const j = { id: "40123456", apellido: "Pérez Gómez", nombre: "Juan Ignacio" };
+  assert.equal(coincideJugador(j, "perez"), true);
+  assert.equal(coincideJugador(j, "juan perez"), true);
+  assert.equal(coincideJugador(j, "gomez ign"), true);
+  assert.equal(coincideJugador(j, "lopez"), false);
+  assert.equal(coincideJugador(j, "40.123"), true);
+  assert.equal(coincideJugador(j, "123456"), true);
+  assert.equal(coincideJugador(j, "999"), false);
+  assert.equal(coincideJugador(j, " "), true);
 });

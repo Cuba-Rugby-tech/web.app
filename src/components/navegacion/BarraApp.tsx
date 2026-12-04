@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { salir } from "@/components/auth/acciones";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { NOMBRE_ROL, type Perfil } from "@/lib/types";
+import { cargaMediciones } from "@/lib/mediciones";
 
 // Navegación de las pantallas internas:
 //  - Computadora: barra lateral izquierda angosta (solo íconos) que se despliega al pasar el mouse.
@@ -60,6 +61,7 @@ const SECCIONES: Seccion[] = [
       { href: "/tests/", texto: "Tests físicos", icono: "tests", visible: veTests },
       { href: "/gimnasio/", texto: "Gimnasio", icono: "gimnasio", visible: veTests },
       { href: "/tests/mios/", texto: "Mis tests", icono: "tests", visible: (p) => p?.rol === "jugador" },
+      { href: "/mediciones/", texto: "Peso y altura", icono: "composicion", visible: cargaMediciones },
       { texto: "Composición corporal", icono: "composicion", visible: esStaffOMas },
       { href: "/lesiones/", texto: "Lesiones", icono: "lesiones", visible: veLesiones },
       { href: "/lesiones/mias/", texto: "Mis lesiones", icono: "lesiones", visible: (p) => p?.rol === "jugador" },
