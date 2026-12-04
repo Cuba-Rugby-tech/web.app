@@ -232,9 +232,9 @@ Próximos (cada paso se apoya en el anterior):
 - **Objetivo:** planificar los entrenamientos de campo por división y compartir ejercicios (con video) entre el cuerpo técnico.
 - **Biblioteca de ejercicios** (`entrenamientoEjercicios`, común a todo el club): nombre, categoría, objetivo, descripción, duración sugerida, jugadores y link de video (YouTube o Google Drive, se abre en otra pestaña).
 - **Categorías:** Entrada en calor · Técnica individual · Contacto / Defensa · Ataque / Sistemas · Formaciones fijas · Juego condicionado · Acondicionamiento · Vuelta a la calma.
-- **Plan por sesión** (próximo PR): por división y fecha (de los horarios del calendario), bloques de ejercicio + minutos + nota; copiar un plan anterior; el calendario marca qué entrenamientos están planificados.
-- **KPIs** (próximo PR, totales precalculados por división y mes): % de entrenamientos planificados, minutos por categoría, ejercicios más usados.
-- **Quién carga:** asistente táctico (AT), Capitanía y admin. **Quién consulta:** staff y manager. Jugadores: nada por ahora (requiere autorización).
+- **Plan por sesión** (`entrenamientoPlanes/{division}_{fecha}_{HH-MM}`, el mismo id que la sesión de presentismo): por división y fecha (de los horarios del calendario, sin días libres), bloques de ejercicio de la biblioteca o texto libre + categoría + minutos + nota; copiar el plan anterior; el calendario marca qué entrenamientos están planificados y lleva al plan.
+- **KPIs** (resumen precalculado `entrenamientoMes/{division}_{AAAA-MM}`, se escribe en la misma transacción que el plan; en Planes y en el Inicio): % de entrenamientos del mes hasta hoy con plan, minutos por categoría y ejercicios más usados.
+- **Quién carga:** asistente táctico (AT, planes solo de sus divisiones), Capitanía y admin. **Quién consulta:** staff y manager (planes de su división). Jugadores: nada por ahora (requiere autorización).
 
 ## Perfil mensual (definiciones)
 

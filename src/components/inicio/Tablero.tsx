@@ -8,9 +8,11 @@ import { useResumen } from "@/components/inicio/useResumen";
 import { PanelDisponibilidad } from "@/components/disponibilidad/PanelDisponibilidad";
 import { PanelLesiones } from "@/components/lesiones/PanelLesiones";
 import { PanelPartidos } from "@/components/partidos/PanelPartidos";
+import { PanelEntrenamientos } from "@/components/entrenamientos/PanelEntrenamientos";
 import { PanelTests } from "@/components/tests/PanelTests";
 import { PanelGimnasio } from "@/components/gimnasio/PanelGimnasio";
 import { PanelMediciones } from "@/components/mediciones/PanelMediciones";
+import { veEntrenamientos } from "@/lib/entrenamientos";
 import { nombreDivision, nombreVista, VISTAS } from "@/lib/estructura";
 import { diaISO, nombreDia } from "@/lib/horarios";
 import { OBJETIVO_ASISTENCIA, pct, sumar, UMBRAL_RIESGO, type Conteo } from "@/lib/kpis";
@@ -383,6 +385,14 @@ export function Tablero({ perfil, divisiones }: { perfil: Perfil; divisiones: st
             <>
               <h2 className="etiqueta mt-8 text-tenue">Lesiones</h2>
               <PanelLesiones perfil={perfil} divisiones={divisiones} />
+            </>
+          )}
+
+          {/* Entrenamientos (planes del mes) */}
+          {veEntrenamientos(perfil) && (
+            <>
+              <h2 className="etiqueta mt-8 text-tenue">Entrenamientos · este mes</h2>
+              <PanelEntrenamientos divisiones={divisiones} />
             </>
           )}
 

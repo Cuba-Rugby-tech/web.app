@@ -76,7 +76,7 @@ const SECCIONES: Seccion[] = [
     titulo: "Entrenamientos",
     items: [
       { href: "/entrenamientos/ejercicios/", texto: "Ejercicios", icono: "pizarra", visible: veEntrenamientos },
-      { texto: "Planes", icono: "pizarra", visible: veEntrenamientos },
+      { href: "/entrenamientos/", texto: "Planes", icono: "pizarra", visible: veEntrenamientos },
     ],
   },
   {

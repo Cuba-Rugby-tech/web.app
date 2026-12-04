@@ -1216,3 +1216,48 @@ describe("entrenamientos: biblioteca de ejercicios", () => {
     await assertFails(a({ actualizadoPor: "otro" }));
   });
 });
+
+describe("entrenamientos: planes por sesión", () => {
+  const plan = (uid, extra = {}) => ({
+    divisionId: "plantel", fecha: "2026-12-08", hora: "19:00", mes: "2026-12", temporada: "2026",
+    bloques: [{ ejercicioId: "e1", nombre: "Rondo", categoria: "tecnica", minutos: 10, nota: "" }],
+    actualizado: serverTimestamp(), actualizadoPor: uid, ...extra,
+  });
+  const resumen = { divisionId: "plantel", mes: "2026-12", planes: { "plantel_2026-12-08_19-00": { minutos: { tecnica: 10 }, ejercicios: ["e1"] } } };
+
+  test("cargan AT de la división, Capitanía y admin; staff, manager, PF y jugador no", async () => {
+    await assertSucceeds(setDoc(doc(db(AT), "entrenamientoPlanes", "plantel_2026-12-08_19-00"), plan(AT.uid)));
+    await assertSucceeds(setDoc(doc(db(AT), "entrenamientoMes", "plantel_2026-12"), resumen));
+    await assertSucceeds(setDoc(doc(db(COORD), "entrenamientoPlanes", "m19_2026-12-08_19-00"), plan(COORD.uid, { divisionId: "m19" })));
+    await assertFails(setDoc(doc(db(AT), "entrenamientoPlanes", "m19_2026-12-10_19-00"), plan(AT.uid, { divisionId: "m19", fecha: "2026-12-10" })));
+    for (const u of [STAFF, MAN, PF, JUG]) {
+      await assertFails(setDoc(doc(db(u), "entrenamientoPlanes", "plantel_2026-12-08_19-00"), plan(u.uid)));
+      await assertFails(setDoc(doc(db(u), "entrenamientoMes", "plantel_2026-12"), resumen));
+    }
+    await assertSucceeds(deleteDoc(doc(db(AT), "entrenamientoPlanes", "plantel_2026-12-08_19-00")));
+  });
+
+  test("leen staff y manager de la división; otra división, PF y jugador no", async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      await setDoc(doc(c.firestore(), "entrenamientoPlanes", "plantel_2026-12-08_19-00"), plan(AT.uid));
+      await setDoc(doc(c.firestore(), "entrenamientoMes", "plantel_2026-12"), resumen);
+      await setDoc(doc(c.firestore(), "entrenamientoMes", "m19_2026-12"), { ...resumen, divisionId: "m19" });
+    });
+    for (const u of [STAFF, MAN, AT]) {
+      await assertSucceeds(getDoc(doc(db(u), "entrenamientoPlanes", "plantel_2026-12-08_19-00")));
+      await assertSucceeds(getDoc(doc(db(u), "entrenamientoMes", "plantel_2026-12")));
+      await assertFails(getDoc(doc(db(u), "entrenamientoMes", "m19_2026-12")));
+    }
+    await assertSucceeds(getDoc(doc(db(STAFF), "entrenamientoPlanes", "plantel_2026-12-10_19-00"))); // no existe
+    for (const u of [PF, JUG]) await assertFails(getDoc(doc(db(u), "entrenamientoPlanes", "plantel_2026-12-08_19-00")));
+  });
+
+  test("plan inválido: id que no coincide, mes distinto, sin bloques, otra temporada", async () => {
+    const a = (id, extra) => setDoc(doc(db(AT), "entrenamientoPlanes", id), plan(AT.uid, extra));
+    await assertFails(a("plantel_2026-12-09_19-00", {}));
+    await assertFails(a("plantel_2026-12-08_19-00", { mes: "2026-11" }));
+    await assertFails(a("plantel_2026-12-08_19-00", { bloques: [] }));
+    await assertFails(a("plantel_2026-12-08_19-00", { temporada: "2025" }));
+    await assertFails(setDoc(doc(db(AT), "entrenamientoMes", "plantel_2026-11"), resumen));
+  });
+});
