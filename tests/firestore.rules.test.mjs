@@ -1000,3 +1000,34 @@ describe("gimnasio", () => {
     await assertSucceeds(setDoc(doc(db(PF), "gimnasioSesiones", "plantel_2026-11-20_r1"), ses));
   });
 });
+
+describe("perfil mensual (peso y altura)", () => {
+  const med = (uid, extra = {}) => ({ mes: "2026-12", pesoKg: 92.5, estaturaM: 1.86, fuente: "R-360", fecha: serverTimestamp(), cargadoPor: uid, ...extra });
+
+  test("staff de la división, PF y médico cargan; el staff de otra división y el jugador no", async () => {
+    await assertSucceeds(setDoc(doc(db(STAFF), "jugadores", "11111111", "mediciones", "2026-12"), med(STAFF.uid)));
+    await assertSucceeds(setDoc(doc(db(PF), "jugadores", "22222222", "mediciones", "2026-12"), med(PF.uid)));
+    await assertSucceeds(setDoc(doc(db(MED), "jugadores", "22222222", "mediciones", "2026-11"), med(MED.uid, { mes: "2026-11" })));
+    await assertFails(setDoc(doc(db(STAFF), "jugadores", "22222222", "mediciones", "2026-12"), med(STAFF.uid))); // m19
+    await assertFails(setDoc(doc(db(JUG), "jugadores", "11111111", "mediciones", "2026-12"), med(JUG.uid)));
+    await assertSucceeds(getDoc(doc(db(JUG), "jugadores", "11111111", "mediciones", "2026-12"))); // ve lo suyo
+  });
+
+  test("medición inválida: id que no es un mes, peso fuera de rango, sin datos o con otra fuente", async () => {
+    await assertFails(setDoc(doc(db(STAFF), "jugadores", "11111111", "mediciones", "bduar-2026"), med(STAFF.uid, { mes: "bduar-2026" })));
+    await assertFails(setDoc(doc(db(STAFF), "jugadores", "11111111", "mediciones", "2026-12"), med(STAFF.uid, { pesoKg: 250 })));
+    await assertFails(setDoc(doc(db(STAFF), "jugadores", "11111111", "mediciones", "2026-12"), med(STAFF.uid, { pesoKg: null, estaturaM: null })));
+    await assertFails(setDoc(doc(db(STAFF), "jugadores", "11111111", "mediciones", "2026-12"), med(STAFF.uid, { fuente: "BD.UAR" })));
+    await assertFails(setDoc(doc(db(STAFF), "jugadores", "11111111", "mediciones", "2026-12"), med(STAFF.uid, { mes: "2026-11" })));
+  });
+
+  test("resumen del mes: lo escribe quien carga en esa división; lo lee el staff de la división", async () => {
+    const r = { divisionId: "plantel", mes: "2026-12", jugadores: { "11111111": { pesoKg: 92.5, estaturaM: 1.86 } }, actualizada: serverTimestamp() };
+    await assertSucceeds(setDoc(doc(db(STAFF), "medicionesMes", "plantel_2026-12"), r));
+    await assertFails(setDoc(doc(db(STAFF), "medicionesMes", "m19_2026-12"), { ...r, divisionId: "m19" }));
+    await assertFails(setDoc(doc(db(STAFF), "medicionesMes", "plantel_2026-11"), r)); // id no coincide
+    await assertSucceeds(getDoc(doc(db(STAFF), "medicionesMes", "plantel_2026-12")));
+    await assertSucceeds(getDoc(doc(db(STAFF), "medicionesMes", "plantel_2026-10"))); // no existe
+    await assertFails(getDoc(doc(db(JUG), "medicionesMes", "plantel_2026-12")));
+  });
+});

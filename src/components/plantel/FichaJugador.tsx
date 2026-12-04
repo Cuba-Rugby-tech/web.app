@@ -10,6 +10,9 @@ import { LesionesDelJugador } from "@/components/lesiones/LesionesDelJugador";
 import { PartidosDelJugador } from "@/components/partidos/PartidosDelJugador";
 import { AccesoJugador } from "@/components/plantel/AccesoJugador";
 import { TestsDelJugador } from "@/components/tests/TestsDelJugador";
+import { PesoDelJugador } from "@/components/mediciones/PesoDelJugador";
+import { fechaLocal } from "@/lib/presentismo";
+import { mesDe, type MedicionMes } from "@/lib/mediciones";
 import { GimnasioDelJugador } from "@/components/gimnasio/GimnasioDelJugador";
 import { cargaGimnasio } from "@/lib/gimnasio";
 import { AsistenciaDelJugador } from "@/components/presentismo/AsistenciaDelJugador";
@@ -29,15 +32,24 @@ interface Privado {
 }
 
 interface Medicion {
+  mes?: string; // AAAA-MM (perfil mensual); la de BD.UAR no lo tiene
   pesoKg: number | null;
   estaturaM: number | null;
   fuente?: string;
   fecha?: { toDate: () => Date };
 }
 
+// Medición → mes (la de BD.UAR usa la fecha en que se importó)
+const aMedicionMes = (m: Medicion): MedicionMes & { fuente?: string } => ({
+  mes: m.mes ?? (m.fecha ? mesDe(fechaLocal(m.fecha.toDate())) : "0000-00"),
+  pesoKg: m.pesoKg ?? null,
+  estaturaM: m.estaturaM ?? null,
+  fuente: m.fuente,
+});
+
 interface Detalle {
   privado: Privado | null;
-  medicion: Medicion | null;
+  mediciones: Medicion[];
   temporadas: { anio: string; divisionId: string }[];
 }
 
@@ -91,7 +103,7 @@ export function FichaJugador({
         if (!vigente) return;
         setDetalle({
           privado: priv?.exists() ? (priv.data() as Privado) : null,
-          medicion: mediciones[0] ?? null,
+          mediciones,
           temporadas: temps.docs
             .map((d) => ({ anio: d.id, divisionId: String(d.data().divisionId ?? "") }))
             .sort((a, b) => b.anio.localeCompare(a.anio)),
@@ -118,7 +130,6 @@ export function FichaJugador({
   const esAdmin = perfil?.rol === "admin";
   const anios = edad(jugador.fechaNac);
   const p = detalle?.privado;
-  const m = detalle?.medicion;
 
   return (
     <div className="fixed inset-0 z-40 flex justify-end" role="dialog" aria-modal="true" aria-label="Ficha del jugador">
@@ -205,14 +216,10 @@ export function FichaJugador({
             </Seccion>
             )}
 
-            <Seccion titulo="Última medición">
-              <Dato etiqueta="Peso" valor={m?.pesoKg ? `${m.pesoKg} kg` : null} />
-              <Dato etiqueta="Estatura" valor={m?.estaturaM ? `${m.estaturaM.toFixed(2)} m` : null} />
-              <Dato
-                etiqueta="Origen"
-                valor={m ? `${m.fuente ?? "—"}${m.fecha ? ` · ${m.fecha.toDate().toLocaleDateString("es-AR")}` : ""}` : null}
-              />
-            </Seccion>
+            <section className="mt-6">
+              <h3 className="border-b border-borde pb-1 text-sm font-semibold text-acento">Peso y altura</h3>
+              <PesoDelJugador mediciones={detalle.mediciones.map(aMedicionMes)} />
+            </section>
 
             <Seccion titulo="Historial">
               <Dato

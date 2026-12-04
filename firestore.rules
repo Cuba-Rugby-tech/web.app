@@ -74,6 +74,17 @@ service cloud.firestore {
       return rol() == 'jugador' && perfil().get('jugadorId', '') == jugadorId;
     }
 
+    // Perfil mensual (peso y altura): staff de la división, PF, médico / kine, coordinación y admin
+    function cargaMediciones(divisionId) {
+      return esAdmin() || rol() == 'coordinacion' || esPF() || esMedico() || esStaffDe(divisionId);
+    }
+
+    function medicionValida(d) {
+      return (d.get('pesoKg', null) == null || (d.pesoKg is number && d.pesoKg >= 30 && d.pesoKg <= 200))
+        && (d.get('estaturaM', null) == null || (d.estaturaM is number && d.estaturaM >= 1.2 && d.estaturaM <= 2.3))
+        && (d.get('pesoKg', null) != null || d.get('estaturaM', null) != null);
+    }
+
     function divisionDe(jugadorId) {
       return get(/databases/$(database)/documents/jugadores/$(jugadorId)).data.divisionActual;
     }
@@ -249,12 +260,33 @@ service cloud.firestore {
       }
 
       // Mediciones corporales (dato de salud; silo Rendimiento)
+      // Perfil mensual: id = AAAA-MM (una por mes; la de BD.UAR la escribe la importación del admin).
       match /mediciones/{medicionId} {
         allow read: if veSalud() || esPF()
           || esElJugador(jugadorId)
           || esStaffDe(divisionDe(jugadorId));
         allow write: if esAdmin();
+        allow create, update: if cargaMediciones(divisionDe(jugadorId))
+          && medicionId.matches('^[0-9]{4}-[0-9]{2}$')
+          && request.resource.data.keys().hasOnly(['mes', 'pesoKg', 'estaturaM', 'fuente', 'fecha', 'cargadoPor'])
+          && request.resource.data.mes == medicionId
+          && request.resource.data.fuente == 'R-360'
+          && medicionValida(request.resource.data)
+          && request.resource.data.cargadoPor == request.auth.uid;
+        allow delete: if cargaMediciones(divisionDe(jugadorId)) && medicionId.matches('^[0-9]{4}-[0-9]{2}$');
       }
+    }
+
+    // Resumen del perfil mensual por división y mes (para el KPI "% medidos"): id = {division}_{AAAA-MM}.
+    // jugadores = { jugadorId: { pesoKg, estaturaM } }. Se escribe junto con la medición.
+    match /medicionesMes/{mesId} {
+      allow read: if resource == null || veSalud() || esPF() || esStaffDe(resource.data.divisionId);
+      allow create, update: if cargaMediciones(request.resource.data.divisionId)
+        && request.resource.data.keys().hasOnly(['divisionId', 'mes', 'jugadores', 'actualizada'])
+        && request.resource.data.divisionId in ['plantel', 'm22', 'm19', 'm17', 'm16', 'm15']
+        && request.resource.data.mes is string && request.resource.data.mes.matches('^[0-9]{4}-[0-9]{2}$')
+        && mesId == request.resource.data.divisionId + '_' + request.resource.data.mes
+        && request.resource.data.jugadores is map;
     }
 
     // ---------- Presentismo ----------
