@@ -789,5 +789,46 @@ service cloud.firestore {
       allow create, update: if cargaEntrenamientos() && ejercicioCampoValido(request.resource.data);
       allow delete: if cargaEntrenamientos();
     }
+
+    // Plan por sesión: id = {division}_{fecha}_{HH-MM} (el de la sesión). Cargan el AT de la división, Capitanía y
+    // admin; consultan el staff y el manager de la división.
+    function cargaPlanes(divisionId) {
+      return veTodo() || esATDe(divisionId);
+    }
+
+    function vePlanes(divisionId) {
+      return cargaPlanes(divisionId) || esStaffDe(divisionId);
+    }
+
+    match /entrenamientoPlanes/{planId} {
+      allow read: if resource == null || vePlanes(resource.data.divisionId);
+      allow create, update: if cargaPlanes(request.resource.data.divisionId)
+        && (resource == null || resource.data.divisionId == request.resource.data.divisionId)
+        && request.resource.data.keys().hasOnly(['divisionId', 'fecha', 'hora', 'mes', 'temporada', 'bloques',
+             'actualizado', 'actualizadoPor'])
+        && request.resource.data.divisionId in ['plantel', 'm22', 'm19', 'm17', 'm16', 'm15']
+        && request.resource.data.fecha is string && request.resource.data.fecha.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.hora is string && request.resource.data.hora.matches('^[0-9]{2}:[0-9]{2}$')
+        && planId == request.resource.data.divisionId + '_' + request.resource.data.fecha + '_'
+             + request.resource.data.hora.replace(':', '-')
+        && request.resource.data.mes == request.resource.data.fecha[0:7]
+        && request.resource.data.temporada == temporadaActual()
+        && request.resource.data.bloques is list
+        && request.resource.data.bloques.size() > 0 && request.resource.data.bloques.size() <= 20
+        && request.resource.data.actualizadoPor == request.auth.uid;
+      allow delete: if cargaPlanes(resource.data.divisionId);
+    }
+
+    // Resumen del mes para los KPIs: id = {division}_{AAAA-MM}; planes = { idPlan: { minutos, ejercicios } }.
+    // Se escribe junto con el plan.
+    match /entrenamientoMes/{mesId} {
+      allow read: if resource == null || vePlanes(resource.data.divisionId);
+      allow create, update: if cargaPlanes(request.resource.data.divisionId)
+        && (resource == null || resource.data.divisionId == request.resource.data.divisionId)
+        && request.resource.data.keys().hasOnly(['divisionId', 'mes', 'planes'])
+        && request.resource.data.mes is string && request.resource.data.mes.matches('^[0-9]{4}-[0-9]{2}$')
+        && mesId == request.resource.data.divisionId + '_' + request.resource.data.mes
+        && request.resource.data.planes is map;
+    }
   }
 }

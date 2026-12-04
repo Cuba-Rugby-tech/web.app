@@ -68,7 +68,8 @@ Plantel y M22 se muestran juntas como "Plantel" en filtros y tableros; los permi
 | Funcionalidad / dato | Jugador | Staff | Manager | AT | Médico | PF | Capitanía | Admin | OK |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Biblioteca de ejercicios (con video) | — | Ve | Ve | Carga | — | — | Carga | Carga |  |
-| Plan de entrenamiento por sesión | — | Pronto | Pronto | Pronto | — | — | Pronto | Pronto |  |
+| Plan de entrenamiento por sesión (bloques, minutos, copiar el anterior) | — | Su div.: ve | Su div.: ve | Su div.: carga | — | — | Carga | Carga |  |
+| KPIs: % planificados, minutos por categoría, ejercicios más usados (Planes e Inicio) | — | Su div. | Su div. | Su div. | — | — | Ve | Ve |  |
 
 ## 5. Estadística
 
