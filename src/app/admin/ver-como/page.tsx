@@ -10,12 +10,12 @@ import { BarraApp } from "@/components/navegacion/BarraApp";
 import { DIVISIONES } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { coincideJugador } from "@/lib/plantel";
-import { NOMBRE_ROL, type Jugador, type Rol } from "@/lib/types";
+import { NOMBRE_ROL, porDivision, type Jugador, type Rol } from "@/lib/types";
 
 // "Ver como" (solo admins): elegir un perfil y ver la app como la vería esa persona.
 // Es solo visual: Firestore sigue con los permisos del admin. No crea cuentas ni envía nada (regla de oro).
 
-const ROLES: Rol[] = ["staff", "medico", "preparador", "coordinacion", "jugador"];
+const ROLES: Rol[] = ["staff", "manager", "at", "medico", "preparador", "coordinacion", "jugador"];
 
 export default function VerComoPage() {
   const { perfilReal, verComo, cambiar } = useVerComo();
@@ -42,12 +42,12 @@ export default function VerComoPage() {
       .catch((e) => setError((e as Error).message));
   }, [esAdmin, rol, jugadores]);
 
-  const listo = rol === "staff" ? divisiones.length > 0 : rol === "jugador" ? !!jugador : true;
+  const listo = porDivision(rol) ? divisiones.length > 0 : rol === "jugador" ? !!jugador : true;
 
   function entrar() {
     if (!listo) return;
     const v: VerComo =
-      rol === "staff"
+      porDivision(rol)
         ? { rol, divisiones }
         : rol === "jugador" && jugador
           ? { rol, jugadorId: jugador.id, jugadorNombre: `${jugador.apellido}, ${jugador.nombre}` }
@@ -82,7 +82,7 @@ export default function VerComoPage() {
               ))}
             </div>
 
-            {rol === "staff" && (
+            {porDivision(rol) && (
               <>
                 <h2 className="etiqueta mt-6 text-tenue">Divisiones</h2>
                 <div className="mt-2 flex flex-wrap gap-2">

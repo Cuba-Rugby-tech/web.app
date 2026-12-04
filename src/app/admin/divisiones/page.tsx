@@ -289,7 +289,7 @@ export default function DivisionesPage() {
           <p className="mt-6 text-tenue">Cargando…</p>
         ) : !puedeEditar ? (
           <p className="mt-6 rounded-xl bg-amber-400/10 p-4 text-amber-200">
-            Esta página es para admins y coordinación. <Link href="/cuenta/" className="underline">Ir a Mi cuenta</Link>
+            Esta página es para admins y Capitanía. <Link href="/cuenta/" className="underline">Ir a Mi cuenta</Link>
           </p>
         ) : !equipos ? (
           <p className="mt-6 text-tenue">Cargando equipos…</p>

@@ -28,6 +28,12 @@ describe("directorio", () => {
 describe("autorización", () => {
   const persona = { nombre: "Ana", email: "Ana@Ejemplo.com" };
   test("staff sin divisiones → error", () => assert.ok("error" in armarAutorizacion(persona, "staff", [])));
+  test("manager y AT sin divisiones → error", () => {
+    assert.ok("error" in armarAutorizacion(persona, "manager", []));
+    assert.ok("error" in armarAutorizacion(persona, "at", []));
+  });
+  test("AT con divisiones", () =>
+    assert.deepEqual(armarAutorizacion(persona, "at", ["m19"]), { email: "ana@ejemplo.com", nombre: "Ana", rol: "at", divisiones: ["m19"] }));
   test("staff con divisiones ordenadas y email en minúsculas", () =>
     assert.deepEqual(armarAutorizacion(persona, "staff", ["m21", "mayores"]), {
       email: "ana@ejemplo.com", nombre: "Ana", rol: "staff", divisiones: ["m21", "mayores"],

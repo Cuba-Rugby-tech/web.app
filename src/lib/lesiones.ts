@@ -7,7 +7,7 @@ export { ZONAS_CUERPO };
 
 // Cargan y revisan lesiones (igual que gestionaLesion() en firestore.rules)
 export const gestionaLesiones = (p: { rol: string } | null | undefined) =>
-  !!p && ["admin", "coordinacion", "medico", "staff"].includes(p.rol);
+  !!p && ["admin", "coordinacion", "medico", "staff", "manager"].includes(p.rol);
 
 export type Contexto = "partido" | "entrenamiento" | "fuera";
 export type Lado = "izq" | "der" | "ambos";

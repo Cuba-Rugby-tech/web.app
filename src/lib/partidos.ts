@@ -6,7 +6,7 @@ export type EstadoPartido = "programado" | "jugado" | "suspendido";
 export type Resultado = "G" | "E" | "P";
 
 // Cargan partidos (igual que tomaLista() en firestore.rules)
-export const cargaPartidos = (p: { rol: string } | null | undefined) => !!p && ["admin", "coordinacion", "staff"].includes(p.rol);
+export const cargaPartidos = (p: { rol: string } | null | undefined) => !!p && ["admin", "coordinacion", "staff", "manager"].includes(p.rol);
 
 export const ESTADOS_PARTIDO: Record<EstadoPartido, string> = {
   programado: "Programado",

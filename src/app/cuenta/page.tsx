@@ -77,7 +77,7 @@ export default function CuentaPage() {
 
               {sesion.perfil !== "cargando" &&
                 sesion.perfil &&
-                ["admin", "coordinacion", "staff"].includes(sesion.perfil.rol) && (
+                ["admin", "coordinacion", "staff", "manager"].includes(sesion.perfil.rol) && (
                   <Link
                     href="/plantel/"
                     className="mt-6 block w-full rounded-xl bg-acento px-4 py-2.5 text-center font-semibold text-fondo hover:bg-acento/90"

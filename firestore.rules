@@ -51,8 +51,14 @@ service cloud.firestore {
       return rol() in ['admin', 'coordinacion'];
     }
 
+    // Staff (entrenador) y manager: mismos permisos en sus divisiones (salvo las notas médicas)
     function esStaffDe(divisionId) {
-      return rol() == 'staff' && divisionId in perfil().get('divisiones', []);
+      return rol() in ['staff', 'manager'] && divisionId in perfil().get('divisiones', []);
+    }
+
+    // Asistente táctico: solo consulta, en sus divisiones (jugadores, asistencia, partidos, disponibilidad)
+    function esATDe(divisionId) {
+      return rol() == 'at' && divisionId in perfil().get('divisiones', []);
     }
 
     // Médico / kinesiólogo: todas las divisiones, solo jugadores y lesiones
@@ -115,7 +121,7 @@ service cloud.firestore {
 
     // Roles que se pueden asignar desde la app. "admin" NO: los admins son la lista fija.
     function rolAsignable(r) {
-      return r in ['jugador', 'staff', 'medico', 'preparador', 'coordinacion'];
+      return r in ['jugador', 'staff', 'manager', 'at', 'medico', 'preparador', 'coordinacion'];
     }
 
     function rutaAutorizacion() {
@@ -171,8 +177,9 @@ service cloud.firestore {
       allow delete: if esAdmin();
       allow create, update: if esAdmin()
         && request.resource.data.email == email
-        && request.resource.data.rol in ['staff', 'medico', 'preparador', 'coordinacion']
-        && (request.resource.data.rol != 'staff' || request.resource.data.get('divisiones', []).size() > 0);
+        && request.resource.data.rol in ['staff', 'manager', 'at', 'medico', 'preparador', 'coordinacion']
+        && (!(request.resource.data.rol in ['staff', 'manager', 'at'])
+            || request.resource.data.get('divisiones', []).size() > 0);
     }
 
     // ---------- Estructura ----------
@@ -213,7 +220,8 @@ service cloud.firestore {
     match /jugadores/{jugadorId} {
       allow read: if veSalud() || esPF()
         || esElJugador(jugadorId)
-        || esStaffDe(resource.data.divisionActual);
+        || esStaffDe(resource.data.divisionActual)
+        || esATDe(resource.data.divisionActual);
 
       allow create, delete: if esAdmin();
 
@@ -250,7 +258,8 @@ service cloud.firestore {
       match /temporadas/{anio} {
         allow read: if veSalud() || esPF()
           || esElJugador(jugadorId)
-          || esStaffDe(divisionDe(jugadorId));
+          || esStaffDe(divisionDe(jugadorId))
+          || esATDe(divisionDe(jugadorId));
         allow write: if esAdmin();
         // Equipo de la temporada en curso (mismo criterio que equipoActual)
         allow update: if anio == temporadaActual()
@@ -326,7 +335,7 @@ service cloud.firestore {
     // Sesión de entrenamiento: id = {division}_{fecha}_{hora}
     match /sesiones/{sesionId} {
       // resource == null: el staff puede comprobar si la sesión ya existe antes de crearla
-      allow read: if veTodo() || resource == null || esStaffDe(resource.data.divisionId);
+      allow read: if veTodo() || resource == null || esStaffDe(resource.data.divisionId) || esATDe(resource.data.divisionId);
       allow create: if tomaLista(request.resource.data.divisionId)
         && request.resource.data.keys().hasAll(['divisionId', 'fecha', 'hora', 'lugar', 'temporada'])
         && request.resource.data.keys().hasOnly(['divisionId', 'fecha', 'hora', 'lugar', 'temporada',
@@ -360,7 +369,7 @@ service cloud.firestore {
     // (uno solo, para no superar el límite de verificaciones de reglas con 100+ jugadores)
     match /presentismoTotales/{totalesId} {
       // resource == null: el tablero de Inicio pide los totales aunque la división todavía no tenga
-      allow read: if veTodo() || resource == null || esStaffDe(resource.data.divisionId);
+      allow read: if veTodo() || resource == null || esStaffDe(resource.data.divisionId) || esATDe(resource.data.divisionId);
       allow create: if tomaLista(request.resource.data.divisionId)
         && totalesId == request.resource.data.temporada + '_' + request.resource.data.divisionId
         && request.resource.data.keys().hasOnly(['divisionId', 'temporada', 'jugadores']);
@@ -374,7 +383,8 @@ service cloud.firestore {
     match /presentismoJugador/{totalesId} {
       allow read: if veTodo() || resource == null
         || esElJugador(resource.data.jugadorId)
-        || esStaffDe(resource.data.divisionId);
+        || esStaffDe(resource.data.divisionId)
+        || esATDe(resource.data.divisionId);
       allow create, update: if tomaLista(request.resource.data.divisionId)
         && totalesId == request.resource.data.temporada + '_' + request.resource.data.jugadorId
         && request.resource.data.keys().hasOnly(['jugadorId', 'divisionId', 'temporada',
@@ -388,6 +398,11 @@ service cloud.firestore {
     // Cargan y editan: staff de la división, médico, coordinación y admin
     function gestionaLesion(divisionId) {
       return veSalud() || esStaffDe(divisionId);
+    }
+
+    // Notas médicas: como gestionaLesion, pero sin el manager
+    function veNotas(divisionId) {
+      return veSalud() || (rol() == 'staff' && esStaffDe(divisionId));
     }
 
     function lesionValida(d) {
@@ -404,7 +419,8 @@ service cloud.firestore {
     // Lesión: id automático. Estados: avisada (por el jugador, falta revisar) · activa · alta.
     // Las notas médicas van aparte (privado/notas): las reglas no pueden ocultar un campo al jugador.
     match /lesiones/{lesionId} {
-      allow read: if gestionaLesion(resource.data.divisionId) || esElJugador(resource.data.jugadorId);
+      allow read: if gestionaLesion(resource.data.divisionId) || esElJugador(resource.data.jugadorId)
+        || esATDe(resource.data.divisionId); // AT: solo para la disponibilidad (sin notas médicas)
 
       // Staff / médico: la registran ya revisada
       allow create: if gestionaLesion(request.resource.data.divisionId)
@@ -442,14 +458,14 @@ service cloud.firestore {
 
       // Notas médicas: nunca las ve el jugador
       match /privado/{docId} {
-        allow read: if resource == null || gestionaLesion(resource.data.divisionId);
+        allow read: if resource == null || veNotas(resource.data.divisionId);
         allow create, update: if docId == 'notas'
-          && gestionaLesion(request.resource.data.divisionId)
+          && veNotas(request.resource.data.divisionId)
           && request.resource.data.divisionId
                == getAfter(/databases/$(database)/documents/lesiones/$(lesionId)).data.divisionId
           && request.resource.data.keys().hasOnly(['divisionId', 'texto', 'actualizada', 'actualizadaPor'])
           && request.resource.data.texto is string && request.resource.data.texto.size() <= 2000;
-        allow delete: if gestionaLesion(resource.data.divisionId);
+        allow delete: if veNotas(resource.data.divisionId);
       }
     }
 
@@ -512,7 +528,7 @@ service cloud.firestore {
     // Los jugadores no ven nada (por ahora).
 
     function veGimnasio() {
-      return cargaTests() || rol() == 'staff';
+      return cargaTests() || rol() in ['staff', 'manager'];
     }
 
     // Ejercicios propios (los del catálogo fijo están en el código). Se crean y se borran; no se editan.
@@ -668,7 +684,7 @@ service cloud.firestore {
 
     // Partido: id automático. Cargan admin, coordinación y el staff de la división. Los jugadores no ven nada.
     match /partidos/{partidoId} {
-      allow read: if veTodo() || esStaffDe(resource.data.divisionId);
+      allow read: if veTodo() || esStaffDe(resource.data.divisionId) || esATDe(resource.data.divisionId);
       allow create: if tomaLista(request.resource.data.divisionId)
         && request.resource.data.keys().hasOnly(['divisionId', 'equipoId', 'temporada', 'fecha', 'hora', 'rival',
              'condicion', 'lugar', 'torneo', 'estado', 'puntosFavor', 'puntosContra', 'planilla',
@@ -684,7 +700,7 @@ service cloud.firestore {
 
       // Partido en vivo: un documento por evento (varias personas cargan a la vez). Se borra para deshacer.
       match /eventos/{eventoId} {
-        allow read: if veTodo() || esStaffDe(resource.data.divisionId);
+        allow read: if veTodo() || esStaffDe(resource.data.divisionId) || esATDe(resource.data.divisionId);
         allow create: if tomaLista(request.resource.data.divisionId)
           && request.resource.data.divisionId
                == get(/databases/$(database)/documents/partidos/$(partidoId)).data.divisionId
