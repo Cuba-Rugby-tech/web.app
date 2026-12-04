@@ -1,6 +1,6 @@
 "use client";
 
-import { addDoc, collection, deleteDoc, deleteField, doc, FieldPath, getDocs, onSnapshot, query, serverTimestamp, updateDoc, where } from "firebase/firestore";
+import { addDoc, collection, deleteDoc, deleteField, doc, FieldPath, getDocs, onSnapshot, query, runTransaction, serverTimestamp, updateDoc, where } from "firebase/firestore";
 
 import { TEMPORADA_ACTUAL } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
@@ -36,6 +36,7 @@ export async function guardarPartido(p: {
   datos: DatosPartido;
   planilla: Planilla;
   uid: string;
+  formacionDe?: string | null; // undefined = no se tocó la formación precargada
 }) {
   const jugado = p.datos.estado === "jugado";
   const campos = {
@@ -50,6 +51,7 @@ export async function guardarPartido(p: {
     puntosFavor: jugado ? (p.datos.puntosFavor ?? null) : null,
     puntosContra: jugado ? (p.datos.puntosContra ?? null) : null,
     planilla: limpiarPlanilla(p.planilla), // se puede armar antes del partido
+    ...(p.formacionDe !== undefined ? { formacionDe: p.formacionDe } : {}),
   };
   const db = getDb();
   if (p.id) {
@@ -65,6 +67,22 @@ export async function guardarPartido(p: {
   });
   return ref.id;
 }
+
+// Precarga la formación solo si el partido sigue sin planilla y nunca se precargó (si otro la armó recién, no la pisa)
+export async function precargarFormacion(partidoId: string, planilla: Planilla, desdeId: string) {
+  const db = getDb();
+  const ref = doc(db, "partidos", partidoId);
+  return runTransaction(db, async (t) => {
+    const d = (await t.get(ref)).data();
+    if (!d || Object.keys(d.planilla ?? {}).length > 0 || "formacionDe" in d) return false;
+    t.update(ref, { planilla, formacionDe: desdeId, actualizado: serverTimestamp() });
+    return true;
+  });
+}
+
+// Vacía la planilla y no la vuelve a precargar
+export const vaciarFormacion = (partidoId: string) =>
+  updateDoc(doc(getDb(), "partidos", partidoId), { planilla: {}, formacionDe: null, actualizado: serverTimestamp() });
 
 export const borrarPartido = (id: string) => deleteDoc(doc(getDb(), "partidos", id));
 

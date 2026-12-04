@@ -597,6 +597,7 @@ service cloud.firestore {
         && (d.get('reloj', null) == null || d.reloj is map)
         && d.get('bonusOfensivo', null) in [null, true, false]
         && d.get('bonusDefensivo', null) in [null, true, false]
+        && textoOpcional(d.get('formacionDe', null), 40)
         && equipoValido(d.get('equipoId', null), d.divisionId);
     }
 
@@ -606,13 +607,13 @@ service cloud.firestore {
       allow create: if tomaLista(request.resource.data.divisionId)
         && request.resource.data.keys().hasOnly(['divisionId', 'equipoId', 'temporada', 'fecha', 'hora', 'rival',
              'condicion', 'lugar', 'torneo', 'estado', 'puntosFavor', 'puntosContra', 'planilla',
-             'reloj', 'bonusOfensivo', 'bonusDefensivo', 'creadoPor', 'creado', 'actualizado'])
+             'reloj', 'bonusOfensivo', 'bonusDefensivo', 'formacionDe', 'creadoPor', 'creado', 'actualizado'])
         && request.resource.data.temporada == temporadaActual()
         && request.resource.data.creadoPor == request.auth.uid
         && partidoValido(request.resource.data);
       allow update: if tomaLista(resource.data.divisionId)
         && soloCambia(['equipoId', 'fecha', 'hora', 'rival', 'condicion', 'lugar', 'torneo', 'estado',
-             'puntosFavor', 'puntosContra', 'planilla', 'reloj', 'bonusOfensivo', 'bonusDefensivo', 'actualizado'])
+             'puntosFavor', 'puntosContra', 'planilla', 'reloj', 'bonusOfensivo', 'bonusDefensivo', 'formacionDe', 'actualizado'])
         && partidoValido(request.resource.data);
       allow delete: if tomaLista(resource.data.divisionId);
 

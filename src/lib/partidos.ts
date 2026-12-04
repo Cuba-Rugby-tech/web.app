@@ -61,6 +61,7 @@ export interface Partido {
   reloj?: { duracion: number; marcas: number[] } | null; // partido en vivo
   bonusOfensivo?: boolean | null;
   bonusDefensivo?: boolean | null;
+  formacionDe?: string | null; // partido del que se precargó la formación (null = se vació; sin campo = nunca)
 }
 
 export const esTitular = (l: LineaPlanilla) => l.camiseta <= TITULARES;
@@ -253,4 +254,31 @@ export function conteoPlanilla(p: Planilla = {}) {
 }
 
 // Duración de cada tiempo por defecto: Plantel y M22 40', juveniles 35'
+// Formación precargada: la última planilla del mismo equipo antes de este partido.
+// Copia solo las camisetas (1–23) de los jugadores que siguen activos en la división.
+export function formacionAnterior(
+  partidos: Partido[],
+  actual: { id?: string; divisionId: string; equipoId?: string | null; fecha: string; hora: string },
+  activos: Set<string>,
+): { desde: Partido; planilla: Planilla } | null {
+  const cuando = (p: { fecha: string; hora: string }) => `${p.fecha} ${p.hora}`;
+  const previo = partidos
+    .filter(
+      (p) =>
+        p.id !== actual.id &&
+        p.divisionId === actual.divisionId &&
+        (p.equipoId ?? null) === (actual.equipoId ?? null) &&
+        cuando(p) < cuando(actual) &&
+        Object.keys(p.planilla ?? {}).length > 0,
+    )
+    .sort((a, b) => cuando(b).localeCompare(cuando(a)))[0];
+  if (!previo) return null;
+  const planilla: Planilla = Object.fromEntries(
+    Object.entries(previo.planilla ?? {})
+      .filter(([jid, l]) => activos.has(jid) && l.camiseta >= 1 && l.camiseta <= MAX_CAMISETA)
+      .map(([jid, l]) => [jid, { camiseta: l.camiseta }]),
+  );
+  return Object.keys(planilla).length ? { desde: previo, planilla } : null;
+}
+
 export const duracionPorDefecto = (divisionId: string) => (["plantel", "m22"].includes(divisionId) ? 40 : 35);

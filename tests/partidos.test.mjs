@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { avisoPuntos, puntosPlanilla, resultado, resumenEquipo, resumenPorEquipo, statsJugador, validarPartido, validarPlanilla } from "../src/lib/partidos.ts";
+import { avisoPuntos, formacionAnterior, puntosPlanilla, resultado, resumenEquipo, resumenPorEquipo, statsJugador, validarPartido, validarPlanilla } from "../src/lib/partidos.ts";
 
 const p = (id, fecha, pf, pc, extra = {}) => ({
   id, divisionId: "plantel", equipoId: "primera", temporada: "2026", fecha, hora: "15:30", rival: "Rival", condicion: "local",
@@ -108,5 +108,26 @@ describe("día de partido: formación", async () => {
     assert.equal(duracionPorDefecto("plantel"), 40);
     assert.equal(duracionPorDefecto("m22"), 40);
     assert.equal(duracionPorDefecto("m17"), 35);
+  });
+});
+
+describe("formación precargada", () => {
+  const activos = new Set(["j1", "j2", "j16"]);
+  const actual = { id: "nuevo", divisionId: "plantel", equipoId: "primera", fecha: "2026-05-10", hora: "15:30" };
+  test("toma la última planilla del mismo equipo, solo camisetas y solo activos", () => {
+    const ps = [
+      p("a", "2026-04-26", 20, 10, { planilla: { j1: { camiseta: 1, tries: 2 }, j2: { camiseta: 9 } } }),
+      p("b", "2026-05-03", 30, 10, { planilla: { j1: { camiseta: 2 }, j16: { camiseta: 16, entro: true, minutos: 20 }, viejo: { camiseta: 3 } } }),
+      p("c", "2026-05-17", 0, 0, { planilla: { j2: { camiseta: 1 } } }), // posterior
+      p("d", "2026-05-09", 0, 0, { equipoId: "intermedia", planilla: { j2: { camiseta: 1 } } }), // otro equipo
+      p("e", "2026-05-08", 0, 0, { planilla: {} }), // sin planilla
+    ];
+    const r = formacionAnterior(ps, actual, activos);
+    assert.equal(r.desde.id, "b");
+    assert.deepEqual(r.planilla, { j1: { camiseta: 2 }, j16: { camiseta: 16 } });
+  });
+  test("sin partido anterior con planilla: null", () => {
+    assert.equal(formacionAnterior([p("x", "2026-05-03", 0, 0, { planilla: { viejo: { camiseta: 1 } } })], actual, activos), null);
+    assert.equal(formacionAnterior([], actual, activos), null);
   });
 });
