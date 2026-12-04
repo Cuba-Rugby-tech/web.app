@@ -2,11 +2,13 @@
 
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
-import { createContext, useContext, useEffect, useState } from "react";
+import Link from "next/link";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 import { getClientAuth, getDb } from "@/lib/firebase/client";
 import { ADMINS_SEMILLA } from "@/lib/admins";
-import type { Perfil } from "@/lib/types";
+import { nombreDivision } from "@/lib/estructura";
+import { NOMBRE_ROL, type Perfil } from "@/lib/types";
 
 // perfil:
 //  - "cargando": leyendo users/{uid}
@@ -17,6 +19,25 @@ type EstadoAuth =
   | { estado: "conSesion"; user: User; perfil: Perfil | null | "cargando" };
 
 const AuthContext = createContext<EstadoAuth>({ estado: "cargando" });
+
+// "Ver como" (solo admins): la app se muestra con el rol y las divisiones de otro perfil.
+// Es solo visual: Firestore sigue leyendo y escribiendo con los permisos del admin.
+export type VerComo = Pick<Perfil, "rol" | "divisiones" | "jugadorId"> & { jugadorNombre?: string };
+const CLAVE_VER_COMO = "r360.verComo";
+const VerComoContext = createContext<{
+  verComo: VerComo | null;
+  perfilReal: Perfil | null;
+  cambiar: (v: VerComo | null) => void;
+}>({ verComo: null, perfilReal: null, cambiar: () => {} });
+
+function leerVerComo(): VerComo | null {
+  try {
+    const v = sessionStorage.getItem(CLAVE_VER_COMO);
+    return v ? (JSON.parse(v) as VerComo) : null;
+  } catch {
+    return null;
+  }
+}
 
 const TIMEOUT_PERFIL_MS = 8000;
 
@@ -76,6 +97,17 @@ async function leerPerfil(user: User): Promise<Perfil | null> {
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [valor, setValor] = useState<EstadoAuth>({ estado: "cargando" });
+  const [verComo, setVerComo] = useState<VerComo | null>(null);
+  useEffect(() => setVerComo(leerVerComo()), []);
+  const cambiar = useCallback((v: VerComo | null) => {
+    setVerComo(v);
+    try {
+      if (v) sessionStorage.setItem(CLAVE_VER_COMO, JSON.stringify(v));
+      else sessionStorage.removeItem(CLAVE_VER_COMO);
+    } catch {
+      // sin almacenamiento: dura hasta recargar
+    }
+  }, []);
 
   useEffect(() => {
     return onAuthStateChanged(getClientAuth(), async (user) => {
@@ -94,7 +126,60 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>;
+  const perfilReal = valor.estado === "conSesion" && valor.perfil !== "cargando" ? valor.perfil : null;
+  const activo = perfilReal?.rol === "admin" && verComo ? verComo : null;
+  // Perfil simulado: mismo email y nombre, con el rol, las divisiones y el jugador elegidos
+  const visto = useMemo<EstadoAuth>(
+    () =>
+      activo && valor.estado === "conSesion" && perfilReal
+        ? {
+            ...valor,
+            perfil: {
+              email: perfilReal.email,
+              nombre: perfilReal.nombre,
+              rol: activo.rol,
+              ...(activo.divisiones ? { divisiones: activo.divisiones } : {}),
+              ...(activo.jugadorId ? { jugadorId: activo.jugadorId } : {}),
+            },
+          }
+        : valor,
+    [activo, valor, perfilReal],
+  );
+
+  return (
+    <AuthContext.Provider value={visto}>
+      <VerComoContext.Provider value={{ verComo: activo, perfilReal, cambiar }}>
+        {activo && <CartelVerComo v={activo} onSalir={() => cambiar(null)} />}
+        {children}
+      </VerComoContext.Provider>
+    </AuthContext.Provider>
+  );
+}
+
+function CartelVerComo({ v, onSalir }: { v: VerComo; onSalir: () => void }) {
+  const detalle =
+    v.rol === "jugador"
+      ? (v.jugadorNombre ?? v.jugadorId)
+      : v.rol === "staff"
+        ? (v.divisiones ?? []).map(nombreDivision).join(", ")
+        : "todas las divisiones";
+  return (
+    <div className="sticky top-0 z-50 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-amber-400 px-4 py-1.5 text-center text-sm text-fondo">
+      <span>
+        Viendo como <b>{NOMBRE_ROL[v.rol]}</b> · {detalle}. Es una simulación: lo que guardes se guarda de verdad.
+      </span>
+      <Link href="/admin/ver-como/" className="underline">
+        Cambiar
+      </Link>
+      <button onClick={onSalir} className="font-semibold underline">
+        Salir
+      </button>
+    </div>
+  );
+}
+
+export function useVerComo() {
+  return useContext(VerComoContext);
 }
 
 export function useAuth() {
