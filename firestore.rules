@@ -312,6 +312,12 @@ service cloud.firestore {
       return string(t.year()) + '-' + dosDigitos(t.month()) + '-' + dosDigitos(t.day());
     }
 
+    // Fecha de hace n días en Argentina (AAAA-MM-DD)
+    function haceDiasArgentina(n) {
+      let t = request.time - duration.value(3, 'h') - duration.value(n, 'd');
+      return string(t.year()) + '-' + dosDigitos(t.month()) + '-' + dosDigitos(t.day());
+    }
+
     // Toman lista: admin, coordinación y el staff de esa división
     function tomaLista(divisionId) {
       return esAdmin() || rol() == 'coordinacion' || esStaffDe(divisionId);
@@ -511,7 +517,7 @@ service cloud.firestore {
 
     // Ejercicios propios (los del catálogo fijo están en el código). Se crean y se borran; no se editan.
     match /gimnasioEjercicios/{ejercicioId} {
-      allow read: if veGimnasio();
+      allow read: if veGimnasio() || rol() == 'jugador';
       allow create: if cargaTests()
         && request.resource.data.keys().hasOnly(['nombre', 'grupo', 'test', 'creado', 'creadoPor'])
         && request.resource.data.nombre is string
@@ -531,7 +537,7 @@ service cloud.firestore {
     }
 
     match /gimnasioRutinas/{rutinaId} {
-      allow read: if cargaTests() || esStaffDe(resource.data.divisionId);
+      allow read: if cargaTests() || esStaffDe(resource.data.divisionId) || esJugadorDe(resource.data.divisionId);
       allow create: if cargaTests()
         && request.resource.data.keys().hasOnly(['divisionId', 'temporada', 'nombre', 'grupo', 'dias', 'ejercicios',
              'actualizada', 'actualizadaPor'])
@@ -594,13 +600,40 @@ service cloud.firestore {
 
     // Objetivo de sesiones por semana de cada división (lo define el PF; por defecto 2)
     match /gimnasioConfig/{divisionId} {
-      allow read: if veGimnasio();
+      allow read: if veGimnasio() || esJugadorDe(divisionId);
       allow write: if cargaTests()
         && divisionId in ['plantel', 'm22', 'm19', 'm17', 'm16', 'm15']
         && request.resource.data.keys().hasOnly(['objetivoSemanal', 'actualizada', 'actualizadaPor'])
         && request.resource.data.objetivoSemanal is int
         && request.resource.data.objetivoSemanal >= 1 && request.resource.data.objetivoSemanal <= 7
         && request.resource.data.actualizadaPor == request.auth.uid;
+    }
+
+    // Avisos del jugador (ampliación autorizada 12/2026): "hice esta rutina". Cuentan directo para los KPIs
+    // (sin confirmación del PF). id = {jugadorId}_{fecha}_{rutinaId}. No se envía nada (regla de oro).
+    function esJugadorDe(divisionId) {
+      return rol() == 'jugador' && divisionDe(perfil().get('jugadorId', '-')) == divisionId;
+    }
+
+    function avisoGimnasioValido(d, avisoId) {
+      return d.keys().hasOnly(['jugadorId', 'divisionId', 'rutinaId', 'rutinaNombre', 'fecha', 'semana', 'rpe', 'minutos', 'creado'])
+        && esElJugador(d.jugadorId)
+        && d.divisionId == divisionDe(d.jugadorId)
+        && d.fecha is string && d.fecha.size() == 10
+        && d.fecha <= hoyArgentina() && d.fecha >= haceDiasArgentina(7)
+        && d.semana is string && d.semana.size() == 10 && d.semana <= d.fecha
+        && avisoId == d.jugadorId + '_' + d.fecha + '_' + d.rutinaId
+        && get(/databases/$(database)/documents/gimnasioRutinas/$(d.rutinaId)).data.divisionId == d.divisionId
+        && d.rutinaNombre is string && d.rutinaNombre.size() <= 60
+        && (d.rpe == null || (d.rpe is int && d.rpe >= 1 && d.rpe <= 10))
+        && (d.minutos == null || (d.minutos is int && d.minutos >= 1 && d.minutos <= 300))
+        && d.creado == request.time;
+    }
+
+    match /gimnasioAvisos/{avisoId} {
+      allow read: if esElJugador(resource.data.jugadorId) || cargaTests() || esStaffDe(resource.data.divisionId);
+      allow create, update: if avisoGimnasioValido(request.resource.data, avisoId);
+      allow delete: if esElJugador(resource.data.jugadorId) || cargaTests();
     }
 
     // ---------- Partidos ----------

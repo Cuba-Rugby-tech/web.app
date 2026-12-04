@@ -1,8 +1,8 @@
 // Tests de gimnasio con datos ficticios.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { describe, test } from "node:test";
 
-import { ejerciciosDelJugador, epley, lunesDe, resumenSemana, semanasDelJugador, sumarDias, totalesSemana, variacion, cargaInterna, catalogo, jugadoresDeRutina, planificado, resumenSesion, tonelaje, validarDuracion, validarRegistro, EJERCICIOS_BASE, idEjercicio, kgDesdePct, rutinasPara, textoLinea, validarEjercicio, validarRutina } from "../src/lib/gimnasio.ts";
+import { ejerciciosDelJugador, epley, lunesDe, resumenSemana, semanasDelJugador, sumarDias, totalesSemana, variacion, cargaInterna, catalogo, jugadoresDeRutina, planificado, resumenSesion, tonelaje, validarDuracion, validarRegistro, EJERCICIOS_BASE, idEjercicio, kgDesdePct, rutinasPara, textoLinea, validarEjercicio, validarRutina, totalesConAvisos, validarAviso, sesionesConAvisos } from "../src/lib/gimnasio.ts";
 
 test("idEjercicio arma un id sin tildes ni símbolos", () => {
   assert.equal(idEjercicio("Press inclinado c/ mancuernas"), "press-inclinado-c-mancuernas");
@@ -111,8 +111,8 @@ test("totalesSemana suma sesiones, carga y carga interna por jugador", () => {
     { duracion: 60, registros: { a: reg(7, 100), b: reg(null, 80) } },
     { duracion: null, registros: { a: reg(8, 100) } },
   ]);
-  assert.deepEqual(t.a, { sesiones: 2, carga: 3000, cargaInterna: 420 });
-  assert.deepEqual(t.b, { sesiones: 1, carga: 1200, cargaInterna: 0 });
+  assert.deepEqual(t.a, { sesiones: 2, carga: 3000, cargaInterna: 420, claves: [] });
+  assert.deepEqual(t.b, { sesiones: 1, carga: 1200, cargaInterna: 0, claves: [] });
 });
 
 test("resumenSemana: objetivo por división (2 por defecto) y carga interna promedio", () => {
@@ -148,4 +148,31 @@ test("semanasDelJugador: últimas 4 semanas de la más vieja a la actual", () =>
   assert.deepEqual(s.map((x) => x.lunes), ["2026-11-09", "2026-11-16", "2026-11-23", "2026-11-30"]);
   assert.deepEqual(s.map((x) => x.sesiones), [0, 1, 0, 2]);
   assert.equal(s[3].cargaInterna, 780);
+});
+
+describe("avisos del jugador", () => {
+  const aviso = (extra = {}) => ({
+    id: "a", jugadorId: "j1", divisionId: "m19", rutinaId: "r1", rutinaNombre: "Fuerza", fecha: "2026-12-01",
+    semana: "2026-11-30", rpe: 7, minutos: 60, ...extra,
+  });
+  test("suma la sesión y la carga interna; no cuenta dos veces lo que registró el PF", () => {
+    const pf = totalesSemana([{ fecha: "2026-12-01", rutinaId: "r1", duracion: 60, registros: { j1: { rpe: 6, ejercicios: [] } } }]);
+    const t = totalesConAvisos(pf, [aviso(), aviso({ id: "b", fecha: "2026-12-03" }), aviso({ id: "c", jugadorId: "j2", rpe: null })]);
+    assert.equal(t.j1.sesiones, 2);
+    assert.equal(t.j1.cargaInterna, 360 + 420);
+    assert.equal(t.j2.sesiones, 1);
+    assert.equal(t.j2.cargaInterna, 0);
+    assert.equal(pf.j1.sesiones, 1); // no modifica los totales originales
+  });
+  test("valida fecha (hasta 7 días), RPE y minutos", () => {
+    assert.equal(validarAviso({ fecha: "2026-12-04", rpe: null, minutos: null }, "2026-12-04"), null);
+    assert.ok(validarAviso({ fecha: "2026-12-05", rpe: null, minutos: null }, "2026-12-04"));
+    assert.ok(validarAviso({ fecha: "2026-11-26", rpe: null, minutos: null }, "2026-12-04"));
+    assert.ok(validarAviso({ fecha: "2026-12-04", rpe: 11, minutos: null }, "2026-12-04"));
+  });
+  test("en la ficha, el aviso aparece como sesión si el PF no lo registró", () => {
+    const xs = sesionesConAvisos([], [aviso()]);
+    assert.equal(xs.length, 1);
+    assert.equal(xs[0].registros.j1.rpe, 7);
+  });
 });

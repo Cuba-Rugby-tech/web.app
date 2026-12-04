@@ -34,6 +34,8 @@ import {
   OBJETIVO_SEMANAL,
   totalesSemana,
   type TotalJugador,
+  idAviso,
+  type AvisoGimnasio,
 } from "@/lib/gimnasio";
 
 // Gimnasio: lectura y escritura en Firestore (las reglas están en firestore.rules).
@@ -292,3 +294,65 @@ export async function guardarObjetivo(
     actualizadaPor: uid,
   });
 }
+
+// ---------- Avisos del jugador (ampliación autorizada 12/2026) ----------
+
+const aAviso = (d: { id: string; data: () => unknown }) =>
+  ({ id: d.id, ...(d.data() as Omit<AvisoGimnasio, "id">) }) as AvisoGimnasio;
+
+// Avisos de una semana (Inicio): una consulta por división
+export async function leerAvisosSemana(
+  divisiones: string[],
+  lunes: string,
+): Promise<AvisoGimnasio[]> {
+  const snaps = await Promise.all(
+    divisiones.map((d) =>
+      getDocs(
+        query(
+          collection(getDb(), "gimnasioAvisos"),
+          where("divisionId", "==", d),
+          where("semana", "==", lunes),
+        ),
+      ),
+    ),
+  );
+  return snaps.flatMap((s) => s.docs.map(aAviso));
+}
+
+// Avisos de una división (ficha y sesión)
+export async function leerAvisosDivision(
+  divisionId: string,
+): Promise<AvisoGimnasio[]> {
+  const s = await getDocs(
+    query(
+      collection(getDb(), "gimnasioAvisos"),
+      where("divisionId", "==", divisionId),
+    ),
+  );
+  return s.docs.map(aAviso);
+}
+
+// Los avisos propios (jugador)
+export async function leerMisAvisos(
+  jugadorId: string,
+): Promise<AvisoGimnasio[]> {
+  const s = await getDocs(
+    query(
+      collection(getDb(), "gimnasioAvisos"),
+      where("jugadorId", "==", jugadorId),
+    ),
+  );
+  return s.docs
+    .map(aAviso)
+    .sort((a, b) => b.fecha.localeCompare(a.fecha));
+}
+
+export async function guardarAviso(a: Omit<AvisoGimnasio, "id" | "semana">) {
+  await setDoc(
+    doc(getDb(), "gimnasioAvisos", idAviso(a.jugadorId, a.fecha, a.rutinaId)),
+    { ...a, semana: lunesDe(a.fecha), creado: serverTimestamp() },
+  );
+}
+
+export const borrarAviso = (id: string) =>
+  deleteDoc(doc(getDb(), "gimnasioAvisos", id));

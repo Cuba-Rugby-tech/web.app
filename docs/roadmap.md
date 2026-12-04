@@ -20,7 +20,7 @@ Pedido de la capitanía: **centralizar toda la información deportiva, física, 
 | 6 | **Estadísticas** | — | Partidos (resultados, estadística individual y colectiva); GPS más adelante |
 | 7 | **Día de partido** | — | Convocados, formación, cambios, minuto a minuto, resultado en vivo |
 
-**Acceso de los jugadores:** la excepción vigente (`CLAUDE.md`) solo cubre presentismo, lesiones propias y tests propios. Que el jugador **registre pesos del gimnasio**, vea su perfil o sus citaciones requiere una **nueva autorización de los admins**. Las citaciones se ven en la app; no se envía nada (regla de oro).
+**Acceso de los jugadores:** la excepción vigente (`CLAUDE.md`) cubre presentismo, lesiones propias, tests propios y el gimnasio (ver rutinas y avisar sesiones, autorizado 12/2026). Que el jugador **registre pesos del gimnasio**, vea su perfil o sus citaciones requiere una **nueva autorización de los admins**. Las citaciones se ven en la app; no se envía nada (regla de oro).
 
 ## Decisiones generales
 
@@ -233,3 +233,10 @@ Próximos (cada paso se apoya en el anterior):
 - **Datos:** una medición por jugador y mes en `jugadores/{id}/mediciones/{AAAA-MM}` (peso en kg y estatura en m; al menos uno). Como base se toma lo que ya estaba cargado (importación de BD.UAR, `bduar-{temporada}`): sirve de "peso anterior" y precarga la altura.
 - **KPI:** % de jugadores activos con el peso del mes, por división (Plantel incluye M22), desde el resumen precalculado `medicionesMes/{division}_{AAAA-MM}` (se actualiza en el mismo guardado). **Inicio:** % del mes con quiénes faltan y comparación con el mes pasado. **Ficha:** último peso y estatura, variación contra la medición anterior y evolución de 12 meses. Un cambio de más de 5 % se marca en ámbar para revisar el dato.
 - **Buscador:** por apellido, nombre o DNI (`coincideJugador`, se reutiliza en las demás pantallas de carga).
+
+### Gimnasio · acceso del jugador (autorizado 12/2026)
+
+- **"Mi gimnasio"** (`/gimnasio/mio/`, menú e Inicio del jugador): las rutinas vigentes de su división que le tocan por puesto (todos / forwards / backs), con los kg calculados con su último test cuando la rutina usa % de 1RM. Solo lectura.
+- **"La hice":** el jugador avisa la sesión (fecha hasta 7 días atrás, RPE y minutos opcionales) en `gimnasioAvisos/{jugadorId}_{fecha}_{rutina}`. **Cuenta directo** para el objetivo semanal y la carga interna (sin confirmación del PF: se confía en lo que comparten). Si el PF también lo registró en la sesión de esa rutina y fecha, cuenta una sola vez (`claves` en `gimnasioSemanas`).
+- El PF y el staff ven los avisos en la sesión ("Avisaron que la hicieron"), en el Inicio y en la ficha. El jugador no ve los registros de nadie más. No se envía nada (regla de oro).
+

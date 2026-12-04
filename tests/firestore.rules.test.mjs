@@ -931,12 +931,43 @@ describe("gimnasio", () => {
     await assertSucceeds(deleteDoc(doc(db(PF), "gimnasioRutinas", "r1")));
   });
 
-  test("staff, médico y jugador no arman rutinas; el jugador no las lee", async () => {
+  test("staff, médico y jugador no arman rutinas; el jugador lee solo las de su división", async () => {
     await assertFails(setDoc(doc(db(STAFF), "gimnasioRutinas", "r1"), rutina({ actualizadaPor: STAFF.uid })));
     await assertFails(setDoc(doc(db(MED), "gimnasioRutinas", "r1"), rutina({ actualizadaPor: MED.uid })));
-    await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), "gimnasioRutinas", "r1"), rutina()));
-    await assertFails(getDoc(doc(db(JUG), "gimnasioRutinas", "r1")));
+    await assertFails(setDoc(doc(db(JUG), "gimnasioRutinas", "r1"), rutina({ actualizadaPor: JUG.uid })));
+    await env.withSecurityRulesDisabled(async (c) => {
+      await setDoc(doc(c.firestore(), "gimnasioRutinas", "r1"), rutina());
+      await setDoc(doc(c.firestore(), "gimnasioRutinas", "r2"), rutina({ divisionId: "m19" }));
+    });
+    await assertSucceeds(getDoc(doc(db(JUG), "gimnasioRutinas", "r1")));
+    await assertSucceeds(getDocs(query(collection(db(JUG), "gimnasioRutinas"), where("divisionId", "==", "plantel"))));
+    await assertFails(getDoc(doc(db(JUG), "gimnasioRutinas", "r2")));
     await assertFails(getDoc(doc(db(MED), "gimnasioRutinas", "r1")));
+  });
+
+  test("el jugador avisa que hizo una rutina de su división (últimos 7 días) y lo lee el PF", async () => {
+    const hoy = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+    const hace = (n) => new Date(Date.now() - 3 * 3600e3 - n * 864e5).toISOString().slice(0, 10);
+    await env.withSecurityRulesDisabled(async (c) => {
+      await setDoc(doc(c.firestore(), "gimnasioRutinas", "r1"), rutina());
+      await setDoc(doc(c.firestore(), "gimnasioRutinas", "r2"), rutina({ divisionId: "m19" }));
+    });
+    const aviso = (fecha, extra = {}) => ({
+      jugadorId: "11111111", divisionId: "plantel", rutinaId: "r1", rutinaNombre: "Fuerza A", fecha, semana: fecha,
+      rpe: 7, minutos: 60, creado: serverTimestamp(), ...extra,
+    });
+    const j = db(JUG);
+    await assertSucceeds(setDoc(doc(j, "gimnasioAvisos", `11111111_${hoy}_r1`), aviso(hoy)));
+    await assertSucceeds(setDoc(doc(j, "gimnasioAvisos", `11111111_${hace(2)}_r1`), aviso(hace(2), { rpe: null, minutos: null })));
+    await assertFails(setDoc(doc(j, "gimnasioAvisos", `11111111_${hace(9)}_r1`), aviso(hace(9))));
+    await assertFails(setDoc(doc(j, "gimnasioAvisos", `11111111_${hoy}_r2`), aviso(hoy, { rutinaId: "r2" })));
+    await assertFails(setDoc(doc(j, "gimnasioAvisos", `22222222_${hoy}_r1`), aviso(hoy, { jugadorId: "22222222" })));
+    await assertFails(setDoc(doc(j, "gimnasioAvisos", `11111111_${hoy}_r1`), aviso(hoy, { rpe: 11 })));
+    await assertSucceeds(getDocs(query(collection(j, "gimnasioAvisos"), where("jugadorId", "==", "11111111"))));
+    await assertSucceeds(getDocs(query(collection(db(PF), "gimnasioAvisos"), where("divisionId", "==", "plantel"))));
+    await assertSucceeds(getDocs(query(collection(db(STAFF), "gimnasioAvisos"), where("divisionId", "==", "plantel"))));
+    await assertFails(getDocs(query(collection(db(MED), "gimnasioAvisos"), where("divisionId", "==", "plantel"))));
+    await assertSucceeds(deleteDoc(doc(j, "gimnasioAvisos", `11111111_${hoy}_r1`)));
   });
 
   test("rutina inválida: sin ejercicios, grupo raro, otra temporada o cambiar la división", async () => {
@@ -947,13 +978,13 @@ describe("gimnasio", () => {
     await assertFails(updateDoc(doc(db(COORD), "gimnasioRutinas", "r1"), { divisionId: "m19", actualizadaPor: COORD.uid }));
   });
 
-  test("ejercicios propios: los crea el PF; los lee el staff; el jugador no", async () => {
+  test("ejercicios propios: los crea el PF; los leen el staff y el jugador", async () => {
     const e = { nombre: "Face pull", grupo: "traccion", test: null, creado: serverTimestamp(), creadoPor: PF.uid };
     await assertSucceeds(setDoc(doc(db(PF), "gimnasioEjercicios", "face-pull"), e));
     await assertFails(setDoc(doc(db(STAFF), "gimnasioEjercicios", "x"), { ...e, creadoPor: STAFF.uid }));
     await assertFails(setDoc(doc(db(PF), "gimnasioEjercicios", "y"), { ...e, grupo: "brazos" }));
     await assertSucceeds(getDocs(collection(db(STAFF), "gimnasioEjercicios")));
-    await assertFails(getDocs(collection(db(JUG), "gimnasioEjercicios")));
+    await assertSucceeds(getDocs(collection(db(JUG), "gimnasioEjercicios"))); // ve el catálogo (ampliación 12/2026)
     await assertFails(updateDoc(doc(db(PF), "gimnasioEjercicios", "face-pull"), { nombre: "Otro" }));
     await assertSucceeds(deleteDoc(doc(db(PF), "gimnasioEjercicios", "face-pull")));
   });
@@ -980,7 +1011,7 @@ describe("gimnasio", () => {
     await assertSucceeds(deleteDoc(doc(db(PF), "gimnasioSesiones", "plantel_2026-11-20_r1")));
   });
 
-  test("semanas y objetivo: los escribe el PF; el staff lee los de su división; el jugador nada", async () => {
+  test("semanas y objetivo: los escribe el PF; el staff lee los de su división; el jugador solo su objetivo", async () => {
     const sem = { divisionId: "plantel", lunes: "2026-11-30", jugadores: { "11111111": { sesiones: 2, carga: 3000, cargaInterna: 840 } }, actualizada: serverTimestamp() };
     await assertSucceeds(setDoc(doc(db(PF), "gimnasioSemanas", "plantel_2026-11-30"), sem));
     await assertFails(setDoc(doc(db(PF), "gimnasioSemanas", "plantel_2026-12-07"), sem)); // id no coincide
@@ -996,7 +1027,8 @@ describe("gimnasio", () => {
     await assertFails(setDoc(doc(db(PF), "gimnasioConfig", "plantel"), { ...obj, objetivoSemanal: 9 }));
     await assertFails(setDoc(doc(db(STAFF), "gimnasioConfig", "plantel"), { ...obj, actualizadaPor: STAFF.uid }));
     await assertSucceeds(getDoc(doc(db(STAFF), "gimnasioConfig", "plantel")));
-    await assertFails(getDoc(doc(db(JUG), "gimnasioConfig", "plantel")));
+    await assertSucceeds(getDoc(doc(db(JUG), "gimnasioConfig", "plantel"))); // su objetivo semanal
+    await assertFails(getDoc(doc(db(JUG), "gimnasioConfig", "m19")));
   });
 
   test("sesiones: semana = lunes (no posterior a la fecha)", async () => {
