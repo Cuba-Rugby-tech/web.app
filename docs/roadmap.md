@@ -227,6 +227,15 @@ Próximos (cada paso se apoya en el anterior):
 - **PR B · Registro de sesiones** (`/gimnasio/sesion/`): una sesión = división + fecha (hoy o anterior) + rutina (`gimnasioSesiones/{division}_{fecha}_{rutina}`). Lista de jugadores de la división filtrada por la rutina (forwards / backs; sin puesto, siempre). Por jugador se abre su planilla completada con lo planificado (el % ya pasado a kg con su 1RM): series × repeticiones × kg y **RPE de la sesión** (1–10). Duración de la sesión en minutos (una vez). Se guarda jugador por jugador y en tiempo real (varias personas a la vez). Carga = Σ series × reps × kg; **carga interna = RPE × duración**. Resumen: registrados, RPE promedio, carga interna y carga total. El staff consulta (solo lectura).
 - **PR C · KPIs:** objetivo de sesiones por semana por división (lo define el PF en `/gimnasio/`, `gimnasioConfig/{division}`, 2 por defecto). Al guardar un registro o la duración se recalculan los totales de la semana (lunes a domingo) en `gimnasioSemanas/{division}_{lunes}` (sesiones, carga y carga interna por jugador; las sesiones guardan `semana` = lunes). **Inicio** (staff, coordinación, admin y PF): semana pasada (por defecto) o en curso; % que cumple el objetivo (con quiénes no), carga interna promedio por jugador que entrenó y variación contra la semana anterior (▲ 30 % o más en ámbar: pico de carga), y una fila por división (Plantel incluye M22). **Ficha:** sesiones y carga interna de las últimas 4 semanas, mejor peso por ejercicio de los últimos 3 meses y 1RM estimado (Epley, hasta 10 repeticiones) contra el último test.
 
+## Entrenamientos (definiciones)
+
+- **Objetivo:** planificar los entrenamientos de campo por división y compartir ejercicios (con video) entre el cuerpo técnico.
+- **Biblioteca de ejercicios** (`entrenamientoEjercicios`, común a todo el club): nombre, categoría, objetivo, descripción, duración sugerida, jugadores y link de video (YouTube o Google Drive, se abre en otra pestaña).
+- **Categorías:** Entrada en calor · Técnica individual · Contacto / Defensa · Ataque / Sistemas · Formaciones fijas · Juego condicionado · Acondicionamiento · Vuelta a la calma.
+- **Plan por sesión** (próximo PR): por división y fecha (de los horarios del calendario), bloques de ejercicio + minutos + nota; copiar un plan anterior; el calendario marca qué entrenamientos están planificados.
+- **KPIs** (próximo PR, totales precalculados por división y mes): % de entrenamientos planificados, minutos por categoría, ejercicios más usados.
+- **Quién carga:** asistente táctico (AT), Capitanía y admin. **Quién consulta:** staff y manager. Jugadores: nada por ahora (requiere autorización).
+
 ## Perfil mensual (definiciones)
 
 - **Quién carga:** el staff de la división, el preparador físico, el médico / kine, coordinación y admin, en `/mediciones/` ("Peso y altura"). Los jugadores no cargan (requiere una nueva autorización de los admins; ver #17 Nutrición).
