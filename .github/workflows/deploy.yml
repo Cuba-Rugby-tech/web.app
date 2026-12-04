@@ -1,16 +1,17 @@
 name: Deploy Firebase Hosting
 
-# PR  -> URL de preview (canal temporal, expira en 7 días)
+# PR  -> URL de preview (canal temporal, expira en 3 días; se borra al cerrar o mergear el PR)
 # main -> producción
 on:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
   push:
     branches: [main]
 
 jobs:
   deploy:
     # Los PRs desde forks no tienen acceso a los secretos
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'push' || (github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -44,3 +45,26 @@ jobs:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           projectId: cubaglogin
           channelId: ${{ github.event_name == 'push' && 'live' || '' }}
+          expires: 3d
+
+  # Al cerrar o mergear un PR, borra su canal de preview (el sitio tiene un máximo de canales)
+  borrar-preview:
+    if: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Borrar el canal pr<N>-…
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          canales=$(npx --yes firebase-tools@latest hosting:channel:list --site cuba-rugby --project cubaglogin --json \
+            | jq -r '.result.channels[]?.name | split("/") | last' | grep "^pr${PR}-" || true)
+          if [ -z "$canales" ]; then echo "No hay canal de preview para el PR #$PR"; fi
+          for c in $canales; do
+            npx --yes firebase-tools@latest hosting:channel:delete "$c" --site cuba-rugby --project cubaglogin --force
+          done
+          rm -f "$RUNNER_TEMP/sa.json"
