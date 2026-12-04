@@ -23,6 +23,8 @@ const OTRO = { uid: "u-otro", email: "otro@ejemplo.com" };
 const MED = { uid: "u-med", email: "medico@ejemplo.com" };
 const PF = { uid: "u-pf", email: "pf@ejemplo.com" };
 const NUEVO = { uid: "u-nuevo", email: "nuevo@ejemplo.com" };
+const MAN = { uid: "u-man", email: "manager@ejemplo.com" };
+const AT = { uid: "u-at", email: "at@ejemplo.com" };
 
 function db(u) {
   return env
@@ -48,6 +50,8 @@ beforeEach(async () => {
     await setDoc(doc(d, "users", ADMIN.uid), { email: ADMIN.email, nombre: "Admin", rol: "admin" });
     await setDoc(doc(d, "users", COORD.uid), { email: COORD.email, nombre: "Coord", rol: "coordinacion" });
     await setDoc(doc(d, "users", STAFF.uid), { email: STAFF.email, nombre: "Staff", rol: "staff", divisiones: ["plantel"] });
+    await setDoc(doc(d, "users", MAN.uid), { email: MAN.email, nombre: "Man", rol: "manager", divisiones: ["plantel"] });
+    await setDoc(doc(d, "users", AT.uid), { email: AT.email, nombre: "AT", rol: "at", divisiones: ["plantel"] });
     await setDoc(doc(d, "users", MED.uid), { email: MED.email, nombre: "Med", rol: "medico" });
     await setDoc(doc(d, "users", PF.uid), { email: PF.email, nombre: "PF", rol: "preparador" });
     await setDoc(doc(d, "users", JUG.uid), { email: JUG.email, nombre: "Jug", rol: "jugador", jugadorId: "11111111" });
@@ -1069,5 +1073,53 @@ describe("perfil mensual (peso y altura)", () => {
     await assertSucceeds(getDoc(doc(db(STAFF), "medicionesMes", "plantel_2026-12")));
     await assertSucceeds(getDoc(doc(db(STAFF), "medicionesMes", "plantel_2026-10"))); // no existe
     await assertFails(getDoc(doc(db(JUG), "medicionesMes", "plantel_2026-12")));
+  });
+});
+
+describe("manager y asistente táctico", () => {
+  const sembrar = (ruta, data) => env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), ...ruta), data));
+  const lesion = { jugadorId: "11111111", divisionId: "plantel", temporada: "2026", fecha: "2026-11-20", contexto: "partido",
+    zona: "Rodilla", lado: "izq", tipo: null, estado: "activa", fechaAlta: null, diasBaja: null, comentario: null,
+    origen: "staff", creadaPor: MAN.uid };
+
+  test("el admin autoriza manager y AT solo con divisiones", async () => {
+    const a = db(ADMIN);
+    await assertSucceeds(setDoc(doc(a, "autorizaciones", "m@ejemplo.com"), { email: "m@ejemplo.com", nombre: "M", rol: "manager", divisiones: ["m19"] }));
+    await assertSucceeds(setDoc(doc(a, "autorizaciones", "t@ejemplo.com"), { email: "t@ejemplo.com", nombre: "T", rol: "at", divisiones: ["m19"] }));
+    await assertFails(setDoc(doc(a, "autorizaciones", "x@ejemplo.com"), { email: "x@ejemplo.com", nombre: "X", rol: "at" }));
+    await assertFails(setDoc(doc(a, "autorizaciones", "y@ejemplo.com"), { email: "y@ejemplo.com", nombre: "Y", rol: "manager", divisiones: [] }));
+  });
+
+  test("manager: como el staff (lista, lesiones, contacto), pero sin notas médicas", async () => {
+    const m = db(MAN);
+    await assertSucceeds(getDoc(doc(m, "jugadores", "11111111", "privado", "datos")));
+    await assertFails(getDoc(doc(m, "jugadores", "22222222")));
+    await assertSucceeds(setDoc(doc(m, "lesiones", "l1"), lesion));
+    await sembrar(["lesiones", "l1", "privado", "notas"], { divisionId: "plantel", texto: "Nota" });
+    await assertFails(getDoc(doc(m, "lesiones", "l1", "privado", "notas")));
+    await assertFails(setDoc(doc(m, "lesiones", "l1", "privado", "notas"), { divisionId: "plantel", texto: "x" }));
+    await assertSucceeds(getDoc(doc(db(STAFF), "lesiones", "l1", "privado", "notas")));
+  });
+
+  test("AT: consulta jugadores, asistencia, partidos y lesiones de su división; no carga ni ve datos sensibles", async () => {
+    const t = db(AT);
+    await sembrar(["lesiones", "l1"], lesion);
+    await sembrar(["lesiones", "l1", "privado", "notas"], { divisionId: "plantel", texto: "Nota" });
+    await sembrar(["partidos", "p1"], { divisionId: "plantel", rival: "Rival" });
+    await sembrar(["sesiones", "plantel_2026-11-20_19-00"], { divisionId: "plantel", fecha: "2026-11-20" });
+    await sembrar(["presentismoTotales", "2026_plantel"], { divisionId: "plantel", temporada: "2026", jugadores: {} });
+    await assertSucceeds(getDoc(doc(t, "jugadores", "11111111")));
+    await assertFails(getDoc(doc(t, "jugadores", "22222222")));
+    await assertFails(getDoc(doc(t, "jugadores", "11111111", "privado", "datos")));
+    await assertFails(getDoc(doc(t, "jugadores", "11111111", "mediciones", "2026-12")));
+    await assertSucceeds(getDoc(doc(t, "lesiones", "l1")));
+    await assertFails(getDoc(doc(t, "lesiones", "l1", "privado", "notas")));
+    await assertSucceeds(getDoc(doc(t, "partidos", "p1")));
+    await assertSucceeds(getDoc(doc(t, "sesiones", "plantel_2026-11-20_19-00")));
+    await assertSucceeds(getDoc(doc(t, "presentismoTotales", "2026_plantel")));
+    await assertFails(setDoc(doc(t, "partidos", "p2"), { divisionId: "plantel", rival: "X" }));
+    await assertFails(setDoc(doc(t, "lesiones", "l2"), { ...lesion, creadaPor: AT.uid }));
+    await assertFails(updateDoc(doc(t, "jugadores", "11111111"), { equipoActual: null }));
+    await assertFails(getDocs(collection(t, "tests")));
   });
 });

@@ -8,7 +8,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { getClientAuth, getDb } from "@/lib/firebase/client";
 import { ADMINS_SEMILLA } from "@/lib/admins";
 import { nombreDivision } from "@/lib/estructura";
-import { NOMBRE_ROL, type Perfil } from "@/lib/types";
+import { NOMBRE_ROL, type Perfil, porDivision } from "@/lib/types";
 
 // perfil:
 //  - "cargando": leyendo users/{uid}
@@ -160,7 +160,7 @@ function CartelVerComo({ v, onSalir }: { v: VerComo; onSalir: () => void }) {
   const detalle =
     v.rol === "jugador"
       ? (v.jugadorNombre ?? v.jugadorId)
-      : v.rol === "staff"
+      : porDivision(v.rol)
         ? (v.divisiones ?? []).map(nombreDivision).join(", ")
         : "todas las divisiones";
   return (

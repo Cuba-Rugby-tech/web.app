@@ -1,7 +1,7 @@
 // Utilidades puras de gestión de usuarios (testeables sin Firebase).
-import type { Rol } from "./types";
+import { porDivision, type Rol } from "./types.ts";
 
-export type RolAutorizable = "staff" | "medico" | "preparador" | "coordinacion";
+export type RolAutorizable = "staff" | "manager" | "at" | "medico" | "preparador" | "coordinacion";
 
 export interface PersonaDirectorio {
   nombre: string;
@@ -61,12 +61,12 @@ export function armarAutorizacion(
   rol: RolAutorizable,
   divisiones: string[],
 ): Autorizacion | { error: string } {
-  if (rol === "staff" && divisiones.length === 0) return { error: "Elegí al menos una división para el staff." };
+  if (porDivision(rol) && divisiones.length === 0) return { error: "Elegí al menos una división." };
   return {
     email: persona.email.toLowerCase(),
     nombre: persona.nombre,
     rol,
-    ...(rol === "staff" ? { divisiones: [...divisiones].sort() } : {}),
+    ...(porDivision(rol) ? { divisiones: [...divisiones].sort() } : {}),
   };
 }
 
@@ -76,7 +76,7 @@ export function pendientes(autorizaciones: Autorizacion[], usuarios: UsuarioList
   return autorizaciones.filter((a) => !conCuenta.has(a.email.toLowerCase()));
 }
 
-const ORDEN_ROL: Record<Rol, number> = { admin: 0, coordinacion: 1, medico: 2, preparador: 3, staff: 4, jugador: 5 };
+const ORDEN_ROL: Record<Rol, number> = { admin: 0, coordinacion: 1, medico: 2, preparador: 3, manager: 4, staff: 5, at: 6, jugador: 7 };
 
 export function ordenarUsuarios(usuarios: UsuarioListado[]): UsuarioListado[] {
   return [...usuarios].sort(

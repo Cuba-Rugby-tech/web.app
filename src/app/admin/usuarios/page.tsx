@@ -20,7 +20,7 @@ import { useConfirmar } from "@/components/ui/Confirmacion";
 import { BuscadorDirectorio } from "@/components/usuarios/BuscadorDirectorio";
 import { DIVISIONES, RAMAS } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
-import { NOMBRE_ROL, type Rol } from "@/lib/types";
+import { NOMBRE_ROL, porDivision, type Rol } from "@/lib/types";
 import {
   armarAutorizacion,
   ordenarUsuarios,
@@ -33,7 +33,7 @@ import {
 
 // ⚠️ Regla de oro: autorizar a alguien NO le envía ningún aviso. El admin le avisa por su cuenta.
 
-const ROLES_ASIGNABLES: RolAutorizable[] = ["staff", "medico", "preparador", "coordinacion"];
+const ROLES_ASIGNABLES: RolAutorizable[] = ["staff", "manager", "at", "medico", "preparador", "coordinacion"];
 
 function SelectorDivisiones({ valor, onChange }: { valor: string[]; onChange: (v: string[]) => void }) {
   return (
@@ -78,13 +78,13 @@ function FilaUsuario({
   const modificado = rol !== u.rol || JSON.stringify([...divisiones].sort()) !== JSON.stringify([...(u.divisiones ?? [])].sort());
 
   async function guardar() {
-    if (rol === "staff" && divisiones.length === 0) return setError("Elegí al menos una división.");
+    if (porDivision(rol) && divisiones.length === 0) return setError("Elegí al menos una división.");
     setGuardando(true);
     setError(null);
     try {
       await updateDoc(doc(getDb(), "users", u.uid), {
         rol,
-        divisiones: rol === "staff" ? [...divisiones].sort() : deleteField(),
+        divisiones: porDivision(rol) ? [...divisiones].sort() : deleteField(),
       });
       onCambio();
     } catch (e) {
@@ -170,7 +170,7 @@ function FilaUsuario({
                 Quitar acceso
               </button>
             </div>
-            {rol === "staff" && <SelectorDivisiones valor={divisiones} onChange={setDivisiones} />}
+            {porDivision(rol) && <SelectorDivisiones valor={divisiones} onChange={setDivisiones} />}
           </div>
         )}
       </div>
@@ -265,7 +265,7 @@ export default function UsuariosPage() {
           <>
             {/* Autorizar */}
             <section className="mt-6 rounded-2xl border border-borde p-5 bg-superficie">
-              <h2 className="font-semibold text-texto">Autorizar staff, médico, preparador físico o coordinación</h2>
+              <h2 className="font-semibold text-texto">Autorizar staff, médico, preparador físico o Capitanía</h2>
               <p className="mt-1 text-sm text-tenue">
                 Buscá a la persona en el directorio de Google del club. No se le envía ningún aviso.
               </p>
@@ -298,7 +298,7 @@ export default function UsuariosPage() {
                       </p>
                     ) : (
                       <>
-                        <div className="flex gap-4">
+                        <div className="flex flex-wrap gap-x-4 gap-y-2">
                           {ROLES_ASIGNABLES.map((r) => (
                             <label key={r} className="flex items-center gap-2 text-sm">
                               <input type="radio" checked={rolNuevo === r} onChange={() => setRolNuevo(r)} />
@@ -306,7 +306,7 @@ export default function UsuariosPage() {
                             </label>
                           ))}
                         </div>
-                        {rolNuevo === "staff" && (
+                        {porDivision(rolNuevo) && (
                           <div>
                             <p className="mb-2 text-sm text-suave">Divisiones a cargo</p>
                             <SelectorDivisiones valor={divisionesNuevas} onChange={setDivisionesNuevas} />
@@ -362,7 +362,7 @@ export default function UsuariosPage() {
                   aria-label="Filtrar por rol"
                 >
                   <option value="">Todos los roles</option>
-                  {(["admin", "coordinacion", "medico", "preparador", "staff", "jugador"] as Rol[]).map((r) => (
+                  {(["admin", "coordinacion", "medico", "preparador", "manager", "staff", "at", "jugador"] as Rol[]).map((r) => (
                     <option key={r} value={r}>
                       {NOMBRE_ROL[r]}
                     </option>

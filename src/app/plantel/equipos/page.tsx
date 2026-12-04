@@ -13,7 +13,7 @@ import { agruparPorEquipo, registrarCambio, resumenPuestos, SIN_EQUIPO } from "@
 import { DIVISIONES, RAMAS, TEMPORADA_ACTUAL } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { filtrarJugadores, PRIMERA_LINEA, textoPuesto } from "@/lib/plantel";
-import type { Jugador } from "@/lib/types";
+import { esStaff, type Jugador } from "@/lib/types";
 
 const MAX_POR_LOTE = 100;
 const TIPO_ARRASTRE = "application/x-cuba-jugador";
@@ -31,7 +31,7 @@ export default function EquiposPage() {
         ? []
         : perfil.rol === "admin" || perfil.rol === "coordinacion"
           ? DIVISIONES
-          : perfil.rol === "staff"
+          : esStaff(perfil.rol)
             ? DIVISIONES.filter((d) => (perfil.divisiones ?? []).includes(d.id))
             : [],
     [perfil],
@@ -330,7 +330,7 @@ export default function EquiposPage() {
           <p className="mt-6 text-tenue">Cargando…</p>
         ) : !puedeEditar ? (
           <p className="mt-6 rounded-xl bg-amber-400/10 p-4 text-amber-200">
-            Los equipos los arman admins, coordinación y el staff de cada división.{" "}
+            Los equipos los arman admins, Capitanía y el staff de cada división.{" "}
             <Link href="/cuenta/" className="underline">Ir a Mi cuenta</Link>
           </p>
         ) : !jugadores ? (
@@ -400,7 +400,7 @@ export default function EquiposPage() {
                     Crealos en Divisiones
                   </Link>
                 ) : (
-                  "Pedile a coordinación que los cree."
+                  "Pedile a Capitanía que los cree."
                 )}
               </p>
             )}

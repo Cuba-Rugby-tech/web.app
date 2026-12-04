@@ -57,6 +57,7 @@ export function FormLesion({
   modo,
   lesion,
   notasIniciales = "",
+  sinNotas = false,
   zonaInicial,
   contextoInicial,
   onGuardar,
@@ -67,6 +68,7 @@ export function FormLesion({
   modo: "jugador" | "staff";
   lesion?: Lesion;
   notasIniciales?: string;
+  sinNotas?: boolean; // el manager no ve las notas médicas
   zonaInicial?: string;
   contextoInicial?: Contexto;
   onGuardar: (datos: DatosLesion, notas: string) => Promise<void>;
@@ -260,7 +262,7 @@ export function FormLesion({
         />
       </div>
 
-      {staff && (
+      {staff && !sinNotas && (
         <div className="mt-4">
           <label className="text-sm font-semibold text-texto" htmlFor="notas-lesion">
             Notas médicas <span className="font-normal text-tenue">(no las ve el jugador)</span>

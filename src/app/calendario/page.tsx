@@ -16,6 +16,7 @@ import { deFecha, entrenamientosDeFecha, esLibre, MAX_MOTIVO, semanasDelMes, val
 import { DIVISIONES, nombreDivision } from "@/lib/estructura";
 import { cargaPartidos, resultado, type Partido } from "@/lib/partidos";
 import { fechaLocal } from "@/lib/presentismo";
+import { porDivision } from "@/lib/types";
 
 // Calendario por división: entrenamientos (de los horarios), partidos y días libres.
 // Marcan días libres el staff (sus divisiones), coordinación y admin (varias divisiones a la vez).
@@ -32,10 +33,11 @@ const textoFecha = (f: string) => {
 export default function CalendarioPage() {
   const sesion = useAuth();
   const perfil = sesion.estado === "conSesion" && sesion.perfil !== "cargando" ? sesion.perfil : null;
-  const puede = cargaPartidos(perfil); // admin, coordinación y staff
+  const carga = cargaPartidos(perfil); // admin, Capitanía, staff y manager
+  const puede = carga || perfil?.rol === "at"; // el asistente táctico solo consulta
   const todas = perfil?.rol === "admin" || perfil?.rol === "coordinacion";
   const misDivisiones = useMemo(
-    () => (perfil?.rol === "staff" ? DIVISIONES.filter((d) => perfil.divisiones?.includes(d.id)) : DIVISIONES),
+    () => (porDivision(perfil?.rol) ? DIVISIONES.filter((d) => perfil.divisiones?.includes(d.id)) : DIVISIONES),
     [perfil],
   );
   const { divisiones, recargar } = useDivisiones(puede);
@@ -120,7 +122,7 @@ export default function CalendarioPage() {
           <p className="mt-6 text-tenue">Cargando…</p>
         ) : !puede ? (
           <p className="mt-6 rounded-xl bg-amber-400/10 p-4 text-amber-200">
-            Esta sección es para el staff, coordinación y admins.{" "}
+            Esta sección es para el staff, Capitanía y admins.{" "}
             <Link href="/cuenta/" className="underline">
               Ir a Mi cuenta
             </Link>
@@ -215,7 +217,7 @@ export default function CalendarioPage() {
                     </li>
                   ))}
                 </ul>
-                <p className="mt-2 text-xs text-tenue sm:hidden">Tocá un día para marcarlo como día libre.</p>
+                {carga && <p className="mt-2 text-xs text-tenue sm:hidden">Tocá un día para marcarlo como día libre.</p>}
               </>
             )}
           </>
@@ -227,6 +229,7 @@ export default function CalendarioPage() {
           key={`${div}-${dia}`}
           fecha={dia}
           divisionId={div}
+          soloLectura={!carga}
           motivo={esLibre(libres, dia) ? (libres[dia] ?? "") : null}
           otras={todas ? misDivisiones.filter((d) => d.id !== div && !esLibre(divisiones[d.id]?.diasLibres, dia)) : []}
           contenido={
@@ -263,6 +266,7 @@ export default function CalendarioPage() {
 function PanelDia({
   fecha,
   divisionId,
+  soloLectura,
   motivo,
   otras,
   contenido,
@@ -273,6 +277,7 @@ function PanelDia({
 }: {
   fecha: string;
   divisionId: string;
+  soloLectura: boolean; // asistente táctico: ve, no marca días libres
   motivo: string | null; // null = no es día libre
   otras: { id: string; nombre: string }[]; // otras divisiones (coordinación / admin)
   contenido: React.ReactNode;
@@ -332,7 +337,9 @@ function PanelDia({
         })}
 
         <div className="mt-6 border-t border-borde pt-4">
-          {motivo !== null ? (
+          {soloLectura ? (
+            motivo !== null && <p className="text-sm text-suave">🌴 Es día libre{motivo ? `: ${motivo}` : ""}.</p>
+          ) : motivo !== null ? (
             <>
               <p className="text-sm text-suave">
                 🌴 Es día libre{motivo ? `: ${motivo}` : ""}. No cuenta como lista pendiente y no se puede dar el presente por QR.

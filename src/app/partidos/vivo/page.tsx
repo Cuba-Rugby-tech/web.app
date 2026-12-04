@@ -49,7 +49,7 @@ import {
 } from "@/lib/partidos";
 import { fechaLocal } from "@/lib/presentismo";
 import { coincideJugador, textoPuesto } from "@/lib/plantel";
-import type { Jugador, Perfil } from "@/lib/types";
+import { esStaff, type Jugador, type Perfil } from "@/lib/types";
 
 // Día de partido · PR A: convocatoria y formación (camisetas 1–15 y banco 16–23).
 // Lo que se arma acá es la planilla del partido. Varias personas pueden editar a la vez (tiempo real).
@@ -253,7 +253,7 @@ export default function DiaDePartidoPage() {
         </Link>
         {!puede && perfil ? (
           <p className="mt-6 rounded-xl bg-amber-400/10 p-4 text-amber-200">
-            Esta sección es para el staff, coordinación y admins.
+            Esta sección es para el staff, Capitanía y admins.
           </p>
         ) : id === null && perfil ? (
           <ElegirPartido perfil={perfil} nombreEquipo={nombreEquipo} />
@@ -523,7 +523,7 @@ function ElegirPartido({
   const [partidos, setPartidos] = useState<Partido[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const divisiones =
-    perfil.rol === "staff"
+    esStaff(perfil.rol)
       ? (perfil.divisiones ?? [])
       : DIVISIONES.map((d) => d.id);
   const clave = divisiones.join(",");

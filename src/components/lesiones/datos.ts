@@ -19,7 +19,7 @@ import {
 import { TEMPORADA_ACTUAL } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { diasDeBaja, type Contexto, type EstadoLesion, type Lado, type Lesion, type TipoLesion } from "@/lib/lesiones";
-import type { Perfil } from "@/lib/types";
+import { porDivision, type Perfil } from "@/lib/types";
 
 // ⚠️ Regla de oro: registrar o revisar una lesión no le envía nada a nadie.
 
@@ -27,7 +27,7 @@ const col = () => collection(getDb(), "lesiones");
 
 // Filtro que exigen las reglas según el rol (el staff solo ve sus divisiones)
 function alcance(perfil: Perfil): QueryConstraint[] {
-  if (perfil.rol === "staff") return [where("divisionId", "in", perfil.divisiones?.length ? perfil.divisiones : ["-"])];
+  if (porDivision(perfil.rol)) return [where("divisionId", "in", perfil.divisiones?.length ? perfil.divisiones : ["-"])];
   if (perfil.rol === "jugador") return [where("jugadorId", "==", perfil.jugadorId ?? "-")];
   return [];
 }

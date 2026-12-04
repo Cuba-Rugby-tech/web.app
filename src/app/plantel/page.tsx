@@ -16,7 +16,7 @@ import { disponibilidadDe, ESTADOS_DISPONIBILIDAD, ORDEN_DISPONIBILIDAD, type Es
 import { gestionaLesiones, type Lesion } from "@/lib/lesiones";
 import { fechaLocal } from "@/lib/presentismo";
 import { contarPorDivision, edad, filtrarJugadores, PRIMERA_LINEA, textoPuesto } from "@/lib/plantel";
-import type { Jugador } from "@/lib/types";
+import { porDivision, type Jugador } from "@/lib/types";
 
 const PUESTOS = [
   ...Array.from({ length: 15 }, (_, i) => ({ valor: String(i + 1), texto: String(i + 1) })),
@@ -26,7 +26,7 @@ const PUESTOS = [
 export default function PlantelPage() {
   const sesion = useAuth();
   const perfil = sesion.estado === "conSesion" && sesion.perfil !== "cargando" ? sesion.perfil : null;
-  const puedeVer = perfil && ["admin", "coordinacion", "medico", "preparador", "staff"].includes(perfil.rol);
+  const puedeVer = perfil && ["admin", "coordinacion", "medico", "preparador", "staff", "manager", "at"].includes(perfil.rol);
 
   const [jugadores, setJugadores] = useState<Jugador[] | null>(null);
   const [error, setError] = useState(false);
@@ -36,7 +36,7 @@ export default function PlantelPage() {
   const [texto, setTexto] = useState("");
   const [estado, setEstado] = useState<EstadoDisponibilidad | "">("");
   const [lesiones, setLesiones] = useState<Lesion[] | null>(null);
-  const veDisponibilidad = gestionaLesiones(perfil);
+  const veDisponibilidad = gestionaLesiones(perfil) || perfil?.rol === "at";
   const [seleccionado, setSeleccionado] = useState<Jugador | null>(null);
   const cerrarFicha = useCallback(() => setSeleccionado(null), []);
   const { deDivision, nombreEquipo: nombreDeEquipo } = useEquipos(!!puedeVer);
@@ -50,7 +50,7 @@ export default function PlantelPage() {
     const col = collection(getDb(), "jugadores");
     // Staff: solo sus divisiones (las reglas lo exigen en la consulta)
     const q =
-      perfil.rol === "staff"
+      porDivision(perfil.rol)
         ? query(col, where("divisionActual", "in", perfil.divisiones?.length ? perfil.divisiones : ["-"]))
         : query(col);
     getDocs(q)
@@ -67,7 +67,7 @@ export default function PlantelPage() {
   // Lesiones abiertas para el semáforo de disponibilidad (solo quienes gestionan lesiones)
   useEffect(() => {
     if (!perfil || !veDisponibilidad) return;
-    const ids = perfil.rol === "staff" ? (perfil.divisiones ?? []) : DIVISIONES.map((d) => d.id);
+    const ids = porDivision(perfil.rol) ? (perfil.divisiones ?? []) : DIVISIONES.map((d) => d.id);
     leerLesionesAbiertas(ids)
       .then(setLesiones)
       .catch(() => setLesiones([]));
@@ -105,7 +105,7 @@ export default function PlantelPage() {
           <p className="mt-6 text-tenue">Cargando…</p>
         ) : !puedeVer ? (
           <p className="mt-6 rounded-xl bg-amber-400/10 p-4 text-amber-200">
-            La lista de jugadores es para staff, médicos, preparadores físicos, coordinación y admins.{" "}
+            La lista de jugadores es para staff, médicos, preparadores físicos, Capitanía y admins.{" "}
             <Link href="/cuenta/" className="underline">
               Ir a Mi cuenta
             </Link>

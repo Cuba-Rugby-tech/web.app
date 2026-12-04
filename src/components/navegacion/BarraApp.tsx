@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 
 import { salir } from "@/components/auth/acciones";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { NOMBRE_ROL, type Perfil } from "@/lib/types";
+import { NOMBRE_ROL, type Perfil, esStaff } from "@/lib/types";
 import { cargaMediciones } from "@/lib/mediciones";
 
 // Navegación de las pantallas internas:
@@ -29,21 +29,24 @@ interface Seccion {
   items: Item[];
 }
 
-const esStaffOMas = (p: Perfil | null) => p?.rol === "admin" || p?.rol === "coordinacion" || p?.rol === "staff";
+const esStaffOMas = (p: Perfil | null) => p?.rol === "admin" || p?.rol === "coordinacion" || esStaff(p?.rol);
+// Asistente táctico: consulta jugadores, calendario y partidos de sus divisiones
+const esAT = (p: Perfil | null) => p?.rol === "at";
+const staffOAT = (p: Perfil | null) => esStaffOMas(p) || esAT(p);
 const esAdminOCoord = (p: Perfil | null) => p?.rol === "admin" || p?.rol === "coordinacion";
 const esAdmin = (p: Perfil | null) => p?.rol === "admin";
-const veJugadores = (p: Perfil | null) => esStaffOMas(p) || p?.rol === "medico" || p?.rol === "preparador";
+const veJugadores = (p: Perfil | null) => staffOAT(p) || p?.rol === "medico" || p?.rol === "preparador";
 const veLesiones = (p: Perfil | null) => esStaffOMas(p) || p?.rol === "medico";
 const veTests = (p: Perfil | null) => esStaffOMas(p) || p?.rol === "preparador";
 const armaEquipos = (p: Perfil | null) =>
-  esAdminOCoord(p) || (p?.rol === "staff" && (p.divisiones ?? []).length > 0);
+  esAdminOCoord(p) || (esStaff(p?.rol) && (p.divisiones ?? []).length > 0);
 
 const SECCIONES: Seccion[] = [
   {
     titulo: "General",
     items: [
       { href: "/", texto: "Inicio", icono: "inicio", visible: (p) => !!p },
-      { href: "/calendario/", texto: "Calendario", icono: "calendario", visible: esStaffOMas },
+      { href: "/calendario/", texto: "Calendario", icono: "calendario", visible: staffOAT },
     ],
   },
   {
@@ -71,7 +74,7 @@ const SECCIONES: Seccion[] = [
   {
     titulo: "Estadística",
     items: [
-      { href: "/partidos/", texto: "Partidos", icono: "partidos", visible: esStaffOMas },
+      { href: "/partidos/", texto: "Partidos", icono: "partidos", visible: staffOAT },
       { href: "/partidos/vivo/", texto: "Día de partido", icono: "partidos", visible: esStaffOMas },
       { texto: "GPS", icono: "gps", visible: esStaffOMas },
     ],

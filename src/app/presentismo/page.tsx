@@ -12,6 +12,7 @@ import { DIVISIONES, nombreDivision, RAMAS } from "@/lib/estructura";
 import { esLibre } from "@/lib/calendario";
 import { entrenamientosDelDia, LUGARES, nombreDia, diaISO, type Horario } from "@/lib/horarios";
 import { fechaLocal, idSesion } from "@/lib/presentismo";
+import { esStaff } from "@/lib/types";
 
 interface Programado extends Horario {
   divisionId: string;
@@ -30,7 +31,7 @@ export default function PresentismoPage() {
         ? []
         : perfil.rol === "admin" || perfil.rol === "coordinacion"
           ? DIVISIONES.map((d) => d.id)
-          : perfil.rol === "staff"
+          : esStaff(perfil.rol)
             ? (perfil.divisiones ?? [])
             : [],
     [perfil],
@@ -113,7 +114,7 @@ export default function PresentismoPage() {
           <p className="mt-6 text-tenue">Cargando…</p>
         ) : !puede ? (
           <p className="mt-6 rounded-xl bg-amber-400/10 p-4 text-amber-200">
-            Toman lista el staff de cada división, coordinación y admins.{" "}
+            Toman lista el staff de cada división, Capitanía y admins.{" "}
             <Link href="/cuenta/" className="underline">
               Ir a Mi cuenta
             </Link>

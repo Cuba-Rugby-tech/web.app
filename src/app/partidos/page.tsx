@@ -18,7 +18,7 @@ import { getDb } from "@/lib/firebase/client";
 import { disponibilidadDe, type EstadoDisponibilidad } from "@/lib/disponibilidad";
 import { cargaPartidos, claveEquipo, resumenPorEquipo, type Partido } from "@/lib/partidos";
 import { fechaLocal } from "@/lib/presentismo";
-import type { Jugador } from "@/lib/types";
+import { porDivision, type Jugador } from "@/lib/types";
 
 // Partidos: fixture, resultados y planilla por equipo. Cargan el staff de la división, coordinación y admin.
 // Regla de oro: no se envía nada a los jugadores.
@@ -33,9 +33,10 @@ export default function PartidosPage() {
   const sesion = useAuth();
   const perfil = sesion.estado === "conSesion" && sesion.perfil !== "cargando" ? sesion.perfil : null;
   const uid = sesion.estado === "conSesion" ? sesion.user.uid : "";
-  const puede = cargaPartidos(perfil);
+  const carga = cargaPartidos(perfil); // admin, Capitanía, staff y manager
+  const puede = carga || perfil?.rol === "at"; // el asistente táctico solo consulta
   const misDivisiones = useMemo(
-    () => (perfil?.rol === "staff" ? DIVISIONES.filter((d) => perfil.divisiones?.includes(d.id)) : DIVISIONES),
+    () => (porDivision(perfil?.rol) ? DIVISIONES.filter((d) => perfil.divisiones?.includes(d.id)) : DIVISIONES),
     [perfil],
   );
   const { deDivision, nombreEquipo } = useEquipos(puede);
@@ -90,9 +91,9 @@ export default function PartidosPage() {
   useEffect(() => {
     if (!pedido || !datos) return;
     const p = datos.partidos.find((x) => x.id === pedido);
-    if (p) setAbierto(p);
+    if (p && carga) setAbierto(p);
     setPedido(null);
-  }, [pedido, datos]);
+  }, [pedido, datos, carga]);
 
   const visibles = (datos?.partidos ?? []).filter((p) => !equipo || claveEquipo(p) === equipo);
   const proximos = visibles.filter((p) => p.estado === "programado" && p.fecha >= hoy).sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora));
@@ -110,7 +111,7 @@ export default function PartidosPage() {
             <h1 className="titulo text-4xl text-texto">Partidos</h1>
             {div && <p className="etiqueta mt-1 text-acento">{nombreDivision(div)} · Temporada {TEMPORADA_ACTUAL}</p>}
           </div>
-          {puede && datos && (
+          {carga && datos && (
             <button onClick={() => setAbierto("nuevo")} className="etiqueta corte-angulo bg-acento px-5 py-2.5 text-fondo hover:bg-acento/90">
               + Nuevo partido
             </button>
@@ -121,7 +122,7 @@ export default function PartidosPage() {
           <p className="mt-6 text-tenue">Cargando…</p>
         ) : !puede ? (
           <p className="mt-6 rounded-xl bg-amber-400/10 p-4 text-amber-200">
-            Esta sección es para el staff, coordinación y admins.{" "}
+            Esta sección es para el staff, Capitanía y admins.{" "}
             <Link href="/cuenta/" className="underline">
               Ir a Mi cuenta
             </Link>
@@ -197,7 +198,7 @@ export default function PartidosPage() {
                   <ul className="mt-2 rounded-2xl border border-borde bg-superficie px-4">
                     {proximos.map((p) => (
                       <li key={p.id} className="border-t border-borde first:border-t-0">
-                        <ItemPartido p={p} equipo={!equipo && equipos.length ? nombreEquipo(p.equipoId) : undefined} onClick={() => setAbierto(p)} />
+                        <ItemPartido p={p} equipo={!equipo && equipos.length ? nombreEquipo(p.equipoId) : undefined} onClick={carga ? () => setAbierto(p) : undefined} />
                       </li>
                     ))}
                   </ul>
@@ -210,7 +211,7 @@ export default function PartidosPage() {
                   <ul className="mt-2 rounded-2xl border border-borde bg-superficie px-4">
                     {pasados.map((p) => (
                       <li key={p.id} className="border-t border-borde first:border-t-0">
-                        <ItemPartido p={p} equipo={!equipo && equipos.length ? nombreEquipo(p.equipoId) : undefined} onClick={() => setAbierto(p)} />
+                        <ItemPartido p={p} equipo={!equipo && equipos.length ? nombreEquipo(p.equipoId) : undefined} onClick={carga ? () => setAbierto(p) : undefined} />
                       </li>
                     ))}
                   </ul>

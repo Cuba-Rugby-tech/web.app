@@ -90,6 +90,7 @@ export function Tablero({ perfil, divisiones }: { perfil: Perfil; divisiones: st
   const cerrar = useCallback(() => setDetalle(null), []);
   const conDivision = divisiones.length > 1;
   const clave = divisiones.join(",");
+  const esAT = perfil.rol === "at"; // asistente táctico: solo consulta asistencia, disponibilidad y partidos
 
   function abrir(titulo: string, filas: FilaDetalle[], subtitulo?: string) {
     setDetalle({ titulo, filas, subtitulo });
@@ -357,12 +358,12 @@ export function Tablero({ perfil, divisiones }: { perfil: Perfil; divisiones: st
                       <span className="text-texto">
                         {nombreDivision(p.divisionId)} · {diaDe(p.fecha)} {fechaCorta(p.fecha)} · {p.hora} · {p.lugar}
                       </span>
-                      <Link
+                      {!esAT && <Link
                         href={`/presentismo/?fecha=${p.fecha}`}
                         className="etiqueta corte-angulo shrink-0 bg-acento px-3 py-1.5 text-xs text-fondo hover:bg-acento/90"
                       >
                         Tomar lista
-                      </Link>
+                      </Link>}
                     </li>
                   ))}
                 </ul>
@@ -378,24 +379,32 @@ export function Tablero({ perfil, divisiones }: { perfil: Perfil; divisiones: st
           <PanelDisponibilidad divisiones={divisiones} />
 
           {/* Lesiones */}
-          <h2 className="etiqueta mt-8 text-tenue">Lesiones</h2>
-          <PanelLesiones perfil={perfil} divisiones={divisiones} />
+          {!esAT && (
+            <>
+              <h2 className="etiqueta mt-8 text-tenue">Lesiones</h2>
+              <PanelLesiones perfil={perfil} divisiones={divisiones} />
+            </>
+          )}
 
           {/* Partidos */}
           <h2 className="etiqueta mt-8 text-tenue">Partidos</h2>
           <PanelPartidos divisiones={divisiones} />
 
-          {/* Tests físicos */}
-          <h2 className="etiqueta mt-8 text-tenue">Tests físicos</h2>
-          <PanelTests divisiones={divisiones} />
+          {!esAT && (
+            <>
+              {/* Tests físicos */}
+              <h2 className="etiqueta mt-8 text-tenue">Tests físicos</h2>
+              <PanelTests divisiones={divisiones} />
 
-          {/* Gimnasio */}
-          <h2 className="etiqueta mt-8 text-tenue">Gimnasio</h2>
-          <PanelGimnasio divisiones={divisiones} />
+              {/* Gimnasio */}
+              <h2 className="etiqueta mt-8 text-tenue">Gimnasio</h2>
+              <PanelGimnasio divisiones={divisiones} />
 
-          {/* Peso y altura (perfil mensual) */}
-          <h2 className="etiqueta mt-8 text-tenue">Peso y altura</h2>
-          <PanelMediciones divisiones={divisiones} />
+              {/* Peso y altura (perfil mensual) */}
+              <h2 className="etiqueta mt-8 text-tenue">Peso y altura</h2>
+              <PanelMediciones divisiones={divisiones} />
+            </>
+          )}
 
           {/* Próximamente */}
           <h2 className="etiqueta mt-8 text-tenue">Próximamente</h2>

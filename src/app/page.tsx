@@ -13,6 +13,7 @@ import { PanelGimnasio } from "@/components/gimnasio/PanelGimnasio";
 import { PanelMediciones } from "@/components/mediciones/PanelMediciones";
 import { BarraApp } from "@/components/navegacion/BarraApp";
 import { DIVISIONES } from "@/lib/estructura";
+import { porDivision } from "@/lib/types";
 
 // Sin sesión: portada pública. Con sesión: Inicio con el resumen de lo que cada uno puede ver
 // (admin y coordinación: todas las divisiones; staff: las suyas; jugador: acceso a dar el presente).
@@ -25,7 +26,7 @@ export default function Inicio() {
   const divisiones =
     perfil?.rol === "admin" || perfil?.rol === "coordinacion"
       ? DIVISIONES.map((d) => d.id)
-      : perfil?.rol === "staff"
+      : porDivision(perfil?.rol)
         ? (perfil.divisiones ?? [])
         : [];
 

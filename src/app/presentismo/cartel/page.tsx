@@ -46,7 +46,7 @@ export default function CartelPage() {
 
         {!puede ? (
           <p className="mt-6 rounded-xl bg-amber-400/10 p-4 text-amber-200 print:hidden">
-            {sesion.estado === "cargando" || perfil === null ? "Cargando…" : "Esta página es para admins y coordinación."}
+            {sesion.estado === "cargando" || perfil === null ? "Cargando…" : "Esta página es para admins y Capitanía."}
           </p>
         ) : (
           <>

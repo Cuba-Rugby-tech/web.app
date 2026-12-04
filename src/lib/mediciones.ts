@@ -4,7 +4,7 @@
 
 export const cargaMediciones = (p: { rol: string } | null | undefined) =>
   !!p &&
-  ["admin", "coordinacion", "staff", "preparador", "medico"].includes(p.rol);
+  ["admin", "coordinacion", "staff", "manager", "preparador", "medico"].includes(p.rol);
 
 export const PESO_MIN = 30;
 export const PESO_MAX = 200;

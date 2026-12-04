@@ -44,7 +44,7 @@ import {
 import { fechaLocal } from "@/lib/presentismo";
 import { DIAS } from "@/lib/horarios";
 import { resumenTest, testPorId } from "@/lib/tests";
-import type { Jugador } from "@/lib/types";
+import { esStaff, type Jugador } from "@/lib/types";
 
 // Gimnasio · PR A: ejercicios y rutinas por división. PR B: sesiones (registro por jugador en /gimnasio/sesion/). Las arma el preparador físico (y coordinación / admin);
 // el staff de la división las consulta. Los jugadores no ven nada. Regla de oro: no se envía nada.
@@ -65,10 +65,10 @@ export default function GimnasioPage() {
       : null;
   const uid = sesion.estado === "conSesion" ? sesion.user.uid : "";
   const carga = cargaGimnasio(perfil);
-  const ve = carga || perfil?.rol === "staff";
+  const ve = carga || esStaff(perfil?.rol);
   const misDivisiones = useMemo(
     () =>
-      perfil?.rol === "staff"
+      esStaff(perfil?.rol)
         ? DIVISIONES.filter((d) => perfil.divisiones?.includes(d.id))
         : DIVISIONES,
     [perfil],
@@ -196,7 +196,7 @@ export default function GimnasioPage() {
           <p className="mt-6 text-tenue">Cargando…</p>
         ) : !ve ? (
           <p className="mt-6 rounded-xl bg-amber-400/10 p-4 text-amber-200">
-            Esta sección es para el preparador físico, el staff, coordinación y
+            Esta sección es para el preparador físico, el staff, Capitanía y
             admins.{" "}
             <Link href="/cuenta/" className="underline">
               Ir a Mi cuenta

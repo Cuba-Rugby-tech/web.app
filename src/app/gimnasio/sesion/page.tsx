@@ -45,7 +45,7 @@ import {
 import { coincideJugador } from "@/lib/plantel";
 import { resumenTest, testPorId } from "@/lib/tests";
 import type { AvisoGimnasio } from "@/lib/gimnasio";
-import type { Jugador } from "@/lib/types";
+import { esStaff, type Jugador } from "@/lib/types";
 
 // Gimnasio · PR B: registro de una sesión (división + fecha + rutina). El PF registra por jugador lo que hizo
 // (series × repeticiones × kg, completado con lo planificado) y el RPE de la sesión. Varias personas a la vez.
@@ -67,7 +67,7 @@ export default function SesionGimnasioPage() {
       : null;
   const uid = sesion.estado === "conSesion" ? sesion.user.uid : "";
   const carga = cargaGimnasio(perfil);
-  const ve = carga || perfil?.rol === "staff";
+  const ve = carga || esStaff(perfil?.rol);
 
   const [params, setParams] = useState<{
     division: string;
@@ -263,7 +263,7 @@ export default function SesionGimnasioPage() {
         </Link>
         {!ve && perfil ? (
           <p className="mt-6 rounded-xl bg-amber-400/10 p-4 text-amber-200">
-            Esta sección es para el preparador físico, el staff, coordinación y
+            Esta sección es para el preparador físico, el staff, Capitanía y
             admins.
           </p>
         ) : error && !rutina ? (

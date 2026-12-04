@@ -21,7 +21,7 @@ import { getDb } from "@/lib/firebase/client";
 import { gestionaLesiones } from "@/lib/lesiones";
 import { cargaPartidos } from "@/lib/partidos";
 import { edad, textoPuesto } from "@/lib/plantel";
-import type { Jugador } from "@/lib/types";
+import { esStaff, type Jugador } from "@/lib/types";
 
 interface Privado {
   email?: string;
@@ -94,7 +94,8 @@ export function FichaJugador({
         const [priv, meds, temps] = await Promise.all([
           // El preparador físico no ve los datos privados (contacto, obra social)
           getDoc(doc(db, "jugadores", jugador.id, "privado", "datos")).catch(() => null),
-          getDocs(collection(db, "jugadores", jugador.id, "mediciones")),
+          // El asistente táctico no ve peso y altura
+          getDocs(collection(db, "jugadores", jugador.id, "mediciones")).catch(() => ({ docs: [] })),
           getDocs(collection(db, "jugadores", jugador.id, "temporadas")),
         ]);
         const mediciones = meds.docs
@@ -128,6 +129,7 @@ export function FichaJugador({
   const sesion = useAuth();
   const perfil = sesion.estado === "conSesion" && sesion.perfil !== "cargando" ? sesion.perfil : null;
   const esAdmin = perfil?.rol === "admin";
+  const esAT = perfil?.rol === "at"; // asistente táctico: datos básicos, asistencia, partidos y disponibilidad
   const anios = edad(jugador.fechaNac);
   const p = detalle?.privado;
 
@@ -152,7 +154,7 @@ export function FichaJugador({
         </div>
 
         {/* Disponibilidad y apto médico (dato de salud) */}
-        {perfil && gestionaLesiones(perfil) && sesion.estado === "conSesion" && (
+        {perfil && (gestionaLesiones(perfil) || esAT) && sesion.estado === "conSesion" && (
           <EstadoDelJugador perfil={perfil} uid={sesion.user.uid} jugador={jugador} onApto={onApto} />
         )}
 
@@ -172,23 +174,23 @@ export function FichaJugador({
           </section>
         )}
 
-        {cargaPartidos(perfil) && (
+        {(cargaPartidos(perfil) || esAT) && (
           <section className="mt-6">
             <h3 className="border-b border-borde pb-1 text-sm font-semibold text-acento">Partidos de la temporada</h3>
             <PartidosDelJugador jugadorId={jugador.id} divisionId={jugador.divisionActual} />
           </section>
         )}
 
-        {perfil && perfil.rol !== "preparador" && <LesionesDelJugador perfil={perfil} jugadorId={jugador.id} />}
+        {perfil && perfil.rol !== "preparador" && !esAT && <LesionesDelJugador perfil={perfil} jugadorId={jugador.id} />}
 
-        {perfil && perfil.rol !== "medico" && (
+        {perfil && perfil.rol !== "medico" && !esAT && (
           <section className="mt-6">
             <h3 className="border-b border-borde pb-1 text-sm font-semibold text-acento">Tests físicos</h3>
             <TestsDelJugador jugadorId={jugador.id} divisionId={jugador.divisionActual} />
           </section>
         )}
 
-        {(cargaGimnasio(perfil) || perfil?.rol === "staff") && (
+        {(cargaGimnasio(perfil) || esStaff(perfil?.rol)) && (
           <section className="mt-6">
             <h3 className="border-b border-borde pb-1 text-sm font-semibold text-acento">Gimnasio</h3>
             <GimnasioDelJugador jugadorId={jugador.id} divisionId={jugador.divisionActual} />
@@ -200,7 +202,7 @@ export function FichaJugador({
 
         {detalle && (
           <>
-            {perfil?.rol !== "preparador" && (
+            {perfil?.rol !== "preparador" && !esAT && (
             <Seccion titulo="Contacto y salud">
               <Dato etiqueta="Email" valor={p?.email} />
               <Dato etiqueta="Celular" valor={p?.celular} />
@@ -216,10 +218,12 @@ export function FichaJugador({
             </Seccion>
             )}
 
-            <section className="mt-6">
-              <h3 className="border-b border-borde pb-1 text-sm font-semibold text-acento">Peso y altura</h3>
-              <PesoDelJugador mediciones={detalle.mediciones.map(aMedicionMes)} />
-            </section>
+            {!esAT && (
+              <section className="mt-6">
+                <h3 className="border-b border-borde pb-1 text-sm font-semibold text-acento">Peso y altura</h3>
+                <PesoDelJugador mediciones={detalle.mediciones.map(aMedicionMes)} />
+              </section>
+            )}
 
             <Seccion titulo="Historial">
               <Dato

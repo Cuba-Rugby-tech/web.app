@@ -41,7 +41,7 @@ import {
 } from "@/lib/mediciones";
 import { coincideJugador } from "@/lib/plantel";
 import { fechaLocal } from "@/lib/presentismo";
-import type { Jugador } from "@/lib/types";
+import { esStaff, type Jugador } from "@/lib/types";
 
 // Perfil mensual: peso y altura de cada jugador mes a mes. Cargan el staff de la división, PF, médico / kine,
 // coordinación y admin. Es dato de salud. Regla de oro: no se envía nada a los jugadores.
@@ -65,7 +65,7 @@ export default function MedicionesPage() {
   const puede = cargaMediciones(perfil);
   const misDivisiones = useMemo(
     () =>
-      perfil?.rol === "staff"
+      esStaff(perfil?.rol)
         ? DIVISIONES.filter((d) => perfil.divisiones?.includes(d.id))
         : DIVISIONES,
     [perfil],
@@ -169,7 +169,7 @@ export default function MedicionesPage() {
         ) : !puede ? (
           <p className="mt-6 rounded-xl bg-amber-400/10 p-4 text-amber-200">
             Esta sección es para el staff, preparador físico, médico / kine,
-            coordinación y admins.{" "}
+            Capitanía y admins.{" "}
             <Link href="/cuenta/" className="underline">
               Ir a Mi cuenta
             </Link>

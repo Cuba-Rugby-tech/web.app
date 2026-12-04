@@ -1,4 +1,9 @@
-export type Rol = "jugador" | "staff" | "medico" | "preparador" | "coordinacion" | "admin";
+export type Rol = "jugador" | "staff" | "manager" | "at" | "medico" | "preparador" | "coordinacion" | "admin";
+
+// Staff (entrenador) y manager tienen los mismos permisos, salvo las notas médicas de lesiones (el manager no las ve)
+export const esStaff = (rol?: Rol | null) => rol === "staff" || rol === "manager";
+// Roles por división: staff, manager y asistente táctico (solo consulta)
+export const porDivision = (rol?: Rol | null) => esStaff(rol) || rol === "at";
 
 // Documento users/{uid} (ver docs/diseno-jugadores.md)
 export interface Perfil {
@@ -12,9 +17,11 @@ export interface Perfil {
 export const NOMBRE_ROL: Record<Rol, string> = {
   jugador: "Jugador",
   staff: "Staff",
+  manager: "Manager",
+  at: "Asistente táctico",
   medico: "Médico / kine",
   preparador: "Preparador físico",
-  coordinacion: "Coordinación",
+  coordinacion: "Capitanía",
   admin: "Admin",
 };
 

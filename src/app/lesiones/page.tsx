@@ -21,7 +21,7 @@ import { nombreDivision, vistaDe, VISTAS } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { CONTEXTOS, gestionaLesiones, ordenarLesiones, textoZona, ZONAS_CUERPO, type Contexto, type EstadoLesion, type Lesion } from "@/lib/lesiones";
 import { coincideJugador } from "@/lib/plantel";
-import type { Jugador, Perfil } from "@/lib/types";
+import { esStaff, type Jugador, type Perfil } from "@/lib/types";
 
 // Lesiones: las cargan y revisan el staff de la división, el médico / kine, coordinación y admin.
 // ⚠️ Dato de salud (Ley 25.326). Regla de oro: no se envía nada a nadie.
@@ -45,7 +45,7 @@ const nombreDe = (j?: Jugador) => (j ? `${j.apellido}, ${j.nombre}` : "Jugador s
 async function leerJugadores(perfil: Perfil): Promise<Jugador[]> {
   const col = collection(getDb(), "jugadores");
   const q =
-    perfil.rol === "staff"
+    esStaff(perfil.rol)
       ? query(col, where("divisionActual", "in", perfil.divisiones?.length ? perfil.divisiones : ["-"]))
       : query(col);
   const snap = await getDocs(q);
@@ -84,6 +84,7 @@ export default function LesionesPage() {
   const sesion = useAuth();
   const perfil = sesion.estado === "conSesion" && sesion.perfil !== "cargando" ? sesion.perfil : null;
   const uid = sesion.estado === "conSesion" ? sesion.user.uid : "";
+  const sinNotas = perfil?.rol === "manager"; // el manager no ve las notas médicas
   const puede = gestionaLesiones(perfil);
   const confirmar = useConfirmar();
 
@@ -145,7 +146,7 @@ export default function LesionesPage() {
 
   async function abrir(l: Lesion) {
     try {
-      setPanel({ tipo: "editar", lesion: l, notas: await leerNotas(l.id) });
+      setPanel({ tipo: "editar", lesion: l, notas: await leerNotas(l.id).catch(() => "") }); // el manager no tiene permiso: sin notas
     } catch (e) {
       setError((e as Error).message);
     }
@@ -191,7 +192,7 @@ export default function LesionesPage() {
           <p className="mt-6 text-tenue">Cargando…</p>
         ) : !puede ? (
           <p className="mt-6 rounded-xl bg-amber-400/10 p-4 text-amber-200">
-            Esta sección es para staff, médicos, coordinación y admins.{" "}
+            Esta sección es para staff, médicos, Capitanía y admins.{" "}
             {perfil?.rol === "jugador" ? (
               <Link href="/lesiones/mias/" className="underline">Ir a Mis lesiones</Link>
             ) : (
@@ -289,6 +290,7 @@ export default function LesionesPage() {
                 </p>
                 <FormLesion
                   modo="staff"
+                  sinNotas={sinNotas}
                   zonaInicial={panel.zona}
                   contextoInicial={panel.contexto}
                   onCancelar={cerrar}
@@ -314,6 +316,7 @@ export default function LesionesPage() {
                 <FormLesion
                   key={panel.lesion.id}
                   modo="staff"
+                  sinNotas={sinNotas}
                   lesion={panel.lesion}
                   notasIniciales={panel.notas}
                   onCancelar={cerrar}
