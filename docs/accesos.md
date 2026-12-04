@@ -52,8 +52,8 @@ Plantel y M22 se muestran juntas como "Plantel" en filtros y tableros; los permi
 | Tests físicos: cargar jornadas | — | — | — | Carga | Carga | Carga | |
 | Tests físicos: resultados y evolución | Propio (solo lectura) | Su div.: ve | — | Ve | Ve | Ve | |
 | Tests físicos: estándares por división | — | Ve | — | Carga | Carga | Carga | |
-| Gimnasio: ejercicios y rutinas | — | Su div.: ve | — | Carga | Carga | Carga | |
-| Gimnasio: sesiones (series × reps × kg, RPE, duración) | — | Su div.: ve | — | Carga | Carga | Carga | |
+| Gimnasio: ejercicios y rutinas | Propio: ve las rutinas de su división (con sus kg) | Su div.: ve | — | Carga | Carga | Carga | |
+| Gimnasio: sesiones (series × reps × kg, RPE, duración) | Propio: avisa "la hice" (fecha, RPE, minutos); cuenta directo | Su div.: ve | — | Carga | Carga | Carga | |
 | Gimnasio: objetivo semanal y KPIs (cumplen, carga interna) | — | Su div.: ve | — | Carga | Carga | Carga | |
 | Peso y altura (mensual) | — (no hay pantalla) | Su div.: carga | Carga | Carga | Carga | Carga | |
 | Peso y altura: % medidos en el mes y evolución en la ficha | — | Su div. | Ve | Ve | Ve | Ve | |
@@ -85,7 +85,7 @@ Plantel y M22 se muestran juntas como "Plantel" en filtros y tableros; los permi
 
 ## Notas para revisar
 
-- **Jugador:** solo presentismo, sus lesiones y sus tests (excepción autorizada 12/2026). Las reglas le permiten leer su propio peso y altura, pero no hay pantalla: mostrárselo requiere una nueva autorización de los admins.
+- **Jugador:** presentismo, sus lesiones, sus tests y el gimnasio (ver rutinas y avisar sesiones) — excepción autorizada 12/2026. Las reglas le permiten leer su propio peso y altura, pero no hay pantalla: mostrárselo requiere una nueva autorización de los admins.
 - **Staff:** ve contacto y obra social de su división, y las notas médicas de las lesiones de su división. ¿Es lo que queremos?
 - **PF:** no ve lesiones ni contacto. Por eso su Inicio no muestra la disponibilidad.
 - **Médico:** no ve asistencia, partidos, tests ni gimnasio.

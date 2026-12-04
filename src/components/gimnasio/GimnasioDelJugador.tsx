@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import {
+  leerAvisosDivision,
   leerEjercicios,
   leerObjetivos,
   leerSesiones,
@@ -16,6 +17,7 @@ import {
   ejerciciosDelJugador,
   MESES_EJERCICIOS,
   semanasDelJugador,
+  sesionesConAvisos,
   type Ejercicio,
   type SesionGimnasio,
 } from "@/lib/gimnasio";
@@ -59,12 +61,17 @@ export function GimnasioDelJugador({
       leerEjercicios(),
       leerTestsJugador(jugadorId).catch(() => ({})),
       leerObjetivos([divisionId]),
+      leerAvisosDivision(divisionId).catch(() => []),
     ])
       .then(
-        ([sesiones, propios, tests, obj]) =>
+        ([sesiones, propios, tests, obj, avisos]) =>
           vigente &&
           setDatos({
-            sesiones: sesiones.filter((s) => s.registros?.[jugadorId]),
+            // Incluye lo que avisó el jugador (sin ejercicios) si el PF no lo registró
+            sesiones: sesionesConAvisos(
+              sesiones,
+              avisos.filter((a) => a.jugadorId === jugadorId),
+            ).filter((s) => s.registros?.[jugadorId]),
             ejercicios: catalogo(propios),
             tests,
             objetivo: obj[divisionId],

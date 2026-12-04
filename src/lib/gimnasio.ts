@@ -327,21 +327,101 @@ export interface TotalJugador {
   sesiones: number;
   carga: number; // kg
   cargaInterna: number; // RPE × minutos (solo las sesiones con RPE y duración)
+  claves?: string[]; // fecha_rutina de cada sesión (para no contar dos veces el aviso del jugador)
 }
 
 // Totales por jugador de un conjunto de sesiones (las de una semana)
 export function totalesSemana(
-  sesiones: Pick<SesionGimnasio, "registros" | "duracion">[],
+  sesiones: (Pick<SesionGimnasio, "registros" | "duracion"> &
+    Partial<Pick<SesionGimnasio, "fecha" | "rutinaId">>)[],
 ): Record<string, TotalJugador> {
   const t: Record<string, TotalJugador> = {};
   for (const s of sesiones)
     for (const [jid, r] of Object.entries(s.registros ?? {})) {
-      const x = (t[jid] ??= { sesiones: 0, carga: 0, cargaInterna: 0 });
+      const x = (t[jid] ??= { sesiones: 0, carga: 0, cargaInterna: 0, claves: [] });
       x.sesiones++;
       x.carga += tonelaje(r);
       x.cargaInterna += cargaInterna(r.rpe, s.duracion) ?? 0;
+      if (s.fecha && s.rutinaId) x.claves!.push(`${s.fecha}_${s.rutinaId}`);
     }
   return t;
+}
+
+// ---------- Avisos del jugador (ampliación autorizada 12/2026) ----------
+// El jugador avisa que hizo una rutina (fecha, RPE y minutos opcionales). Cuenta directo para los KPIs,
+// sin confirmación del PF. Si el PF también lo registró en la sesión de esa rutina y fecha, cuenta una sola vez.
+
+export const DIAS_AVISO = 7; // hasta 7 días atrás
+
+export interface AvisoGimnasio {
+  id: string;
+  jugadorId: string;
+  divisionId: string;
+  rutinaId: string;
+  rutinaNombre: string;
+  fecha: string;
+  semana: string; // lunes de la fecha
+  rpe: number | null;
+  minutos: number | null;
+}
+
+export const idAviso = (jugadorId: string, fecha: string, rutinaId: string) =>
+  `${jugadorId}_${fecha}_${rutinaId}`;
+
+export function validarAviso(
+  a: Pick<AvisoGimnasio, "fecha" | "rpe" | "minutos">,
+  hoy: string,
+): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(a.fecha) || a.fecha > hoy || a.fecha < sumarDias(hoy, -DIAS_AVISO))
+    return `Fecha: de hoy hasta ${DIAS_AVISO} días atrás.`;
+  if (a.rpe !== null && !entero(a.rpe, 1, 10)) return "Esfuerzo (RPE): de 1 a 10.";
+  if (a.minutos !== null && !entero(a.minutos, 1, MAX_DURACION))
+    return `Minutos: de 1 a ${MAX_DURACION}.`;
+  return null;
+}
+
+// Suma a los totales de la semana los avisos que el PF no registró en la sesión
+export function totalesConAvisos(
+  totales: Record<string, TotalJugador>,
+  avisos: AvisoGimnasio[],
+): Record<string, TotalJugador> {
+  const t: Record<string, TotalJugador> = Object.fromEntries(
+    Object.entries(totales).map(([jid, x]) => [jid, { ...x, claves: [...(x.claves ?? [])] }]),
+  );
+  for (const a of avisos) {
+    const clave = `${a.fecha}_${a.rutinaId}`;
+    const x = (t[a.jugadorId] ??= { sesiones: 0, carga: 0, cargaInterna: 0, claves: [] });
+    if (x.claves!.includes(clave)) continue;
+    x.claves!.push(clave);
+    x.sesiones++;
+    x.cargaInterna += cargaInterna(a.rpe, a.minutos) ?? 0;
+  }
+  return t;
+}
+
+// Para la ficha: los avisos como sesiones del jugador (sin ejercicios), salvo los que ya están registrados
+export function sesionesConAvisos(
+  sesiones: SesionGimnasio[],
+  avisos: AvisoGimnasio[],
+): SesionGimnasio[] {
+  const extra = avisos
+    .filter(
+      (a) =>
+        !sesiones.some(
+          (s) => s.fecha === a.fecha && s.rutinaId === a.rutinaId && s.registros?.[a.jugadorId],
+        ),
+    )
+    .map((a) => ({
+      id: `aviso_${a.id}`,
+      divisionId: a.divisionId,
+      fecha: a.fecha,
+      rutinaId: a.rutinaId,
+      rutinaNombre: a.rutinaNombre,
+      temporada: "",
+      duracion: a.minutos,
+      registros: { [a.jugadorId]: { rpe: a.rpe, ejercicios: [] } },
+    }));
+  return [...sesiones, ...extra];
 }
 
 export interface FilaGimnasio {

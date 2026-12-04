@@ -9,6 +9,7 @@ import {
   escucharSesion,
   guardarDuracion,
   guardarRegistro,
+  leerAvisosDivision,
   leerEjercicios,
   leerRutina,
 } from "@/components/gimnasio/datos";
@@ -43,6 +44,7 @@ import {
 } from "@/lib/gimnasio";
 import { coincideJugador } from "@/lib/plantel";
 import { resumenTest, testPorId } from "@/lib/tests";
+import type { AvisoGimnasio } from "@/lib/gimnasio";
 import type { Jugador } from "@/lib/types";
 
 // Gimnasio · PR B: registro de una sesión (división + fecha + rutina). El PF registra por jugador lo que hizo
@@ -136,6 +138,27 @@ export default function SesionGimnasioPage() {
     if (!ve || !id || !params?.fecha) return;
     return escucharSesion(id, setDoc, (e) => setError(e.message));
   }, [ve, id, params]);
+
+  // Avisos de los jugadores para esta rutina y fecha (cuentan para los KPIs aunque no se registren acá)
+  const [avisos, setAvisos] = useState<AvisoGimnasio[]>([]);
+  useEffect(() => {
+    if (!ve || !params?.fecha) return;
+    let vigente = true;
+    leerAvisosDivision(params.division)
+      .then(
+        (xs) =>
+          vigente &&
+          setAvisos(
+            xs.filter(
+              (a) => a.fecha === params.fecha && a.rutinaId === params.rutina,
+            ),
+          ),
+      )
+      .catch(() => {});
+    return () => {
+      vigente = false;
+    };
+  }, [ve, params]);
 
   useEffect(() => {
     if (doc !== undefined)
@@ -321,6 +344,19 @@ export default function SesionGimnasioPage() {
             {error && (
               <p className="mt-3 rounded-xl bg-red-500/15 p-2 text-sm text-red-300">
                 {error}
+              </p>
+            )}
+            {avisos.some((a) => !registros[a.jugadorId]) && (
+              <p className="mt-3 rounded-xl border border-borde bg-superficie p-2 text-sm text-suave">
+                ✋ Avisaron que la hicieron:{" "}
+                {avisos
+                  .filter((a) => !registros[a.jugadorId])
+                  .map(
+                    (a) =>
+                      `${nombre(a.jugadorId)}${a.rpe ? ` (RPE ${a.rpe}${a.minutos ? ` · ${a.minutos}'` : ""})` : ""}`,
+                  )
+                  .join(", ")}
+                . Ya cuentan para el objetivo; si los registrás acá, cuenta una sola vez.
               </p>
             )}
 

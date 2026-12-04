@@ -79,6 +79,18 @@ export default function Inicio() {
               </div>
               <p className="mt-2 text-sm text-suave">Tus resultados, cómo cambiaron y el estándar de tu división.</p>
             </section>
+            <section className="mt-3 max-w-xl rounded-2xl border border-borde bg-superficie p-5">
+              <h2 className="etiqueta text-tenue">Gimnasio</h2>
+              <p className="mt-2 text-sm text-suave">Tus rutinas y el aviso de cada sesión que hacés.</p>
+              <div className="mt-4 flex flex-wrap items-center gap-4">
+                <Link href="/gimnasio/mio/" className="etiqueta corte-angulo bg-acento px-5 py-2.5 text-fondo hover:bg-acento/90">
+                  ✓ Avisar una sesión
+                </Link>
+                <Link href="/gimnasio/mio/" className="text-sm text-acento hover:underline">
+                  Ver mis rutinas →
+                </Link>
+              </div>
+            </section>
           </>
         ) : perfil.rol === "medico" || perfil.rol === "preparador" ? (
           <>

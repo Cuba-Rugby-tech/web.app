@@ -61,6 +61,7 @@ const SECCIONES: Seccion[] = [
       { href: "/tests/", texto: "Tests físicos", icono: "tests", visible: veTests },
       { href: "/gimnasio/", texto: "Gimnasio", icono: "gimnasio", visible: veTests },
       { href: "/tests/mios/", texto: "Mis tests", icono: "tests", visible: (p) => p?.rol === "jugador" },
+      { href: "/gimnasio/mio/", texto: "Mi gimnasio", icono: "gimnasio", visible: (p) => p?.rol === "jugador" },
       { href: "/mediciones/", texto: "Peso y altura", icono: "composicion", visible: cargaMediciones },
       { texto: "Composición corporal", icono: "composicion", visible: esStaffOMas },
       { href: "/lesiones/", texto: "Lesiones", icono: "lesiones", visible: veLesiones },

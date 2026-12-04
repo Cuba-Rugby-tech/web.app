@@ -3,7 +3,11 @@
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { leerObjetivos, leerSemana } from "@/components/gimnasio/datos";
+import {
+  leerAvisosSemana,
+  leerObjetivos,
+  leerSemana,
+} from "@/components/gimnasio/datos";
 import { Detalle, type FilaDetalle } from "@/components/inicio/Detalle";
 import { nombreVista, vistaDe, VISTAS } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
@@ -12,6 +16,7 @@ import {
   promedios,
   resumenSemana,
   sumarDias,
+  totalesConAvisos,
   variacion,
   VARIACION_PICO,
   type FilaGimnasio,
@@ -43,7 +48,13 @@ async function leerDatos(
       ),
     ),
     Promise.all(
-      lunes.map((l) => leerSemana(divisiones, l).then((t) => [l, t] as const)),
+      // Totales del PF + avisos de los jugadores (sin contar dos veces la misma sesión)
+      lunes.map((l) =>
+        Promise.all([
+          leerSemana(divisiones, l),
+          leerAvisosSemana(divisiones, l),
+        ]).then(([t, avisos]) => [l, totalesConAvisos(t, avisos)] as const),
+      ),
     ),
     leerObjetivos(divisiones),
   ]);
