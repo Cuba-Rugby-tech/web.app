@@ -12,6 +12,7 @@ import {
   guardarRutina,
   leerEjercicios,
   leerRutinas,
+  leerSesiones,
 } from "@/components/gimnasio/datos";
 import { FormRutina } from "@/components/gimnasio/FormRutina";
 import { Opcion } from "@/components/lesiones/FormLesion";
@@ -29,24 +30,28 @@ import {
   GRUPOS,
   GRUPOS_RUTINA,
   kgDesdePct,
+  resumenSesion,
   textoLinea,
   validarEjercicio,
   type Ejercicio,
   type Grupo,
   type Rutina,
+  type SesionGimnasio,
   type TestRM,
 } from "@/lib/gimnasio";
+import { fechaLocal } from "@/lib/presentismo";
 import { DIAS } from "@/lib/horarios";
 import { resumenTest, testPorId } from "@/lib/tests";
 import type { Jugador } from "@/lib/types";
 
-// Gimnasio · PR A: ejercicios y rutinas por división. Las arma el preparador físico (y coordinación / admin);
+// Gimnasio · PR A: ejercicios y rutinas por división. PR B: sesiones (registro por jugador en /gimnasio/sesion/). Las arma el preparador físico (y coordinación / admin);
 // el staff de la división las consulta. Los jugadores no ven nada. Regla de oro: no se envía nada.
 
 interface Datos {
   rutinas: Rutina[];
   jugadores: Jugador[];
   tests: Record<string, ResultadosJugador>;
+  sesiones: SesionGimnasio[];
 }
 
 export default function GimnasioPage() {
@@ -74,6 +79,7 @@ export default function GimnasioPage() {
   const [abierta, setAbierta] = useState<Rutina | "nueva" | null>(null);
   const [verEjercicios, setVerEjercicios] = useState(false);
   const [jugador, setJugador] = useState(""); // calcular kg para este jugador
+  const [registrando, setRegistrando] = useState(false);
   const div = division || misDivisiones[0]?.id || "";
   const ejercicios = useMemo(() => catalogo(propios), [propios]);
   const ejercicio = (id: string) => ejercicios.find((e) => e.id === id);
@@ -88,7 +94,7 @@ export default function GimnasioPage() {
     setDatos(null);
     setError(null);
     try {
-      const [rutinas, js, tests] = await Promise.all([
+      const [rutinas, js, tests, sesiones] = await Promise.all([
         leerRutinas(div),
         getDocs(
           query(
@@ -97,6 +103,7 @@ export default function GimnasioPage() {
           ),
         ),
         leerTestsDivision(div).catch(() => ({})),
+        leerSesiones(div),
       ]);
       const jugadores = js.docs
         .map((d) => ({ id: d.id, ...(d.data() as Omit<Jugador, "id">) }))
@@ -107,11 +114,17 @@ export default function GimnasioPage() {
             "es",
           ),
         );
-      setDatos({ rutinas, jugadores, tests });
+      setDatos({ rutinas, jugadores, tests, sesiones });
     } catch (e) {
       setError((e as Error).message);
     }
   }, [div]);
+
+  // ?division=X (al volver de una sesión)
+  useEffect(() => {
+    const d = new URLSearchParams(window.location.search).get("division");
+    if (d) setDivision(d);
+  }, []);
 
   useEffect(() => {
     if (ve) cargarEjercicios().catch((e) => setError((e as Error).message));
@@ -150,6 +163,14 @@ export default function GimnasioPage() {
               >
                 Ejercicios
               </button>
+              {datos.rutinas.length > 0 && (
+                <button
+                  onClick={() => setRegistrando(true)}
+                  className="rounded-xl border border-acento px-4 py-2.5 text-sm text-acento hover:bg-acento/10"
+                >
+                  Registrar sesión
+                </button>
+              )}
               <button
                 onClick={() => setAbierta("nueva")}
                 className="etiqueta corte-angulo bg-acento px-5 py-2.5 text-fondo hover:bg-acento/90"
@@ -283,9 +304,66 @@ export default function GimnasioPage() {
                 </div>
               </>
             )}
+
+            {datos && (
+              <>
+                <h2 className="etiqueta mt-8 text-tenue">Sesiones</h2>
+                {datos.sesiones.length === 0 ? (
+                  <p className="mt-2 text-sm text-suave">
+                    Todavía no hay sesiones registradas.
+                  </p>
+                ) : (
+                  <ul className="mt-2 rounded-2xl border border-borde bg-superficie px-4">
+                    {datos.sesiones.map((s) => {
+                      const r = resumenSesion(s);
+                      return (
+                        <li
+                          key={s.id}
+                          className="border-t border-borde first:border-t-0"
+                        >
+                          <Link
+                            href={`/gimnasio/sesion/?division=${s.divisionId}&fecha=${s.fecha}&rutina=${s.rutinaId}`}
+                            className="flex items-center justify-between gap-3 py-2.5 text-sm hover:opacity-80"
+                          >
+                            <span className="min-w-0">
+                              <span className="block truncate text-texto">
+                                {s.rutinaNombre}
+                              </span>
+                              <span className="block text-xs text-tenue">
+                                {s.fecha.split("-").reverse().join("/")}
+                                {s.duracion ? ` · ${s.duracion}'` : ""}
+                              </span>
+                            </span>
+                            <span className="shrink-0 text-right text-xs text-suave">
+                              {r.jugadores} jugadores
+                              {r.rpe !== null && (
+                                <span className="block">
+                                  RPE{" "}
+                                  {r.rpe.toLocaleString("es-AR", {
+                                    maximumFractionDigits: 1,
+                                  })}
+                                </span>
+                              )}
+                            </span>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </>
+            )}
           </>
         )}
       </main>
+
+      {registrando && datos && (
+        <NuevaSesion
+          division={div}
+          rutinas={datos.rutinas}
+          onCerrar={() => setRegistrando(false)}
+        />
+      )}
 
       {abierta && (
         <div
@@ -510,6 +588,88 @@ function Ejercicios({
             );
           })}
         </ul>
+      </div>
+    </div>
+  );
+}
+
+// Elegir fecha y rutina para registrar (o retomar) una sesión
+function NuevaSesion({
+  division,
+  rutinas,
+  onCerrar,
+}: {
+  division: string;
+  rutinas: Rutina[];
+  onCerrar: () => void;
+}) {
+  const hoy = fechaLocal();
+  const [fecha, setFecha] = useState(hoy);
+  const [rutina, setRutina] = useState(rutinas[0]?.id ?? "");
+  const campo =
+    "mt-1 block w-full rounded-lg border border-borde bg-superficie px-2 py-2 text-sm text-texto [color-scheme:dark]";
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Registrar sesión"
+    >
+      <button
+        aria-label="Cerrar"
+        onClick={onCerrar}
+        className="absolute inset-0 bg-black/60"
+      />
+      <div className="relative w-full max-w-md rounded-t-2xl border border-borde bg-panel p-4 sm:rounded-2xl">
+        <h2 className="titulo text-2xl text-texto">Registrar sesión</h2>
+        <label className="mt-3 block text-sm text-suave">
+          Fecha
+          <input
+            type="date"
+            value={fecha}
+            max={hoy}
+            onChange={(e) => setFecha(e.target.value)}
+            className={campo}
+          />
+        </label>
+        <label className="mt-3 block text-sm text-suave">
+          Rutina
+          <select
+            value={rutina}
+            onChange={(e) => setRutina(e.target.value)}
+            className={campo}
+          >
+            {rutinas.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.nombre}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="mt-2 text-xs text-tenue">
+          Si ya hay una sesión de esa rutina en esa fecha, se abre para seguir
+          cargando.
+        </p>
+        <div className="mt-4 flex gap-3">
+          {fecha && fecha <= hoy && rutina ? (
+            <Link
+              href={`/gimnasio/sesion/?division=${division}&fecha=${fecha}&rutina=${rutina}`}
+              className="etiqueta corte-angulo bg-acento px-5 py-2.5 text-fondo hover:bg-acento/90"
+            >
+              Abrir
+            </Link>
+          ) : (
+            <span className="text-sm text-red-300">
+              Elegí una fecha de hoy o anterior.
+            </span>
+          )}
+          <button
+            onClick={onCerrar}
+            className="rounded-xl px-4 py-2.5 text-suave hover:bg-superficie-alta"
+          >
+            Cancelar
+          </button>
+        </div>
       </div>
     </div>
   );

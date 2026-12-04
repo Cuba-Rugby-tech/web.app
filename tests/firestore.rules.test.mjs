@@ -949,4 +949,26 @@ describe("gimnasio", () => {
     await assertFails(updateDoc(doc(db(PF), "gimnasioEjercicios", "face-pull"), { nombre: "Otro" }));
     await assertSucceeds(deleteDoc(doc(db(PF), "gimnasioEjercicios", "face-pull")));
   });
+
+  test("sesiones: el PF las crea y registra; el staff de la división las lee; el jugador no", async () => {
+    const ses = {
+      divisionId: "plantel", fecha: "2026-11-20", rutinaId: "r1", rutinaNombre: "Fuerza A", temporada: "2026", duracion: 60,
+      registros: {}, creada: serverTimestamp(), creadaPor: PF.uid, actualizada: serverTimestamp(),
+    };
+    await assertSucceeds(setDoc(doc(db(PF), "gimnasioSesiones", "plantel_2026-11-20_r1"), ses));
+    await assertSucceeds(updateDoc(doc(db(PF), "gimnasioSesiones", "plantel_2026-11-20_r1"), {
+      "registros.11111111": { rpe: 7, ejercicios: [{ ejercicioId: "sentadilla", series: 4, reps: 6, kg: 100 }] }, actualizada: serverTimestamp(),
+    }));
+    await assertSucceeds(getDoc(doc(db(STAFF), "gimnasioSesiones", "plantel_2026-11-20_r1")));
+    await assertFails(getDoc(doc(db(JUG), "gimnasioSesiones", "plantel_2026-11-20_r1")));
+    await assertFails(updateDoc(doc(db(STAFF), "gimnasioSesiones", "plantel_2026-11-20_r1"), { duracion: 90 }));
+    await assertFails(updateDoc(doc(db(PF), "gimnasioSesiones", "plantel_2026-11-20_r1"), { duracion: 0 }));
+    await assertFails(updateDoc(doc(db(PF), "gimnasioSesiones", "plantel_2026-11-20_r1"), { fecha: "2026-11-21" }));
+    // id que no coincide, fecha futura u otra temporada
+    await assertFails(setDoc(doc(db(PF), "gimnasioSesiones", "plantel_2026-11-21_r1"), ses));
+    await assertFails(setDoc(doc(db(PF), "gimnasioSesiones", "plantel_2099-01-01_r1"), { ...ses, fecha: "2099-01-01" }));
+    await assertFails(setDoc(doc(db(PF), "gimnasioSesiones", "plantel_2026-11-19_r1"), { ...ses, fecha: "2026-11-19", temporada: "2025" }));
+    await assertFails(setDoc(doc(db(STAFF), "gimnasioSesiones", "plantel_2026-11-18_r1"), { ...ses, fecha: "2026-11-18", creadaPor: STAFF.uid }));
+    await assertSucceeds(deleteDoc(doc(db(PF), "gimnasioSesiones", "plantel_2026-11-20_r1")));
+  });
 });

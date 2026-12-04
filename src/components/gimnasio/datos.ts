@@ -5,7 +5,12 @@ import {
   collection,
   deleteDoc,
   doc,
+  deleteField,
+  FieldPath,
+  getDoc,
   getDocs,
+  onSnapshot,
+  runTransaction,
   query,
   serverTimestamp,
   setDoc,
@@ -21,6 +26,9 @@ import {
   type Grupo,
   type Rutina,
   type TestRM,
+  idSesion,
+  type Registro,
+  type SesionGimnasio,
 } from "@/lib/gimnasio";
 
 // Gimnasio: lectura y escritura en Firestore (las reglas están en firestore.rules).
@@ -103,3 +111,102 @@ export async function guardarRutina(
 
 export const borrarRutina = (id: string) =>
   deleteDoc(doc(getDb(), "gimnasioRutinas", id));
+
+export async function leerRutina(id: string): Promise<Rutina | null> {
+  const s = await getDoc(doc(getDb(), "gimnasioRutinas", id));
+  return s.exists() ? { id: s.id, ...(s.data() as Omit<Rutina, "id">) } : null;
+}
+
+// ---------- Sesiones ----------
+
+export async function leerSesiones(
+  divisionId: string,
+): Promise<SesionGimnasio[]> {
+  const snap = await getDocs(
+    query(
+      collection(getDb(), "gimnasioSesiones"),
+      where("divisionId", "==", divisionId),
+    ),
+  );
+  return snap.docs
+    .map((d) => ({ id: d.id, ...(d.data() as Omit<SesionGimnasio, "id">) }))
+    .filter((s) => s.temporada === String(TEMPORADA_ACTUAL))
+    .sort(
+      (a, b) =>
+        b.fecha.localeCompare(a.fecha) ||
+        a.rutinaNombre.localeCompare(b.rutinaNombre, "es"),
+    );
+}
+
+// La sesión en tiempo real (varias personas pueden registrar a la vez). null = todavía no existe.
+export function escucharSesion(
+  id: string,
+  alCambiar: (s: SesionGimnasio | null) => void,
+  alFallar: (e: Error) => void,
+) {
+  return onSnapshot(
+    doc(getDb(), "gimnasioSesiones", id),
+    (s) =>
+      alCambiar(
+        s.exists()
+          ? { id: s.id, ...(s.data() as Omit<SesionGimnasio, "id">) }
+          : null,
+      ),
+    alFallar,
+  );
+}
+
+// Crea la sesión si no existe (si otro la creó recién, no la pisa)
+async function asegurarSesion(p: {
+  divisionId: string;
+  fecha: string;
+  rutinaId: string;
+  rutinaNombre: string;
+  uid: string;
+}) {
+  const db = getDb();
+  const ref = doc(
+    db,
+    "gimnasioSesiones",
+    idSesion(p.divisionId, p.fecha, p.rutinaId),
+  );
+  await runTransaction(db, async (t) => {
+    if ((await t.get(ref)).exists()) return;
+    t.set(ref, {
+      divisionId: p.divisionId,
+      fecha: p.fecha,
+      rutinaId: p.rutinaId,
+      rutinaNombre: p.rutinaNombre,
+      temporada: String(TEMPORADA_ACTUAL),
+      duracion: null,
+      registros: {},
+      creada: serverTimestamp(),
+      creadaPor: p.uid,
+      actualizada: serverTimestamp(),
+    });
+  });
+  return ref;
+}
+
+type DatosSesion = Parameters<typeof asegurarSesion>[0];
+
+// Guarda (o borra, con null) el registro de un jugador, sin tocar los de los demás
+export async function guardarRegistro(
+  p: DatosSesion,
+  jugadorId: string,
+  r: Registro | null,
+) {
+  const ref = await asegurarSesion(p);
+  await updateDoc(
+    ref,
+    new FieldPath("registros", jugadorId),
+    r ?? deleteField(),
+    "actualizada",
+    serverTimestamp(),
+  );
+}
+
+export async function guardarDuracion(p: DatosSesion, duracion: number | null) {
+  const ref = await asegurarSesion(p);
+  await updateDoc(ref, { duracion, actualizada: serverTimestamp() });
+}

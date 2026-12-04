@@ -513,6 +513,33 @@ service cloud.firestore {
       allow delete: if cargaTests();
     }
 
+    // Sesiones de gimnasio: id = {division}_{fecha}_{rutina}. Registros por jugador (series × reps × kg y RPE).
+    // Las registra el preparador físico (y coordinación / admin); el staff de la división las consulta.
+    function duracionValida(d) {
+      return d.get('duracion', null) == null || (d.duracion is int && d.duracion >= 1 && d.duracion <= 300);
+    }
+
+    match /gimnasioSesiones/{sesionId} {
+      allow read: if cargaTests() || esStaffDe(resource.data.divisionId);
+      allow create: if cargaTests()
+        && request.resource.data.keys().hasOnly(['divisionId', 'fecha', 'rutinaId', 'rutinaNombre', 'temporada', 'duracion',
+             'registros', 'creada', 'creadaPor', 'actualizada'])
+        && request.resource.data.divisionId in ['plantel', 'm22', 'm19', 'm17', 'm16', 'm15']
+        && request.resource.data.fecha is string && request.resource.data.fecha.size() == 10
+        && request.resource.data.fecha <= hoyArgentina()
+        && sesionId == request.resource.data.divisionId + '_' + request.resource.data.fecha + '_' + request.resource.data.rutinaId
+        && request.resource.data.rutinaNombre is string && request.resource.data.rutinaNombre.size() <= 40
+        && request.resource.data.temporada == temporadaActual()
+        && request.resource.data.registros is map
+        && duracionValida(request.resource.data)
+        && request.resource.data.creadaPor == request.auth.uid;
+      allow update: if cargaTests()
+        && soloCambia(['registros', 'duracion', 'actualizada'])
+        && request.resource.data.registros is map
+        && duracionValida(request.resource.data);
+      allow delete: if cargaTests();
+    }
+
     // ---------- Partidos ----------
 
     function textoOpcional(v, max) {
