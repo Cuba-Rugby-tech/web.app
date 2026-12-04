@@ -519,11 +519,17 @@ service cloud.firestore {
       return d.get('duracion', null) == null || (d.duracion is int && d.duracion >= 1 && d.duracion <= 300);
     }
 
+    // semana = lunes de la fecha (para leer las sesiones de una semana sin índices compuestos)
+    function semanaValida(d) {
+      return d.get('semana', null) == null || (d.semana is string && d.semana.size() == 10 && d.semana <= d.fecha);
+    }
+
     match /gimnasioSesiones/{sesionId} {
       allow read: if cargaTests() || esStaffDe(resource.data.divisionId);
       allow create: if cargaTests()
-        && request.resource.data.keys().hasOnly(['divisionId', 'fecha', 'rutinaId', 'rutinaNombre', 'temporada', 'duracion',
+        && request.resource.data.keys().hasOnly(['divisionId', 'fecha', 'semana', 'rutinaId', 'rutinaNombre', 'temporada', 'duracion',
              'registros', 'creada', 'creadaPor', 'actualizada'])
+        && semanaValida(request.resource.data)
         && request.resource.data.divisionId in ['plantel', 'm22', 'm19', 'm17', 'm16', 'm15']
         && request.resource.data.fecha is string && request.resource.data.fecha.size() == 10
         && request.resource.data.fecha <= hoyArgentina()
@@ -534,10 +540,35 @@ service cloud.firestore {
         && duracionValida(request.resource.data)
         && request.resource.data.creadaPor == request.auth.uid;
       allow update: if cargaTests()
-        && soloCambia(['registros', 'duracion', 'actualizada'])
+        && soloCambia(['registros', 'duracion', 'semana', 'actualizada'])
         && request.resource.data.registros is map
-        && duracionValida(request.resource.data);
+        && duracionValida(request.resource.data)
+        && semanaValida(request.resource.data);
       allow delete: if cargaTests();
+    }
+
+    // Totales por semana y división (precalculados al guardar una sesión): id = {division}_{lunes}.
+    // jugadores = { jugadorId: { sesiones, carga, cargaInterna } }
+    match /gimnasioSemanas/{semanaId} {
+      allow read: if resource == null || cargaTests() || esStaffDe(resource.data.divisionId);
+      allow create, update: if cargaTests()
+        && request.resource.data.keys().hasOnly(['divisionId', 'lunes', 'jugadores', 'actualizada'])
+        && request.resource.data.divisionId in ['plantel', 'm22', 'm19', 'm17', 'm16', 'm15']
+        && request.resource.data.lunes is string && request.resource.data.lunes.size() == 10
+        && semanaId == request.resource.data.divisionId + '_' + request.resource.data.lunes
+        && request.resource.data.jugadores is map;
+      allow delete: if cargaTests();
+    }
+
+    // Objetivo de sesiones por semana de cada división (lo define el PF; por defecto 2)
+    match /gimnasioConfig/{divisionId} {
+      allow read: if veGimnasio();
+      allow write: if cargaTests()
+        && divisionId in ['plantel', 'm22', 'm19', 'm17', 'm16', 'm15']
+        && request.resource.data.keys().hasOnly(['objetivoSemanal', 'actualizada', 'actualizadaPor'])
+        && request.resource.data.objetivoSemanal is int
+        && request.resource.data.objetivoSemanal >= 1 && request.resource.data.objetivoSemanal <= 7
+        && request.resource.data.actualizadaPor == request.auth.uid;
     }
 
     // ---------- Partidos ----------

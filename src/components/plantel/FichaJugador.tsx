@@ -10,6 +10,8 @@ import { LesionesDelJugador } from "@/components/lesiones/LesionesDelJugador";
 import { PartidosDelJugador } from "@/components/partidos/PartidosDelJugador";
 import { AccesoJugador } from "@/components/plantel/AccesoJugador";
 import { TestsDelJugador } from "@/components/tests/TestsDelJugador";
+import { GimnasioDelJugador } from "@/components/gimnasio/GimnasioDelJugador";
+import { cargaGimnasio } from "@/lib/gimnasio";
 import { AsistenciaDelJugador } from "@/components/presentismo/AsistenciaDelJugador";
 import { nombreDivision } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
@@ -172,6 +174,13 @@ export function FichaJugador({
           <section className="mt-6">
             <h3 className="border-b border-borde pb-1 text-sm font-semibold text-acento">Tests físicos</h3>
             <TestsDelJugador jugadorId={jugador.id} divisionId={jugador.divisionActual} />
+          </section>
+        )}
+
+        {(cargaGimnasio(perfil) || perfil?.rol === "staff") && (
+          <section className="mt-6">
+            <h3 className="border-b border-borde pb-1 text-sm font-semibold text-acento">Gimnasio</h3>
+            <GimnasioDelJugador jugadorId={jugador.id} divisionId={jugador.divisionActual} />
           </section>
         )}
 

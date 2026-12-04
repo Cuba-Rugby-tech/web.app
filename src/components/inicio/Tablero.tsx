@@ -9,6 +9,7 @@ import { PanelDisponibilidad } from "@/components/disponibilidad/PanelDisponibil
 import { PanelLesiones } from "@/components/lesiones/PanelLesiones";
 import { PanelPartidos } from "@/components/partidos/PanelPartidos";
 import { PanelTests } from "@/components/tests/PanelTests";
+import { PanelGimnasio } from "@/components/gimnasio/PanelGimnasio";
 import { nombreDivision, nombreVista, VISTAS } from "@/lib/estructura";
 import { diaISO, nombreDia } from "@/lib/horarios";
 import { OBJETIVO_ASISTENCIA, pct, sumar, UMBRAL_RIESGO, type Conteo } from "@/lib/kpis";
@@ -386,6 +387,10 @@ export function Tablero({ perfil, divisiones }: { perfil: Perfil; divisiones: st
           {/* Tests físicos */}
           <h2 className="etiqueta mt-8 text-tenue">Tests físicos</h2>
           <PanelTests divisiones={divisiones} />
+
+          {/* Gimnasio */}
+          <h2 className="etiqueta mt-8 text-tenue">Gimnasio</h2>
+          <PanelGimnasio divisiones={divisiones} />
 
           {/* Próximamente */}
           <h2 className="etiqueta mt-8 text-tenue">Próximamente</h2>

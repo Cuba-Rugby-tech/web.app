@@ -971,4 +971,32 @@ describe("gimnasio", () => {
     await assertFails(setDoc(doc(db(STAFF), "gimnasioSesiones", "plantel_2026-11-18_r1"), { ...ses, fecha: "2026-11-18", creadaPor: STAFF.uid }));
     await assertSucceeds(deleteDoc(doc(db(PF), "gimnasioSesiones", "plantel_2026-11-20_r1")));
   });
+
+  test("semanas y objetivo: los escribe el PF; el staff lee los de su división; el jugador nada", async () => {
+    const sem = { divisionId: "plantel", lunes: "2026-11-30", jugadores: { "11111111": { sesiones: 2, carga: 3000, cargaInterna: 840 } }, actualizada: serverTimestamp() };
+    await assertSucceeds(setDoc(doc(db(PF), "gimnasioSemanas", "plantel_2026-11-30"), sem));
+    await assertFails(setDoc(doc(db(PF), "gimnasioSemanas", "plantel_2026-12-07"), sem)); // id no coincide
+    await assertFails(setDoc(doc(db(STAFF), "gimnasioSemanas", "plantel_2026-11-30"), sem));
+    await assertSucceeds(getDoc(doc(db(STAFF), "gimnasioSemanas", "plantel_2026-11-30")));
+    await assertSucceeds(getDoc(doc(db(STAFF), "gimnasioSemanas", "plantel_2026-11-23"))); // no existe: se puede preguntar
+    await assertFails(getDoc(doc(db(JUG), "gimnasioSemanas", "plantel_2026-11-30")));
+    await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), "gimnasioSemanas", "m19_2026-11-30"), { ...sem, divisionId: "m19" }));
+    await assertFails(getDoc(doc(db(STAFF), "gimnasioSemanas", "m19_2026-11-30")));
+
+    const obj = { objetivoSemanal: 3, actualizada: serverTimestamp(), actualizadaPor: PF.uid };
+    await assertSucceeds(setDoc(doc(db(PF), "gimnasioConfig", "plantel"), obj));
+    await assertFails(setDoc(doc(db(PF), "gimnasioConfig", "plantel"), { ...obj, objetivoSemanal: 9 }));
+    await assertFails(setDoc(doc(db(STAFF), "gimnasioConfig", "plantel"), { ...obj, actualizadaPor: STAFF.uid }));
+    await assertSucceeds(getDoc(doc(db(STAFF), "gimnasioConfig", "plantel")));
+    await assertFails(getDoc(doc(db(JUG), "gimnasioConfig", "plantel")));
+  });
+
+  test("sesiones: semana = lunes (no posterior a la fecha)", async () => {
+    const ses = {
+      divisionId: "plantel", fecha: "2026-11-20", semana: "2026-11-16", rutinaId: "r1", rutinaNombre: "Fuerza A", temporada: "2026",
+      duracion: null, registros: {}, creada: serverTimestamp(), creadaPor: PF.uid, actualizada: serverTimestamp(),
+    };
+    await assertFails(setDoc(doc(db(PF), "gimnasioSesiones", "plantel_2026-11-20_r1"), { ...ses, semana: "2026-11-23" }));
+    await assertSucceeds(setDoc(doc(db(PF), "gimnasioSesiones", "plantel_2026-11-20_r1"), ses));
+  });
 });

@@ -13,6 +13,8 @@ import {
   leerEjercicios,
   leerRutinas,
   leerSesiones,
+  leerObjetivos,
+  guardarObjetivo,
 } from "@/components/gimnasio/datos";
 import { FormRutina } from "@/components/gimnasio/FormRutina";
 import { Opcion } from "@/components/lesiones/FormLesion";
@@ -52,6 +54,7 @@ interface Datos {
   jugadores: Jugador[];
   tests: Record<string, ResultadosJugador>;
   sesiones: SesionGimnasio[];
+  objetivo: number;
 }
 
 export default function GimnasioPage() {
@@ -94,7 +97,7 @@ export default function GimnasioPage() {
     setDatos(null);
     setError(null);
     try {
-      const [rutinas, js, tests, sesiones] = await Promise.all([
+      const [rutinas, js, tests, sesiones, objetivos] = await Promise.all([
         leerRutinas(div),
         getDocs(
           query(
@@ -104,6 +107,7 @@ export default function GimnasioPage() {
         ),
         leerTestsDivision(div).catch(() => ({})),
         leerSesiones(div),
+        leerObjetivos([div]),
       ]);
       const jugadores = js.docs
         .map((d) => ({ id: d.id, ...(d.data() as Omit<Jugador, "id">) }))
@@ -114,7 +118,13 @@ export default function GimnasioPage() {
             "es",
           ),
         );
-      setDatos({ rutinas, jugadores, tests, sesiones });
+      setDatos({
+        rutinas,
+        jugadores,
+        tests,
+        sesiones,
+        objetivo: objetivos[div],
+      });
     } catch (e) {
       setError((e as Error).message);
     }
@@ -212,6 +222,32 @@ export default function GimnasioPage() {
                     {d.nombre}
                   </Opcion>
                 ))}
+              </div>
+            )}
+
+            {datos && (
+              <div className="mt-4 flex flex-wrap items-center gap-2 text-sm text-suave">
+                Objetivo: sesiones por semana
+                {carga ? (
+                  [1, 2, 3, 4, 5].map((n) => (
+                    <Opcion
+                      key={n}
+                      activo={datos.objetivo === n}
+                      onClick={async () => {
+                        try {
+                          await guardarObjetivo(div, n, uid);
+                          setDatos({ ...datos, objetivo: n });
+                        } catch (e) {
+                          setError((e as Error).message);
+                        }
+                      }}
+                    >
+                      {n}
+                    </Opcion>
+                  ))
+                ) : (
+                  <b className="text-texto">{datos.objetivo}</b>
+                )}
               </div>
             )}
 
