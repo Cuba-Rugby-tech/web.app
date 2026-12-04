@@ -41,6 +41,7 @@ import {
   type Rutina,
   type SesionGimnasio,
 } from "@/lib/gimnasio";
+import { coincideJugador } from "@/lib/plantel";
 import { resumenTest, testPorId } from "@/lib/tests";
 import type { Jugador } from "@/lib/types";
 
@@ -79,6 +80,7 @@ export default function SesionGimnasioPage() {
   const [error, setError] = useState<string | null>(null);
   const [abierto, setAbierto] = useState<string | null>(null); // jugadorId
   const [duracionTexto, setDuracionTexto] = useState("");
+  const [buscar, setBuscar] = useState("");
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
@@ -322,13 +324,33 @@ export default function SesionGimnasioPage() {
               </p>
             )}
 
-            <ul className="mt-4 rounded-2xl border border-borde bg-superficie px-3">
-              {lista.map((j) => (
-                <Fila key={j.id} jid={j.id} />
-              ))}
-              {extra.map((jid) => (
-                <Fila key={jid} jid={jid} />
-              ))}
+            <input
+              type="search"
+              value={buscar}
+              onChange={(e) => setBuscar(e.target.value)}
+              placeholder="Buscar por apellido, nombre o DNI"
+              aria-label="Buscar jugador"
+              className="mt-4 w-full rounded-xl border border-borde bg-superficie px-3 py-2 text-sm text-texto"
+            />
+            <ul className="mt-2 rounded-2xl border border-borde bg-superficie px-3">
+              {lista
+                .filter((j) => coincideJugador(j, buscar))
+                .map((j) => (
+                  <Fila key={j.id} jid={j.id} />
+                ))}
+              {extra
+                .filter((jid) => {
+                  const j = jugadores?.find((x) => x.id === jid);
+                  return j
+                    ? coincideJugador(j, buscar)
+                    : coincideJugador(
+                        { id: jid, apellido: "", nombre: "" },
+                        buscar,
+                      );
+                })
+                .map((jid) => (
+                  <Fila key={jid} jid={jid} />
+                ))}
             </ul>
             <p className="mt-3 text-xs text-tenue">
               Se guarda al instante y lo ven los demás. Carga = series ×

@@ -16,6 +16,16 @@ export function normalizarBusqueda(t: string): string {
   return t.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
 }
 
+// Buscador de jugadores: por apellido / nombre (sin acentos, en cualquier orden) o por DNI (con o sin puntos)
+export function coincideJugador(j: Pick<Jugador, "id" | "apellido" | "nombre">, texto: string): boolean {
+  const q = normalizarBusqueda(texto);
+  if (!q) return true;
+  const dni = q.replace(/[.\s]/g, "");
+  if (/^\d+$/.test(dni)) return j.id.replace(/\D/g, "").includes(dni);
+  const nombre = normalizarBusqueda(`${j.apellido} ${j.nombre}`);
+  return q.split(/\s+/).every((p) => nombre.includes(p));
+}
+
 export const PRIMERA_LINEA = "primera-linea";
 
 // Valor del filtro de puesto: número 1–15 o "primera-linea" (genérico sin número)
@@ -32,7 +42,6 @@ export interface Filtros {
 }
 
 export function filtrarJugadores(jugadores: Jugador[], f: Filtros): Jugador[] {
-  const q = normalizarBusqueda(f.texto);
   return jugadores
     .filter((j) => !f.division || vistaDe(j.divisionActual).id === f.division)
     .filter((j) => !f.puesto || clavePuesto(j) === f.puesto)
@@ -41,7 +50,7 @@ export function filtrarJugadores(jugadores: Jugador[], f: Filtros): Jugador[] {
         !f.equipo ||
         (f.equipo === "sin-equipo" ? !j.equipoActual : j.equipoActual === f.equipo),
     )
-    .filter((j) => !q || normalizarBusqueda(`${j.apellido} ${j.nombre}`).includes(q))
+    .filter((j) => coincideJugador(j, f.texto))
     .sort((a, b) => a.apellido.localeCompare(b.apellido, "es") || a.nombre.localeCompare(b.nombre, "es"));
 }
 

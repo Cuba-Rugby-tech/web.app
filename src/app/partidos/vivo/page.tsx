@@ -41,7 +41,7 @@ import {
   type Planilla,
 } from "@/lib/partidos";
 import { fechaLocal } from "@/lib/presentismo";
-import { textoPuesto } from "@/lib/plantel";
+import { coincideJugador, textoPuesto } from "@/lib/plantel";
 import type { Jugador } from "@/lib/types";
 
 // Día de partido · PR A: convocatoria y formación (camisetas 1–15 y banco 16–23).
@@ -352,12 +352,7 @@ function Selector({
   const lista = jugadores
     .filter((j) => j.id !== actual)
     .filter(
-      (j) =>
-        !texto.trim() ||
-        `${j.apellido} ${j.nombre}`
-          .toLowerCase()
-          .includes(texto.trim().toLowerCase()),
-    )
+(j) => coincideJugador(j, texto))
     .sort(
       (a, b) =>
         ORDEN.indexOf(estados[a.id] ?? "disponible") -
@@ -405,7 +400,7 @@ function Selector({
         <input
           value={texto}
           onChange={(e) => setTexto(e.target.value)}
-          placeholder="Buscar…"
+          placeholder="Buscar por apellido, nombre o DNI"
           aria-label="Buscar jugador"
           className="mt-3 w-full rounded-xl border border-borde bg-superficie px-3 py-2 text-sm text-texto"
         />
