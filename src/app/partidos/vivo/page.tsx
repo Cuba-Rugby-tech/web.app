@@ -31,7 +31,7 @@ import {
   puedeCompetir,
   type EstadoDisponibilidad,
 } from "@/lib/disponibilidad";
-import { nombreDivision } from "@/lib/estructura";
+import { DIVISIONES, nombreDivision } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import {
   asignarCamiseta,
@@ -49,7 +49,7 @@ import {
 } from "@/lib/partidos";
 import { fechaLocal } from "@/lib/presentismo";
 import { coincideJugador, textoPuesto } from "@/lib/plantel";
-import type { Jugador } from "@/lib/types";
+import type { Jugador, Perfil } from "@/lib/types";
 
 // Día de partido · PR A: convocatoria y formación (camisetas 1–15 y banco 16–23).
 // Lo que se arma acá es la planilla del partido. Varias personas pueden editar a la vez (tiempo real).
@@ -73,7 +73,7 @@ export default function DiaDePartidoPage() {
   const uid = sesion.estado === "conSesion" ? sesion.user.uid : "";
   const { nombreEquipo } = useEquipos(puede);
 
-  const [id, setId] = useState<string | null>(null);
+  const [id, setId] = useState<string | null | undefined>(undefined); // null = sin partido elegido (entró desde el menú)
   const [partido, setPartido] = useState<Partido | null>(null);
   const [jugadores, setJugadores] = useState<Jugador[] | null>(null);
   const [estados, setEstados] = useState<Record<string, EstadoDisponibilidad>>(
@@ -255,6 +255,8 @@ export default function DiaDePartidoPage() {
           <p className="mt-6 rounded-xl bg-amber-400/10 p-4 text-amber-200">
             Esta sección es para el staff, coordinación y admins.
           </p>
+        ) : id === null && perfil ? (
+          <ElegirPartido perfil={perfil} nombreEquipo={nombreEquipo} />
         ) : error && !partido ? (
           <p className="mt-6 rounded-xl bg-red-500/15 p-4 text-sm text-red-300">
             {error}
@@ -507,5 +509,85 @@ function Selector({
         </ul>
       </div>
     </div>
+  );
+}
+
+// Desde el menú: los próximos partidos por jugar de mis divisiones (y los de hoy), para elegir uno
+function ElegirPartido({
+  perfil,
+  nombreEquipo,
+}: {
+  perfil: Perfil;
+  nombreEquipo: (id: string | null | undefined) => string | null | undefined;
+}) {
+  const [partidos, setPartidos] = useState<Partido[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const divisiones =
+    perfil.rol === "staff"
+      ? (perfil.divisiones ?? [])
+      : DIVISIONES.map((d) => d.id);
+  const clave = divisiones.join(",");
+
+  useEffect(() => {
+    let vigente = true;
+    const hoy = fechaLocal();
+    leerPartidos(clave ? clave.split(",") : [])
+      .then(
+        (ps) =>
+          vigente &&
+          setPartidos(
+            ps
+              .filter((p) => p.fecha === hoy || (p.fecha > hoy && p.estado === "programado"))
+              .sort((a, b) => `${a.fecha} ${a.hora}`.localeCompare(`${b.fecha} ${b.hora}`))
+              .slice(0, 12),
+          ),
+      )
+      .catch((e) => vigente && setError((e as Error).message));
+    return () => {
+      vigente = false;
+    };
+  }, [clave]);
+
+  return (
+    <>
+      <h1 className="titulo mt-2 text-3xl text-texto">Día de partido</h1>
+      <p className="mt-1 text-sm text-suave">Elegí el partido para armar la formación o cargarlo en vivo.</p>
+      {error ? (
+        <p className="mt-4 rounded-xl bg-red-500/15 p-3 text-sm text-red-300">{error}</p>
+      ) : !partidos ? (
+        <p className="mt-4 text-tenue">Cargando…</p>
+      ) : partidos.length === 0 ? (
+        <p className="mt-4 rounded-2xl border border-borde bg-superficie p-4 text-sm text-suave">
+          No hay partidos por jugar. Crealos en{" "}
+          <Link href="/partidos/" className="text-acento hover:underline">
+            Partidos
+          </Link>
+          .
+        </p>
+      ) : (
+        <ul className="mt-4 rounded-2xl border border-borde bg-superficie px-3">
+          {partidos.map((p) => (
+            <li key={p.id} className="border-t border-borde first:border-t-0">
+              {/* Navegación completa: la página lee el id al cargar */}
+              <a
+                href={`/partidos/vivo/?id=${p.id}`}
+                className="flex items-center justify-between gap-3 py-3 text-sm hover:text-acento"
+              >
+                <span className="min-w-0">
+                  <span className="block truncate text-texto">
+                    {p.condicion === "local" ? "vs." : "en"} {p.rival}
+                  </span>
+                  <span className="block text-xs text-tenue">
+                    {nombreEquipo(p.equipoId) ?? nombreDivision(p.divisionId)} ·{" "}
+                    {fechaPartido(p.fecha)} · {p.hora}
+                  </span>
+                </span>
+                <span className="shrink-0 text-acento">→</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
