@@ -26,8 +26,8 @@ export interface JugadorDemo {
 }
 
 export const JUGADORES_DEMO: JugadorDemo[] = [
-  { id: "DEMO0001", nombre: "Sebastián (Demo)", apellido: "Echavarria", fechaNac: "2003-05-14", puestoNumero: 10, puestoNombre: "Apertura", pesoKg: [82.4, 81.9, 81.1, 80.6], estaturaM: 1.8 },
-  { id: "DEMO0002", nombre: "Diego (Demo)", apellido: "Camps", fechaNac: "2002-09-02", puestoNumero: 2, puestoNombre: "Hooker", pesoKg: [104.2, 103.5, 103.1, 102.4], estaturaM: 1.84 },
+  { id: "DEMO0001", nombre: "Sebastián (Demo)", apellido: "Echavarria", fechaNac: "2003-05-14", puestoNumero: 9, puestoNombre: "Medio scrum", pesoKg: [77.4, 76.9, 76.3, 75.8], estaturaM: 1.74 },
+  { id: "DEMO0002", nombre: "Diego (Demo)", apellido: "Camps", fechaNac: "2002-09-02", puestoNumero: 11, puestoNombre: "Wing", pesoKg: [89.2, 88.6, 88.1, 87.5], estaturaM: 1.83 },
 ];
 export const IDS_DEMO = JUGADORES_DEMO.map((j) => j.id);
 export const esDemo = (jugadorId: string) => IDS_DEMO.includes(jugadorId);
@@ -96,8 +96,8 @@ export function lesionesDemo(hoy: string) {
 
 // Dos jornadas: hace ~11 semanas y hace 12 días. Valores { test: [antes, ahora] } por jugador.
 export const TESTS_DEMO: Record<string, Partial<Record<TestId, [number, number]>>> = {
-  DEMO0001: { yoyo: [1640, 1800], sprint10: [1.79, 1.74], cmj: [41.5, 44], sentadilla: [130, 140], banca: [90, 95] },
-  DEMO0002: { yoyo: [1240, 1360], sprint10: [1.95, 1.91], cmj: [35, 36.5], sentadilla: [170, 180], banca: [125, 130] },
+  DEMO0001: { yoyo: [1760, 1920], sprint10: [1.78, 1.74], cmj: [42, 44.5], sentadilla: [120, 130], banca: [80, 85] },
+  DEMO0002: { yoyo: [1720, 1880], sprint10: [1.72, 1.69], cmj: [44, 46.5], sentadilla: [145, 150], banca: [100, 105] },
 };
 export const fechasTestsDemo = (hoy: string) => [sumarDias(hoy, -75), sumarDias(hoy, -12)];
 
@@ -108,7 +108,7 @@ export const INDIVIDUALES_DEMO: Record<string, { nombre: string; dias: number[];
     nombre: "Prevención isquios (DEMO)",
     dias: [1, 3],
     ejercicios: [
-      { ejercicioId: "peso-muerto", series: 4, reps: 6, kg: 100 },
+      { ejercicioId: "peso-muerto", series: 4, reps: 6, kg: 90 },
       { ejercicioId: "hip-thrust", series: 3, reps: 10, kg: 80 },
       { ejercicioId: "estocadas", series: 3, reps: 8, kg: 20 },
     ],
@@ -117,8 +117,8 @@ export const INDIVIDUALES_DEMO: Record<string, { nombre: string; dias: number[];
     nombre: "Readaptación tobillo (DEMO)",
     dias: [2, 5],
     ejercicios: [
-      { ejercicioId: "banca", series: 4, reps: 6, kg: 110 },
-      { ejercicioId: "remo", series: 4, reps: 8, kg: 80 },
+      { ejercicioId: "banca", series: 4, reps: 6, kg: 90 },
+      { ejercicioId: "remo", series: 4, reps: 8, kg: 70 },
       { ejercicioId: "plancha", series: 3, reps: 1, kg: null },
     ],
   },
@@ -135,11 +135,11 @@ export function partidosDemo(hoy: string) {
   return [
     {
       fecha: sumarDias(hoy, -21), hora: "15:30", rival: `${RIVAL_DEMO} Club Ejemplo`, condicion: "local" as const, puntosFavor: 27, puntosContra: 20,
-      planilla: { DEMO0001: { camiseta: 10, tries: 1, conversiones: 2, penales: 2, minutos: 80 }, DEMO0002: { camiseta: 2, tries: 1, minutos: 62 } } as Record<string, LineaPlanilla>,
+      planilla: { DEMO0001: { camiseta: 9, tries: 1, minutos: 80 }, DEMO0002: { camiseta: 11, tries: 2, minutos: 80 } } as Record<string, LineaPlanilla>,
     },
     {
       fecha: sumarDias(hoy, -14), hora: "15:30", rival: `${RIVAL_DEMO} Rugby Prueba`, condicion: "visitante" as const, puntosFavor: 18, puntosContra: 22,
-      planilla: { DEMO0001: { camiseta: 10, conversiones: 1, penales: 2, amarilla: 1, minutos: 70 }, DEMO0002: { camiseta: 2, minutos: 80 } } as Record<string, LineaPlanilla>,
+      planilla: { DEMO0001: { camiseta: 9, amarilla: 1, minutos: 70 }, DEMO0002: { camiseta: 11, tries: 1, minutos: 80 } } as Record<string, LineaPlanilla>,
     },
   ];
 }
