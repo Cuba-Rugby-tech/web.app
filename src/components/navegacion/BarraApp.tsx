@@ -94,6 +94,7 @@ const SECCIONES: Seccion[] = [
       { href: "/admin/usuarios/", texto: "Usuarios", icono: "usuarios", visible: esAdmin },
       { href: "/admin/ver-como/", texto: "Ver como", icono: "usuarios", visible: esAdmin },
       { href: "/admin/importar/", texto: "Importar", icono: "importar", visible: esAdmin },
+      { href: "/admin/demo/", texto: "Demo", icono: "usuarios", visible: esAdmin },
     ],
   },
 ];
