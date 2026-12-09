@@ -29,9 +29,10 @@ export interface EjercicioCampo {
   minutos: number | null; // duración sugerida
   jugadores: string; // ej.: "8 a 12", "Todo el plantel"
   video: string | null; // link de YouTube o Google Drive
+  creadoPor: string | null; // uid de quien lo cargó (el AT edita solo los suyos); null en los anteriores
 }
 
-export type DatosEjercicioCampo = Omit<EjercicioCampo, "id">;
+export type DatosEjercicioCampo = Omit<EjercicioCampo, "id" | "creadoPor">;
 
 export const LIMITES = { nombre: 60, objetivo: 120, descripcion: 1500, jugadores: 30, video: 300 } as const;
 
@@ -64,6 +65,9 @@ export function filtrarEjerciciosCampo(lista: EjercicioCampo[], texto: string, c
 // Permisos (las Security Rules lo vuelven a validar)
 type ConRol = { rol: string } | null | undefined;
 export const cargaEntrenamientos = (p: ConRol) => !!p && ["admin", "coordinacion", "at"].includes(p.rol);
+// Editan/borran un ejercicio de la biblioteca: Capitanía y admin, todos; el AT, solo los que cargó
+export const editaEjercicio = (p: ConRol, uid: string, e: { creadoPor: string | null }) =>
+  !!p && (p.rol === "admin" || p.rol === "coordinacion" || (p.rol === "at" && !!e.creadoPor && e.creadoPor === uid));
 export const veEntrenamientos = (p: ConRol) => cargaEntrenamientos(p) || (!!p && ["staff", "manager"].includes(p.rol));
 
 // ---------- Plan por sesión ----------

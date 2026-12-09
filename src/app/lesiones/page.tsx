@@ -21,7 +21,7 @@ import { nombreDivision, vistaDe, VISTAS } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { CONTEXTOS, gestionaLesiones, ordenarLesiones, textoZona, ZONAS_CUERPO, type Contexto, type EstadoLesion, type Lesion } from "@/lib/lesiones";
 import { coincideJugador } from "@/lib/plantel";
-import { esStaff, type Jugador, type Perfil } from "@/lib/types";
+import { porDivision, type Jugador, type Perfil } from "@/lib/types";
 
 // Lesiones: las cargan y revisan el staff de la división, el médico / kine, coordinación y admin.
 // ⚠️ Dato de salud (Ley 25.326). Regla de oro: no se envía nada a nadie.
@@ -45,7 +45,7 @@ const nombreDe = (j?: Jugador) => (j ? `${j.apellido}, ${j.nombre}` : "Jugador s
 async function leerJugadores(perfil: Perfil): Promise<Jugador[]> {
   const col = collection(getDb(), "jugadores");
   const q =
-    esStaff(perfil.rol)
+    porDivision(perfil.rol)
       ? query(col, where("divisionActual", "in", perfil.divisiones?.length ? perfil.divisiones : ["-"]))
       : query(col);
   const snap = await getDocs(q);
@@ -85,7 +85,8 @@ export default function LesionesPage() {
   const perfil = sesion.estado === "conSesion" && sesion.perfil !== "cargando" ? sesion.perfil : null;
   const uid = sesion.estado === "conSesion" ? sesion.user.uid : "";
   const sinNotas = perfil?.rol === "manager"; // el manager no ve las notas médicas
-  const puede = gestionaLesiones(perfil);
+  const edita = gestionaLesiones(perfil);
+  const puede = edita || perfil?.rol === "at"; // el AT consulta las de su división, sin notas ni edición
   const confirmar = useConfirmar();
 
   const [jugadores, setJugadores] = useState<Map<string, Jugador> | null>(null);
@@ -115,7 +116,7 @@ export default function LesionesPage() {
   //  ?jugador=ID[&zona=…&contexto=…] abre el registro para ese jugador (con la zona de la encuesta)
   //  ?lesion=ID abre esa lesión
   useEffect(() => {
-    if (!jugadores || !lesiones || deLaUrl.current) return;
+    if (!jugadores || !lesiones || deLaUrl.current || !edita) return;
     deLaUrl.current = true;
     const p = new URLSearchParams(window.location.search);
     const l = lesiones.find((x) => x.id === p.get("lesion"));
@@ -124,7 +125,7 @@ export default function LesionesPage() {
     const contexto = CONTEXTOS.find((c) => c.valor === p.get("contexto"))?.valor;
     if (l) abrir(l);
     else if (j) setPanel({ tipo: "nueva", jugador: j, zona, contexto });
-  }, [jugadores, lesiones]);
+  }, [jugadores, lesiones, edita]);
 
   // Filtro por vista (Plantel incluye M22)
   const divisionesConLesiones = useMemo(
@@ -181,7 +182,7 @@ export default function LesionesPage() {
             <h1 className="titulo text-4xl text-texto">Lesiones</h1>
             <p className="etiqueta mt-1 text-acento">Dato de salud · acceso restringido</p>
           </div>
-          {puede && jugadores && (
+          {edita && jugadores && (
             <button onClick={() => setPanel({ tipo: "elegir" })} className="etiqueta corte-angulo bg-acento px-5 py-2.5 text-fondo hover:bg-acento/90">
               + Registrar lesión
             </button>
@@ -192,7 +193,7 @@ export default function LesionesPage() {
           <p className="mt-6 text-tenue">Cargando…</p>
         ) : !puede ? (
           <p className="mt-6 rounded-xl bg-amber-400/10 p-4 text-amber-200">
-            Esta sección es para staff, médicos, Capitanía y admins.{" "}
+            Esta sección es para staff, médicos, asistentes tácticos, Capitanía y admins.{" "}
             {perfil?.rol === "jugador" ? (
               <Link href="/lesiones/mias/" className="underline">Ir a Mis lesiones</Link>
             ) : (
@@ -205,7 +206,7 @@ export default function LesionesPage() {
           <p className="mt-6 text-tenue">Cargando…</p>
         ) : (
           <>
-            {avisadas > 0 && (
+            {edita && avisadas > 0 && (
               <button
                 onClick={() => setFiltro("avisada")}
                 className="mt-6 w-full rounded-2xl border border-acento/50 bg-acento/10 p-4 text-left text-sm text-texto hover:bg-acento/20"
@@ -243,23 +244,32 @@ export default function LesionesPage() {
               </p>
             ) : (
               <ul className="mt-4 space-y-2">
-                {visibles.map((l) => (
-                  <li key={l.id}>
-                    <button
-                      onClick={() => abrir(l)}
-                      className="w-full rounded-2xl border border-borde bg-superficie p-4 text-left hover:bg-superficie-alta"
-                    >
-                      <ItemLesion
-                        lesion={l}
-                        titulo={
-                          <>
-                            {nombreDe(jugadores.get(l.jugadorId))} <span className="text-sm font-normal text-tenue">· {nombreDivision(l.divisionId)}</span>
-                          </>
-                        }
-                      />
-                    </button>
-                  </li>
-                ))}
+                {visibles.map((l) => {
+                  const item = (
+                    <ItemLesion
+                      lesion={l}
+                      titulo={
+                        <>
+                          {nombreDe(jugadores.get(l.jugadorId))} <span className="text-sm font-normal text-tenue">· {nombreDivision(l.divisionId)}</span>
+                        </>
+                      }
+                    />
+                  );
+                  return (
+                    <li key={l.id}>
+                      {edita ? (
+                        <button
+                          onClick={() => abrir(l)}
+                          className="w-full rounded-2xl border border-borde bg-superficie p-4 text-left hover:bg-superficie-alta"
+                        >
+                          {item}
+                        </button>
+                      ) : (
+                        <div className="rounded-2xl border border-borde bg-superficie p-4">{item}</div>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </>

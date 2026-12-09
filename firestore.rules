@@ -344,7 +344,9 @@ service cloud.firestore {
              + request.resource.data.hora.replace(':', '-');
       allow update: if tomaLista(resource.data.divisionId)
         && soloCambia(['asistencia', 'totales', 'actualizada', 'lugar']);
-      allow delete: if esAdmin();
+      // Borrar una sesión (tomada por error): staff y manager de la división, Capitanía y admin.
+      // La app primero quita las marcas (así se descuentan los totales) y los presentes por QR.
+      allow delete: if tomaLista(resource.data.divisionId);
 
       // Presente por QR: el jugador registra solo el suyo, de su división y del día (hora argentina).
       // No cuenta para los KPIs hasta que el staff lo valida en la lista.
@@ -419,8 +421,9 @@ service cloud.firestore {
     // Lesión: id automático. Estados: avisada (por el jugador, falta revisar) · activa · alta.
     // Las notas médicas van aparte (privado/notas): las reglas no pueden ocultar un campo al jugador.
     match /lesiones/{lesionId} {
+      // AT de la división y PF: sin notas médicas (van aparte, en privado/notas). El PF solo para la disponibilidad.
       allow read: if gestionaLesion(resource.data.divisionId) || esElJugador(resource.data.jugadorId)
-        || esATDe(resource.data.divisionId); // AT: solo para la disponibilidad (sin notas médicas)
+        || esATDe(resource.data.divisionId) || esPF();
 
       // Staff / médico: la registran ya revisada
       allow create: if gestionaLesion(request.resource.data.divisionId)
@@ -476,8 +479,9 @@ service cloud.firestore {
       return esPF() || veTodo();
     }
 
+    // Tests y gimnasio: los carga el PF (con Capitanía y admin); los consultan el médico / kine y el staff de la división
     function veTests(divisionId) {
-      return cargaTests() || esStaffDe(divisionId);
+      return cargaTests() || esMedico() || esStaffDe(divisionId);
     }
 
     // Catálogo (igual que TESTS en src/lib/tests.ts)
@@ -505,9 +509,8 @@ service cloud.firestore {
     // Resultados de cada jugador (id = jugadorId; resultados = { test: { fecha: valor } }).
     // Los lee el propio jugador; se escriben junto con la jornada.
     match /testsJugador/{jugadorId} {
-      allow read: if resource == null || cargaTests()
-        || esElJugador(jugadorId)
-        || esStaffDe(resource.data.divisionId);
+      allow read: if resource == null || veTests(resource.data.divisionId)
+        || esElJugador(jugadorId);
       allow create, update: if cargaTests()
         && request.resource.data.jugadorId == jugadorId
         && request.resource.data.keys().hasOnly(['jugadorId', 'divisionId', 'resultados'])
@@ -516,19 +519,20 @@ service cloud.firestore {
     }
 
     // Estándares por división, los define el preparador físico: { valores: { test: valor } }
+    // Los ven quienes ven tests (el staff, solo los de sus divisiones) y los jugadores de esa división.
     match /testsEstandares/{divisionId} {
-      allow read: if tienePerfil();
+      allow read: if veTests(divisionId) || esJugadorDe(divisionId);
       allow write: if cargaTests()
         && request.resource.data.keys().hasOnly(['valores', 'actualizada', 'actualizadaPor'])
         && request.resource.data.valores is map;
     }
 
     // ---------- Gimnasio ----------
-    // Ejercicios y rutinas: los arman el preparador físico, coordinación y admin; el staff los consulta.
-    // Los jugadores no ven nada (por ahora).
+    // Ejercicios y rutinas: los arman el preparador físico, coordinación y admin; los consultan el staff
+    // (su división) y el médico. El jugador ve las rutinas de su división y las suyas (ampliación 12/2026).
 
     function veGimnasio() {
-      return cargaTests() || rol() in ['staff', 'manager'];
+      return cargaTests() || rol() in ['staff', 'manager', 'medico'];
     }
 
     // Ejercicios propios (los del catálogo fijo están en el código). Se crean y se borran; no se editan.
@@ -553,7 +557,7 @@ service cloud.firestore {
     }
 
     match /gimnasioRutinas/{rutinaId} {
-      allow read: if cargaTests() || esStaffDe(resource.data.divisionId) || esJugadorDe(resource.data.divisionId);
+      allow read: if veTests(resource.data.divisionId) || esJugadorDe(resource.data.divisionId);
       allow create: if cargaTests()
         && request.resource.data.keys().hasOnly(['divisionId', 'temporada', 'nombre', 'grupo', 'dias', 'ejercicios',
              'actualizada', 'actualizadaPor'])
@@ -579,7 +583,7 @@ service cloud.firestore {
     }
 
     match /gimnasioSesiones/{sesionId} {
-      allow read: if cargaTests() || esStaffDe(resource.data.divisionId);
+      allow read: if veTests(resource.data.divisionId);
       allow create: if cargaTests()
         && request.resource.data.keys().hasOnly(['divisionId', 'fecha', 'semana', 'rutinaId', 'rutinaNombre', 'temporada', 'duracion',
              'registros', 'creada', 'creadaPor', 'actualizada'])
@@ -604,7 +608,7 @@ service cloud.firestore {
     // Totales por semana y división (precalculados al guardar una sesión): id = {division}_{lunes}.
     // jugadores = { jugadorId: { sesiones, carga, cargaInterna } }
     match /gimnasioSemanas/{semanaId} {
-      allow read: if resource == null || cargaTests() || esStaffDe(resource.data.divisionId);
+      allow read: if resource == null || veTests(resource.data.divisionId);
       allow create, update: if cargaTests()
         && request.resource.data.keys().hasOnly(['divisionId', 'lunes', 'jugadores', 'actualizada'])
         && request.resource.data.divisionId in ['plantel', 'm22', 'm19', 'm17', 'm16', 'm15']
@@ -680,7 +684,7 @@ service cloud.firestore {
     }
 
     match /gimnasioAvisos/{avisoId} {
-      allow read: if esElJugador(resource.data.jugadorId) || cargaTests() || esStaffDe(resource.data.divisionId);
+      allow read: if esElJugador(resource.data.jugadorId) || veTests(resource.data.divisionId);
       allow create, update: if avisoGimnasioValido(request.resource.data, avisoId);
       allow delete: if esElJugador(resource.data.jugadorId) || cargaTests();
     }
@@ -772,7 +776,7 @@ service cloud.firestore {
 
     function ejercicioCampoValido(d) {
       return d.keys().hasOnly(['nombre', 'categoria', 'objetivo', 'descripcion', 'minutos', 'jugadores', 'video',
-             'actualizado', 'actualizadoPor'])
+             'actualizado', 'actualizadoPor', 'creadoPor'])
         && d.nombre is string && d.nombre.size() > 0 && d.nombre.size() <= 60
         && d.categoria in ['entrada', 'tecnica', 'contacto', 'ataque', 'fijas', 'juego', 'acondicionamiento', 'calma']
         && d.objetivo is string && d.objetivo.size() <= 120
@@ -786,8 +790,13 @@ service cloud.firestore {
 
     match /entrenamientoEjercicios/{ejercicioId} {
       allow read: if cargaEntrenamientos() || rol() in ['staff', 'manager'];
-      allow create, update: if cargaEntrenamientos() && ejercicioCampoValido(request.resource.data);
-      allow delete: if cargaEntrenamientos();
+      // Cada AT edita y borra solo los ejercicios que cargó; Capitanía y admin, todos.
+      allow create: if cargaEntrenamientos() && ejercicioCampoValido(request.resource.data)
+        && request.resource.data.creadoPor == request.auth.uid;
+      allow update: if (veTodo() || (rol() == 'at' && resource.data.get('creadoPor', '') == request.auth.uid))
+        && ejercicioCampoValido(request.resource.data)
+        && request.resource.data.get('creadoPor', '') == resource.data.get('creadoPor', '');
+      allow delete: if veTodo() || (rol() == 'at' && resource.data.get('creadoPor', '') == request.auth.uid);
     }
 
     // Plan por sesión: id = {division}_{fecha}_{HH-MM} (el de la sesión). Cargan el AT de la división, Capitanía y

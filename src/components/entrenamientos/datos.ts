@@ -39,6 +39,7 @@ export async function leerEjerciciosCampo(): Promise<EjercicioCampo[]> {
       minutos: typeof x.minutos === "number" ? x.minutos : null,
       jugadores: String(x.jugadores ?? ""),
       video: typeof x.video === "string" ? x.video : null,
+      creadoPor: typeof x.creadoPor === "string" ? x.creadoPor : null,
     };
   });
 }
@@ -56,7 +57,7 @@ export async function guardarEjercicioCampo(id: string | null, d: DatosEjercicio
     actualizadoPor: uid,
   };
   if (id) await updateDoc(doc(col(), id), datos);
-  else await addDoc(col(), datos);
+  else await addDoc(col(), { ...datos, creadoPor: uid });
 }
 
 export const borrarEjercicioCampo = (id: string) => deleteDoc(doc(col(), id));

@@ -37,8 +37,8 @@ const staffOAT = (p: Perfil | null) => esStaffOMas(p) || esAT(p);
 const esAdminOCoord = (p: Perfil | null) => p?.rol === "admin" || p?.rol === "coordinacion";
 const esAdmin = (p: Perfil | null) => p?.rol === "admin";
 const veJugadores = (p: Perfil | null) => staffOAT(p) || p?.rol === "medico" || p?.rol === "preparador";
-const veLesiones = (p: Perfil | null) => esStaffOMas(p) || p?.rol === "medico";
-const veTests = (p: Perfil | null) => esStaffOMas(p) || p?.rol === "preparador";
+const veLesiones = (p: Perfil | null) => esStaffOMas(p) || p?.rol === "medico" || esAT(p);
+const veTests = (p: Perfil | null) => esStaffOMas(p) || p?.rol === "preparador" || p?.rol === "medico";
 const armaEquipos = (p: Perfil | null) =>
   esAdminOCoord(p) || (esStaff(p?.rol) && (p.divisiones ?? []).length > 0);
 

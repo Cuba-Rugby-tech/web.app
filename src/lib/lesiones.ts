@@ -9,6 +9,10 @@ export { ZONAS_CUERPO };
 export const gestionaLesiones = (p: { rol: string } | null | undefined) =>
   !!p && ["admin", "coordinacion", "medico", "staff", "manager"].includes(p.rol);
 
+// Ven lesiones (sin notas médicas) para la disponibilidad: quienes las gestionan, el AT y el PF
+export const veDisponibilidad = (p: { rol: string } | null | undefined) =>
+  gestionaLesiones(p) || p?.rol === "at" || p?.rol === "preparador";
+
 export type Contexto = "partido" | "entrenamiento" | "fuera";
 export type Lado = "izq" | "der" | "ambos";
 export type TipoLesion = "muscular" | "ligamentaria" | "osea" | "contusion" | "conmocion" | "otra";
