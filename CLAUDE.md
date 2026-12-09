@@ -79,6 +79,7 @@ Antes de dar una tarea por terminada: `npm run lint && npm run typecheck`. Si se
 - Commits cortos en imperativo, estilo Conventional Commits: `feat: agrega login`, `fix: corrige fecha en partidos`
 - PRs pequeños y enfocados en una sola cosa; completar la plantilla de PR.
 - Sin `--force` en ramas compartidas.
+- Al abrir un PR, esperar a que termine el deploy (`gh run watch`) y pasar el **link de la preview** (comentario del bot en el PR, `https://cuba-rugby--pr<N>-….web.app`) para probarlo desde el celular.
 
 ## Convenciones de código
 
