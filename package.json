@@ -9,7 +9,7 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test:rules": "firebase emulators:exec --only firestore --project demo-cuba-rugby \"node --test tests/firestore.rules.test.mjs\"",
-    "test:unit": "node --test tests/bduar.test.mjs tests/plantel.test.mjs tests/usuarios.test.mjs tests/equipos.test.mjs tests/horarios.test.mjs tests/presentismo.test.mjs tests/kpis.test.mjs tests/lesiones.test.mjs tests/tests-fisicos.test.mjs tests/partidos.test.mjs tests/calendario.test.mjs tests/disponibilidad.test.mjs tests/partido-vivo.test.mjs tests/gimnasio.test.mjs tests/mediciones.test.mjs tests/entrenamientos.test.mjs"
+    "test:unit": "node --test tests/bduar.test.mjs tests/plantel.test.mjs tests/usuarios.test.mjs tests/equipos.test.mjs tests/horarios.test.mjs tests/presentismo.test.mjs tests/kpis.test.mjs tests/lesiones.test.mjs tests/tests-fisicos.test.mjs tests/partidos.test.mjs tests/calendario.test.mjs tests/disponibilidad.test.mjs tests/partido-vivo.test.mjs tests/gimnasio.test.mjs tests/mediciones.test.mjs tests/entrenamientos.test.mjs tests/demo.test.mjs"
   },
   "dependencies": {
     "firebase": "^13.2.0",

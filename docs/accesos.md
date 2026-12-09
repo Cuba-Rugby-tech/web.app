@@ -91,6 +91,7 @@ Plantel y M22 se muestran juntas como "Plantel" en filtros y tableros; los permi
 | Invitaciones de jugadores (habilitar desde la ficha) | — | — | — | — | — | — | — | Carga |  |
 | Importar BD.UAR | — | — | — | — | — | — | — | Carga |  |
 | Crear o borrar jugadores | — | — | — | — | — | — | — | Carga |  |
+| Demo: cargar o borrar los 2 jugadores demo de Plantel | — | — | — | — | — | — | — | Carga |  |
 
 ## Notas para revisar
 
