@@ -91,6 +91,17 @@ service cloud.firestore {
         && (d.get('pesoKg', null) != null || d.get('estaturaM', null) != null);
     }
 
+    // Datos que edita el jugador en "Mis datos"
+    function telefonoValido(t) {
+      return t is string && t.matches('^[+0-9 ()-]{0,25}$');
+    }
+    function contactoValido(c) {
+      return c is map && c.keys().hasOnly(['nombre', 'vinculo', 'telefono'])
+        && c.get('nombre', '') is string && c.get('nombre', '').size() <= 60
+        && c.get('vinculo', '') is string && c.get('vinculo', '').size() <= 30
+        && telefonoValido(c.get('telefono', ''));
+    }
+
     function divisionDe(jugadorId) {
       return get(/databases/$(database)/documents/jugadores/$(jugadorId)).data.divisionActual;
     }
@@ -264,9 +275,14 @@ service cloud.firestore {
 
         allow create, delete: if esAdmin();
 
+        // El jugador ("Mis datos") edita su celular y su contacto de emergencia (autorizado 12/2026).
+        // celularPropio: marca que lo editó él, para que la importación de BD.UAR no lo pise.
         allow update: if esAdmin()
           || (esElJugador(jugadorId)
-              && soloCambia(['celular', 'contactoEmergencia', 'consentimiento']));
+              && soloCambia(['celular', 'celularPropio', 'contactoEmergencia', 'consentimiento'])
+              && telefonoValido(request.resource.data.get('celular', ''))
+              && request.resource.data.get('celularPropio', true) == true
+              && contactoValido(request.resource.data.get('contactoEmergencia', {})));
       }
 
       // División del jugador por temporada

@@ -55,6 +55,7 @@ const SECCIONES: Seccion[] = [
     items: [
       { href: "/plantel/", texto: "Lista", icono: "jugadores", visible: veJugadores },
       { href: "/plantel/equipos/", texto: "Equipos", icono: "equipos", visible: armaEquipos },
+      { href: "/mis-datos/", texto: "Mis datos", icono: "jugadores", visible: (p) => p?.rol === "jugador" },
     ],
   },
   {

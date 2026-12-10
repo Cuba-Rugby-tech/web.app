@@ -31,10 +31,10 @@ Plantel y M22 se muestran juntas como "Plantel" en filtros y tableros; los permi
 | Funcionalidad / dato | Jugador | Staff | Manager | AT | Médico | PF | Capitanía | Admin | OK |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Lista de jugadores (buscador por nombre o DNI, filtros) | — | Su div. | Su div. | Su div. | Ve (todas) | Ve (todas) | Ve (todas) | Ve (todas) |  |
-| Datos básicos: DNI, edad, fecha de nacimiento, categoría UAR, puesto, referee | — | Su div. | Su div. | Su div. | Ve | Ve | Ve | Carga (importación) |  |
+| Datos básicos: DNI, edad, fecha de nacimiento, categoría UAR, puesto, referee | Propio: ve (Mis datos) | Su div. | Su div. | Su div. | Ve | Ve | Ve | Carga (importación) |  |
 | División y equipo (ej.: M22-B) | — | Su div.: asigna el equipo | Su div.: asigna el equipo | Su div.: ve | Ve | Ve | Asigna el equipo | Carga |  |
-| Contacto: email, celular, contacto de emergencia | — | Su div. | Su div. | — | Ve | — | Ve | Carga |  |
-| Obra social | — | Su div. | Su div. | — | Ve | — | Ve | Carga |  |
+| Contacto: email, celular, contacto de emergencia | Propio: ve el email; edita celular y contacto de emergencia (Mis datos; BD.UAR no pisa su celular) | Su div. | Su div. | — | Ve | — | Ve | Carga |  |
+| Obra social | Propio: ve (Mis datos) | Su div. | Su div. | — | Ve | — | Ve | Carga |  |
 | Apto médico (vencimiento) | — | Su div.: ve | Su div.: ve | — | Carga | — | Carga | Carga |  |
 | Disponibilidad (🟢 / 🟡 / 🔴) | — | Su div. | Su div. | Su div. | Ve (todas) | — | Ve | Ve |  |
 | Historial: divisiones por temporada, último fichaje UAR | — | Su div. | Su div. | Su div. (sin fichaje UAR) | Ve | — | Ve | Ve |  |
@@ -58,7 +58,7 @@ Plantel y M22 se muestran juntas como "Plantel" en filtros y tableros; los permi
 | Gimnasio: rutinas individuales (asignar desde la ficha) | Propio: ve las suyas vigentes y avisa "la hice" | Su div.: ve | Su div.: ve | Su div.: carga | Carga | Carga | Carga | Carga |  |
 | Gimnasio: objetivo semanal y KPIs (cumplen, carga interna) | — | Su div.: ve | Su div.: ve | — | — | Carga | Carga | Carga |  |
 | Peso y altura (mensual) | — (no hay pantalla) | Su div.: carga | Su div.: carga | — | Carga | Carga | Carga | Carga |  |
-| Peso y altura: % medidos en el mes y evolución en la ficha | — | Su div. | Su div. | — | Ve | Ve | Ve | Ve |  |
+| Peso y altura: % medidos en el mes y evolución en la ficha | Propio: ve su evolución (Mis datos) | Su div. | Su div. | — | Ve | Ve | Ve | Ve |  |
 | Lesiones: registrar y editar | Propio: avisa una lesión | Su div.: carga | Su div.: carga | — | Carga | — | Carga | Carga |  |
 | Lesiones: historial | Propio (sin notas médicas) | Su div. | Su div. | — | Ve | — | Ve | Ve |  |
 | Lesiones: notas médicas | — | Su div. | — | — | Carga | — | Carga | Carga |  |

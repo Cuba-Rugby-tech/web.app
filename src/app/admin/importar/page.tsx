@@ -10,6 +10,7 @@ import { buscarExistentes } from "@/components/importacion/compararConFirestore"
 import { guardarImportacion, type ResumenGuardado } from "@/components/importacion/guardarEnFirestore";
 import {
   comparar,
+  respetarEdicionesDelJugador,
   normalizarFilas,
   type EstadoComparacion,
   type FilaNormalizada,
@@ -59,7 +60,11 @@ export default function ImportarPage() {
       setProcesando("Comparando con la base…");
       const existentes = await buscarExistentes(filas);
       setResultados(
-        filas.map((f) => ({ ...f, ...comparar(f, f.jugador ? existentes.get(f.jugador.id) : undefined) })),
+        filas.map((f) => {
+          const existente = f.jugador ? existentes.get(f.jugador.id) : undefined;
+          const g = respetarEdicionesDelJugador(f, existente);
+          return { ...g, ...comparar(g, existente) };
+        }),
       );
     } catch {
       setError("No se pudo procesar el archivo. Verificá que sea la exportación de BD.UAR.");
