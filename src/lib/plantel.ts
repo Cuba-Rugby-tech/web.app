@@ -64,3 +64,7 @@ export function contarPorDivision(jugadores: Jugador[]): Record<string, number> 
 export function textoPuesto(j: Pick<Jugador, "puestoNumero" | "puestoNombre">): string {
   return j.puestoNumero !== null ? `${j.puestoNumero} · ${j.puestoNombre}` : j.puestoNombre || "—";
 }
+
+// Iniciales para el avatar cuando el jugador no tiene foto (ej.: "JP")
+export const iniciales = (j: { nombre: string; apellido: string }) =>
+  `${j.nombre.trim()[0] ?? ""}${j.apellido.trim()[0] ?? ""}`.toUpperCase();

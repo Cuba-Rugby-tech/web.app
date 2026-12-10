@@ -92,7 +92,7 @@ export function MiFoto({
             jugadorId={jugadorId}
             iniciales={iniciales}
             foto={previa ?? actual ?? null}
-            tamano="h-20 w-20"
+            tamano="h-20 w-20 text-2xl"
           />
         )}
         <div className="flex flex-1 flex-wrap gap-2">

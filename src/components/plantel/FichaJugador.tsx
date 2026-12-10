@@ -22,7 +22,7 @@ import { nombreDivision } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { gestionaLesiones } from "@/lib/lesiones";
 import { cargaPartidos } from "@/lib/partidos";
-import { edad, textoPuesto } from "@/lib/plantel";
+import { edad, iniciales, textoPuesto } from "@/lib/plantel";
 import { esStaff, type Jugador } from "@/lib/types";
 
 interface Privado {
@@ -140,7 +140,7 @@ export function FichaJugador({
       <button aria-label="Cerrar" onClick={onCerrar} className="absolute inset-0 bg-black/60" />
       <aside className="relative h-full w-full max-w-md overflow-y-auto bg-panel p-6 shadow-xl">
         <div className="flex items-start justify-between gap-4">
-          <FotoJugador jugadorId={jugador.id} iniciales={`${jugador.nombre[0] ?? ""}${jugador.apellido[0] ?? ""}`.toUpperCase()} />
+          <FotoJugador jugadorId={jugador.id} iniciales={iniciales(jugador)} />
           <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold uppercase tracking-widest text-tenue">
               {nombreDivision(jugador.divisionActual)}
