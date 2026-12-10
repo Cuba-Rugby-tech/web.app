@@ -10,12 +10,13 @@ import { useEquipos } from "@/components/equipos/useEquipos";
 import { BarraApp } from "@/components/navegacion/BarraApp";
 import { leerLesionesDeDivision } from "@/components/lesiones/datos";
 import { borrarCheckin, guardarCambios, leerCheckins, leerSesion, type Checkin, type Sesion } from "@/components/presentismo/datos";
+import { FotoJugador } from "@/components/perfil/FotoJugador";
 import { useConfirmar } from "@/components/ui/Confirmacion";
 import { nombreDivision } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { diaISO, nombreDia } from "@/lib/horarios";
 import { textoZona, type Lesion } from "@/lib/lesiones";
-import { filtrarJugadores, textoPuesto } from "@/lib/plantel";
+import { filtrarJugadores, iniciales, textoPuesto } from "@/lib/plantel";
 import {
   grupoDePuesto,
   MOTIVO_LESION,
@@ -423,6 +424,7 @@ function Lista() {
             return (
               <li key={j.id} className="rounded-2xl border border-borde bg-superficie p-3">
                 <div className="flex items-center gap-3">
+                  <FotoJugador jugadorId={j.id} iniciales={iniciales(j)} tamano="h-10 w-10 text-sm" diferida />
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium text-texto">
                       {j.apellido}, {j.nombre}
