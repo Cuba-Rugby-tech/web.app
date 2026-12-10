@@ -16,16 +16,31 @@ const MAX_CARACTERES = 150_000; // igual que firestore.rules
 
 const ref = (jugadorId: string) => doc(getDb(), "fotos", jugadorId);
 
-export async function leerFoto(jugadorId: string): Promise<string | null> {
-  const snap = await getDoc(ref(jugadorId));
-  const imagen = snap.exists() ? snap.data().imagen : null;
-  return typeof imagen === "string" ? imagen : null;
+// Caché en memoria mientras dura la sesión: cada foto se lee una sola vez (la lista y la ficha la comparten)
+const cache = new Map<string, Promise<string | null>>();
+
+export function leerFoto(jugadorId: string): Promise<string | null> {
+  let p = cache.get(jugadorId);
+  if (!p) {
+    p = getDoc(ref(jugadorId)).then((snap) => {
+      const imagen = snap.exists() ? snap.data().imagen : null;
+      return typeof imagen === "string" ? imagen : null;
+    });
+    p.catch(() => cache.delete(jugadorId)); // sin permiso o sin red: se reintenta la próxima vez
+    cache.set(jugadorId, p);
+  }
+  return p;
 }
 
-export const guardarFoto = (jugadorId: string, imagen: string) =>
-  setDoc(ref(jugadorId), { imagen, actualizada: serverTimestamp() });
+export async function guardarFoto(jugadorId: string, imagen: string) {
+  await setDoc(ref(jugadorId), { imagen, actualizada: serverTimestamp() });
+  cache.set(jugadorId, Promise.resolve(imagen));
+}
 
-export const borrarFoto = (jugadorId: string) => deleteDoc(ref(jugadorId));
+export async function borrarFoto(jugadorId: string) {
+  await deleteDoc(ref(jugadorId));
+  cache.set(jugadorId, Promise.resolve(null));
+}
 
 // Recorta al centro en cuadrado, achica a 320×320 y comprime a JPEG (respeta la orientación de la cámara)
 export async function prepararFoto(archivo: File): Promise<string> {

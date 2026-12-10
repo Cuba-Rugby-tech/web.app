@@ -14,8 +14,9 @@ import { leerLesionesAbiertas } from "@/components/disponibilidad/datos";
 import { Semaforo } from "@/components/disponibilidad/Semaforo";
 import { disponibilidadDe, ESTADOS_DISPONIBILIDAD, ORDEN_DISPONIBILIDAD, type EstadoDisponibilidad } from "@/lib/disponibilidad";
 import { gestionaLesiones, type Lesion } from "@/lib/lesiones";
+import { FotoJugador } from "@/components/perfil/FotoJugador";
 import { fechaLocal } from "@/lib/presentismo";
-import { contarPorDivision, edad, filtrarJugadores, PRIMERA_LINEA, textoPuesto } from "@/lib/plantel";
+import { contarPorDivision, edad, filtrarJugadores, iniciales, PRIMERA_LINEA, textoPuesto } from "@/lib/plantel";
 import { porDivision, type Jugador } from "@/lib/types";
 
 const PUESTOS = [
@@ -228,7 +229,10 @@ export default function PlantelPage() {
                     className="cursor-pointer border-b border-borde hover:bg-superficie"
                   >
                     <td className="py-2 pr-3 font-medium text-texto">
-                      {j.apellido}, {j.nombre}
+                      <span className="flex items-center gap-2">
+                        <FotoJugador jugadorId={j.id} iniciales={iniciales(j)} tamano="h-8 w-8 text-xs" diferida />
+                        {j.apellido}, {j.nombre}
+                      </span>
                     </td>
                     <td className="py-2 pr-3">{nombreDivision(j.divisionActual)}</td>
                     <td className="py-2 pr-3">{nombreEquipo(j) || "—"}</td>
@@ -245,16 +249,19 @@ export default function PlantelPage() {
                 <li key={j.id}>
                   <button
                     onClick={() => setSeleccionado(j)}
-                    className="w-full rounded-2xl border border-borde p-3 text-left bg-superficie"
+                    className="flex w-full items-center gap-3 rounded-2xl border border-borde p-3 text-left bg-superficie"
                   >
-                    <p className="flex items-center gap-2 font-semibold text-texto">
-                      {veDisponibilidad && lesiones && dispo.get(j.id) && <Semaforo estado={dispo.get(j.id)!} />}
-                      {j.apellido}, {j.nombre}
-                    </p>
-                    <p className="text-sm text-tenue">
-                      {nombreDivision(j.divisionActual)}
-                      {nombreEquipo(j) ? ` · ${nombreEquipo(j)}` : ""} · {textoPuesto(j)} · {edad(j.fechaNac) ?? "—"} años
-                    </p>
+                    <FotoJugador jugadorId={j.id} iniciales={iniciales(j)} tamano="h-11 w-11 text-sm" diferida />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-2 font-semibold text-texto">
+                        {veDisponibilidad && lesiones && dispo.get(j.id) && <Semaforo estado={dispo.get(j.id)!} />}
+                        {j.apellido}, {j.nombre}
+                      </span>
+                      <span className="block text-sm text-tenue">
+                        {nombreDivision(j.divisionActual)}
+                        {nombreEquipo(j) ? ` · ${nombreEquipo(j)}` : ""} · {textoPuesto(j)} · {edad(j.fechaNac) ?? "—"} años
+                      </span>
+                    </span>
                   </button>
                 </li>
               ))}

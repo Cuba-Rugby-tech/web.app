@@ -1,25 +1,46 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { leerFoto } from "@/components/perfil/datos";
 
 // Foto (o iniciales) del jugador, solo lectura. Si no hay foto o no hay permiso, muestra las iniciales.
+// Con `diferida`, la foto se lee recién cuando aparece en pantalla (listas largas: menos lecturas).
 export function FotoJugador({
   jugadorId,
   iniciales,
-  tamano = "h-16 w-16",
+  tamano = "h-16 w-16 text-xl",
   foto,
+  diferida = false,
 }: {
   jugadorId: string;
   iniciales: string;
-  tamano?: string;
+  tamano?: string; // alto, ancho y tamaño de las iniciales
   foto?: string | null; // si ya se leyó afuera
+  diferida?: boolean;
 }) {
+  const caja = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(!diferida);
   const [leida, setLeida] = useState<string | null>(null);
 
+  // Lista: espera a que la fila esté por entrar en pantalla (las filas ocultas nunca se leen)
   useEffect(() => {
-    if (foto !== undefined) return;
+    if (visible || !caja.current) return;
+    const obs = new IntersectionObserver(
+      (entradas) => {
+        if (entradas.some((e) => e.isIntersecting)) {
+          setVisible(true);
+          obs.disconnect();
+        }
+      },
+      { rootMargin: "200px" },
+    );
+    obs.observe(caja.current);
+    return () => obs.disconnect();
+  }, [visible]);
+
+  useEffect(() => {
+    if (foto !== undefined || !visible) return;
     let vigente = true;
     setLeida(null);
     leerFoto(jugadorId)
@@ -28,22 +49,20 @@ export function FotoJugador({
     return () => {
       vigente = false;
     };
-  }, [jugadorId, foto]);
+  }, [jugadorId, foto, visible]);
 
   const src = foto !== undefined ? foto : leida;
-  return src ? (
-    // eslint-disable-next-line @next/next/no-img-element -- data URL chica guardada en Firestore
-    <img
-      src={src}
-      alt="Foto del jugador"
-      className={`${tamano} shrink-0 rounded-full border border-borde object-cover`}
-    />
-  ) : (
+  return (
     <div
-      aria-hidden
-      className={`${tamano} titulo flex shrink-0 items-center justify-center rounded-full border border-borde bg-superficie-alta text-xl text-suave`}
+      ref={caja}
+      className={`${tamano} titulo flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-borde bg-superficie-alta text-suave`}
     >
-      {iniciales}
+      {src ? (
+        // eslint-disable-next-line @next/next/no-img-element -- data URL chica guardada en Firestore
+        <img src={src} alt="Foto del jugador" className="h-full w-full object-cover" />
+      ) : (
+        <span aria-hidden>{iniciales}</span>
+      )}
     </div>
   );
 }
