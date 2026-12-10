@@ -8,6 +8,7 @@ import { useEquipos } from "@/components/equipos/useEquipos";
 import { EstadoDelJugador } from "@/components/disponibilidad/EstadoDelJugador";
 import { LesionesDelJugador } from "@/components/lesiones/LesionesDelJugador";
 import { PartidosDelJugador } from "@/components/partidos/PartidosDelJugador";
+import { FotoJugador } from "@/components/perfil/FotoJugador";
 import { AccesoJugador } from "@/components/plantel/AccesoJugador";
 import { TestsDelJugador } from "@/components/tests/TestsDelJugador";
 import { PesoDelJugador } from "@/components/mediciones/PesoDelJugador";
@@ -139,7 +140,8 @@ export function FichaJugador({
       <button aria-label="Cerrar" onClick={onCerrar} className="absolute inset-0 bg-black/60" />
       <aside className="relative h-full w-full max-w-md overflow-y-auto bg-panel p-6 shadow-xl">
         <div className="flex items-start justify-between gap-4">
-          <div>
+          <FotoJugador jugadorId={jugador.id} iniciales={`${jugador.nombre[0] ?? ""}${jugador.apellido[0] ?? ""}`.toUpperCase()} />
+          <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold uppercase tracking-widest text-tenue">
               {nombreDivision(jugador.divisionActual)}
               {deDivision(jugador.divisionActual).length > 0 && ` · ${nombreEquipo(jugador.equipoActual) ?? "Sin equipo"}`}
