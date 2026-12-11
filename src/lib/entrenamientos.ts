@@ -4,20 +4,41 @@ import { entrenamientosDeFecha, type DiasLibres } from "./calendario.ts";
 import type { Horario } from "./horarios.ts";
 import { normalizarBusqueda } from "./plantel.ts";
 
+// Categorías = acciones de juego (12/2026). Se usan en la biblioteca, la Videoteca, los bloques del plan y el KPI de
+// minutos por categoría.
 export const CATEGORIAS_ENTRENAMIENTO = [
-  { id: "entrada", texto: "Entrada en calor" },
-  { id: "tecnica", texto: "Técnica individual" },
-  { id: "contacto", texto: "Contacto / Defensa" },
-  { id: "ataque", texto: "Ataque / Sistemas" },
-  { id: "fijas", texto: "Formaciones fijas" },
+  { id: "scrum", texto: "Scrum" },
+  { id: "line", texto: "Line" },
+  { id: "maul", texto: "Maul" },
+  { id: "ruck", texto: "Ruck / Breakdown" },
+  { id: "mgj", texto: "MGJ" },
+  { id: "defensa", texto: "Defensa" },
+  { id: "pie", texto: "Juego al pie" },
+  { id: "reinicios", texto: "Salidas y reinicios" },
+  { id: "destrezas", texto: "Destrezas" },
   { id: "juego", texto: "Juego condicionado" },
-  { id: "acondicionamiento", texto: "Acondicionamiento" },
-  { id: "calma", texto: "Vuelta a la calma" },
+  { id: "fisica", texto: "Preparación física" },
 ] as const;
 
 export type CategoriaEntrenamiento = (typeof CATEGORIAS_ENTRENAMIENTO)[number]["id"];
 
-export const nombreCategoria = (id: string) => CATEGORIAS_ENTRENAMIENTO.find((c) => c.id === id)?.texto ?? id;
+// Categorías anteriores (hasta 12/2026) → nuevas. Lo ya cargado se traduce al leerlo (sin migrar datos); al volver
+// a guardarse queda con la nueva.
+const CATEGORIA_ANTERIOR: Record<string, CategoriaEntrenamiento> = {
+  entrada: "fisica",
+  tecnica: "destrezas",
+  contacto: "defensa",
+  ataque: "mgj",
+  fijas: "scrum",
+  acondicionamiento: "fisica",
+  calma: "fisica",
+};
+
+export const normalizarCategoria = (id: string): CategoriaEntrenamiento =>
+  CATEGORIA_ANTERIOR[id] ?? (CATEGORIAS_ENTRENAMIENTO.some((c) => c.id === id) ? (id as CategoriaEntrenamiento) : "mgj");
+
+export const nombreCategoria = (id: string) =>
+  CATEGORIAS_ENTRENAMIENTO.find((c) => c.id === normalizarCategoria(id))?.texto ?? id;
 
 // Documento entrenamientoEjercicios/{id}
 export interface EjercicioCampo {
@@ -139,7 +160,10 @@ export function kpisEntrenamiento(planes: Record<string, ResumenPlan>, programad
   const porCat: Partial<Record<CategoriaEntrenamiento, number>> = {};
   const usos: Record<string, number> = {};
   for (const r of Object.values(planes)) {
-    for (const [c, n] of Object.entries(r.minutos)) porCat[c as CategoriaEntrenamiento] = (porCat[c as CategoriaEntrenamiento] ?? 0) + (n ?? 0);
+    for (const [c, n] of Object.entries(r.minutos)) {
+      const cat = normalizarCategoria(c);
+      porCat[cat] = (porCat[cat] ?? 0) + (n ?? 0);
+    }
     for (const e of r.ejercicios) usos[e] = (usos[e] ?? 0) + 1;
   }
   const minutos = CATEGORIAS_ENTRENAMIENTO.map((c) => ({ categoria: c.id, minutos: porCat[c.id] ?? 0 }))

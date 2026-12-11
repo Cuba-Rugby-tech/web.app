@@ -1221,7 +1221,7 @@ describe("rutinas individuales", () => {
 
 describe("entrenamientos: biblioteca de ejercicios", () => {
   const ej = (uid, extra = {}) => ({
-    nombre: "Rondo 4 vs 2", categoria: "tecnica", objetivo: "Pase bajo presión", descripcion: "Cuadrado de 10 m.",
+    nombre: "Rondo 4 vs 2", categoria: "destrezas", objetivo: "Pase bajo presión", descripcion: "Cuadrado de 10 m.",
     minutos: 10, jugadores: "6", video: "https://youtu.be/abc123", actualizado: serverTimestamp(), actualizadoPor: uid, creadoPor: uid, ...extra,
   });
 
@@ -1264,6 +1264,10 @@ describe("entrenamientos: biblioteca de ejercicios", () => {
   test("ejercicio inválido: categoría rara, video que no es de YouTube/Drive, minutos fuera de rango, campo extra", async () => {
     const a = (extra) => setDoc(doc(db(AT), "entrenamientoEjercicios", "e1"), ej(AT.uid, extra));
     await assertFails(a({ categoria: "otra" }));
+    await assertFails(a({ categoria: "tecnica" })); // categoría anterior: ya no se guarda
+    for (const c of ["scrum", "line", "maul", "ruck", "mgj", "defensa", "pie", "reinicios", "destrezas", "juego", "fisica"]) {
+      await assertSucceeds(a({ categoria: c }));
+    }
     await assertFails(a({ video: "https://ejemplo.com/video" }));
     await assertFails(a({ video: "http://youtu.be/abc" }));
     await assertFails(a({ minutos: 0 }));
