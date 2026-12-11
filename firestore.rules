@@ -821,13 +821,14 @@ service cloud.firestore {
 
     match /entrenamientoEjercicios/{ejercicioId} {
       allow read: if cargaEntrenamientos() || rol() in ['staff', 'manager'];
-      // Cada AT edita y borra solo los ejercicios que cargó; Capitanía y admin, todos.
-      allow create: if cargaEntrenamientos() && ejercicioCampoValido(request.resource.data)
+      // Biblioteca y Videoteca, compartidas por todo el club: cargan AT, staff, manager, Capitanía y admin. Cada uno
+      // edita y borra solo los ejercicios que cargó; Capitanía y admin, todos.
+      allow create: if (cargaEntrenamientos() || rol() in ['staff', 'manager']) && ejercicioCampoValido(request.resource.data)
         && request.resource.data.creadoPor == request.auth.uid;
-      allow update: if (veTodo() || (rol() == 'at' && resource.data.get('creadoPor', '') == request.auth.uid))
+      allow update: if (veTodo() || (rol() in ['at', 'staff', 'manager'] && resource.data.get('creadoPor', '') == request.auth.uid))
         && ejercicioCampoValido(request.resource.data)
         && request.resource.data.get('creadoPor', '') == resource.data.get('creadoPor', '');
-      allow delete: if veTodo() || (rol() == 'at' && resource.data.get('creadoPor', '') == request.auth.uid);
+      allow delete: if veTodo() || (rol() in ['at', 'staff', 'manager'] && resource.data.get('creadoPor', '') == request.auth.uid);
     }
 
     // Plan por sesión: id = {division}_{fecha}_{HH-MM} (el de la sesión). Cargan el AT de la división, Capitanía y

@@ -78,6 +78,7 @@ const SECCIONES: Seccion[] = [
     items: [
       { href: "/entrenamientos/ejercicios/", texto: "Ejercicios", icono: "pizarra", visible: veEntrenamientos },
       { href: "/entrenamientos/", texto: "Planes", icono: "pizarra", visible: veEntrenamientos },
+      { href: "/videoteca/", texto: "Videoteca", icono: "video", visible: veEntrenamientos },
     ],
   },
   {
@@ -113,6 +114,7 @@ const ICONOS = {
   calendario: "M8 2v3m8-3v3M4 8h16M5 5h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1zm3 7h2m3 0h2m-7 4h2m3 0h2",
   partidos: "M4 20V10m6 10V4m6 16v-8m4 8H2",
   pizarra: "M9 3h6v3H9zM9 5H6v16h12V5h-3m-6 7h6m-6 4h4",
+  video: "M4 6h11a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1V7a1 1 0 011-1zm12 4l5-3v10l-5-3",
   gps: "M12 21s-7-6.5-7-12a7 7 0 0114 0c0 5.5-7 12-7 12zm0-9a3 3 0 100-6 3 3 0 000 6z",
   divisiones: "M4 5h16M4 12h16M4 19h16M8 3v4m8 3v4m-4 3v4",
   usuarios: "M15 7a3 3 0 11-6 0 3 3 0 016 0zM3 20a6 6 0 0112 0m3-9v6m3-3h-6",

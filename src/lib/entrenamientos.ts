@@ -1,5 +1,5 @@
 // Módulo Entrenamientos: biblioteca de ejercicios de campo (utilidades puras, testeables sin Firebase).
-// Cargan el AT, Capitanía y admin; el staff y el manager consultan. Los jugadores no ven nada (por ahora).
+// Ejercicios: cargan AT, staff, manager, Capitanía y admin; planes: AT, Capitanía y admin. Los jugadores no ven nada.
 import { entrenamientosDeFecha, type DiasLibres } from "./calendario.ts";
 import type { Horario } from "./horarios.ts";
 import { normalizarBusqueda } from "./plantel.ts";
@@ -36,7 +36,7 @@ export type DatosEjercicioCampo = Omit<EjercicioCampo, "id" | "creadoPor">;
 
 export const LIMITES = { nombre: 60, objetivo: 120, descripcion: 1500, jugadores: 30, video: 300 } as const;
 
-// Solo links de YouTube o Google Drive (se abren en otra pestaña; no se embeben)
+// Solo links de YouTube o Google Drive (en la Videoteca se reproducen embebidos; en la biblioteca, en otra pestaña)
 export const videoValido = (v: string) =>
   /^https:\/\/((www|m)\.)?(youtube\.com|youtu\.be|drive\.google\.com)\/\S*$/.test(v) && v.length <= LIMITES.video;
 
@@ -53,6 +53,51 @@ export function validarEjercicioCampo(d: DatosEjercicioCampo): string | null {
   return null;
 }
 
+// ---------- Videoteca: reproducir el video dentro de la app ----------
+
+export interface VideoEmbebido {
+  fuente: "youtube" | "drive";
+  embed: string; // src del iframe
+  miniatura: string | null; // solo YouTube (Drive requiere permisos para la miniatura)
+}
+
+// Convierte un link de YouTube (watch, youtu.be, shorts, embed, live) o de Drive (/file/d/ID, open?id=ID) en el
+// reproductor embebible. null si no se reconoce (se sigue pudiendo abrir en otra pestaña).
+export function videoEmbebido(link: string): VideoEmbebido | null {
+  let u: URL;
+  try {
+    u = new URL(link);
+  } catch {
+    return null;
+  }
+  const host = u.hostname.replace(/^(www|m)\./, "");
+  const idValido = (id: string | null | undefined) => (id && /^[\w-]{6,}$/.test(id) ? id : null);
+  if (host === "youtube.com" || host === "youtu.be") {
+    const partes = u.pathname.split("/").filter(Boolean);
+    const id = idValido(
+      host === "youtu.be"
+        ? partes[0]
+        : ["shorts", "embed", "live"].includes(partes[0])
+          ? partes[1]
+          : u.searchParams.get("v"),
+    );
+    if (!id) return null;
+    const t = Number.parseInt((u.searchParams.get("t") ?? u.searchParams.get("start") ?? "").replace(/s$/, ""), 10);
+    return {
+      fuente: "youtube",
+      embed: `https://www.youtube-nocookie.com/embed/${id}${t > 0 ? `?start=${t}` : ""}`,
+      miniatura: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+    };
+  }
+  if (host === "drive.google.com") {
+    const m = u.pathname.match(/^\/file\/d\/([^/]+)/);
+    const id = idValido(m ? m[1] : u.searchParams.get("id"));
+    if (!id) return null;
+    return { fuente: "drive", embed: `https://drive.google.com/file/d/${id}/preview`, miniatura: null };
+  }
+  return null;
+}
+
 // Buscador (nombre, objetivo o descripción, sin acentos) y filtro por categoría
 export function filtrarEjerciciosCampo(lista: EjercicioCampo[], texto: string, categoria: string): EjercicioCampo[] {
   const t = normalizarBusqueda(texto);
@@ -65,9 +110,14 @@ export function filtrarEjerciciosCampo(lista: EjercicioCampo[], texto: string, c
 // Permisos (las Security Rules lo vuelven a validar)
 type ConRol = { rol: string } | null | undefined;
 export const cargaEntrenamientos = (p: ConRol) => !!p && ["admin", "coordinacion", "at"].includes(p.rol);
-// Editan/borran un ejercicio de la biblioteca: Capitanía y admin, todos; el AT, solo los que cargó
+// Cargan ejercicios (biblioteca y Videoteca): AT, staff, manager, Capitanía y admin (compartidos para todo el club)
+export const cargaEjercicios = (p: ConRol) => cargaEntrenamientos(p) || (!!p && ["staff", "manager"].includes(p.rol));
+// Editan/borran un ejercicio: Capitanía y admin, todos; AT, staff y manager, solo los que cargaron
 export const editaEjercicio = (p: ConRol, uid: string, e: { creadoPor: string | null }) =>
-  !!p && (p.rol === "admin" || p.rol === "coordinacion" || (p.rol === "at" && !!e.creadoPor && e.creadoPor === uid));
+  !!p &&
+  (p.rol === "admin" ||
+    p.rol === "coordinacion" ||
+    (["at", "staff", "manager"].includes(p.rol) && !!e.creadoPor && e.creadoPor === uid));
 export const veEntrenamientos = (p: ConRol) => cargaEntrenamientos(p) || (!!p && ["staff", "manager"].includes(p.rol));
 
 // ---------- Plan por sesión ----------

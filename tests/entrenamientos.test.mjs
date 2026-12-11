@@ -75,3 +75,41 @@ test("sesiones del mes desde los horarios, sin días libres y hasta una fecha", 
   const s = sesionesDelMes("m19", hs, { "2026-12-08": "Feriado" }, "2026-12", "2026-12-10");
   assert.deepEqual(s.map((x) => x.id), ["m19_2026-12-01_19-00", "m19_2026-12-03_19-00", "m19_2026-12-10_19-00"]);
 });
+
+import { cargaEjercicios, editaEjercicio, videoEmbebido } from "../src/lib/entrenamientos.ts";
+
+describe("videoteca: links embebibles", () => {
+  test("YouTube: watch, youtu.be, shorts, con minuto", () => {
+    const yt = "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ";
+    assert.equal(videoEmbebido("https://www.youtube.com/watch?v=dQw4w9WgXcQ")?.embed, yt);
+    assert.equal(videoEmbebido("https://youtu.be/dQw4w9WgXcQ")?.embed, yt);
+    assert.equal(videoEmbebido("https://m.youtube.com/shorts/dQw4w9WgXcQ")?.embed, yt);
+    assert.equal(videoEmbebido("https://youtu.be/dQw4w9WgXcQ?t=90")?.embed, `${yt}?start=90`);
+    assert.equal(videoEmbebido("https://youtu.be/dQw4w9WgXcQ")?.miniatura, "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg");
+  });
+  test("Drive: /file/d/ID/view y open?id=ID; sin miniatura", () => {
+    const d = videoEmbebido("https://drive.google.com/file/d/1AbC_dEf-123/view?usp=sharing");
+    assert.equal(d?.embed, "https://drive.google.com/file/d/1AbC_dEf-123/preview");
+    assert.equal(d?.miniatura, null);
+    assert.equal(videoEmbebido("https://drive.google.com/open?id=1AbC_dEf-123")?.fuente, "drive");
+  });
+  test("links que no se reconocen", () => {
+    assert.equal(videoEmbebido("https://www.youtube.com/@canal"), null);
+    assert.equal(videoEmbebido("https://drive.google.com/drive/folders"), null);
+    assert.equal(videoEmbebido("https://ejemplo.com/v.mp4"), null);
+    assert.equal(videoEmbebido("no es un link"), null);
+  });
+});
+
+describe("videoteca: permisos", () => {
+  test("cargan AT, staff, manager, Capitanía y admin", () => {
+    for (const rol of ["at", "staff", "manager", "coordinacion", "admin"]) assert.ok(cargaEjercicios({ rol }), rol);
+    for (const rol of ["preparador", "medico", "jugador"]) assert.ok(!cargaEjercicios({ rol }), rol);
+  });
+  test("staff y manager editan solo lo suyo", () => {
+    assert.ok(editaEjercicio({ rol: "staff" }, "u1", { creadoPor: "u1" }));
+    assert.ok(!editaEjercicio({ rol: "manager" }, "u1", { creadoPor: "u2" }));
+    assert.ok(!editaEjercicio({ rol: "staff" }, "u1", { creadoPor: null }));
+    assert.ok(editaEjercicio({ rol: "coordinacion" }, "u1", { creadoPor: "u2" }));
+  });
+});

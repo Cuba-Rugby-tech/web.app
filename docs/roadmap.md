@@ -104,7 +104,7 @@ Rendimiento colectivo por equipo y partido.
 | ------ | ------------ | ---- | ----- | ------ |
 | Partidos | Fecha, rival, equipo, resultado, planilla (tries, conversiones, penales, drops, tarjetas) | G-E-P por equipo; partidos, tries y puntos por jugador | Staff | En curso |
 | Estadística de juego | Rucks, scrums y lines ganados/perdidos, etc. | % de obtención por equipo y partido | Staff / analista | Idea |
-| Análisis de video | Link al video (YouTube no listado, Drive u otra plataforma) + etiquetas/clips | A definir | Analista | Idea |
+| Análisis de video | Link al video (YouTube no listado, Drive u otra plataforma) + etiquetas/clips | A definir | Analista | Idea (la Videoteca de ejercicios ya está, en Entrenamientos) |
 | GPS (Catapult) | Resumen por jugador y sesión: distancia, sprints, carga | Carga por jugador y semana | Importación de **CSV** exportado de Catapult | Idea |
 
 - **Video:** no se almacena en Firebase; solo links y metadatos.
@@ -232,9 +232,10 @@ Próximos (cada paso se apoya en el anterior):
 - **Objetivo:** planificar los entrenamientos de campo por división y compartir ejercicios (con video) entre el cuerpo técnico.
 - **Biblioteca de ejercicios** (`entrenamientoEjercicios`, común a todo el club): nombre, categoría, objetivo, descripción, duración sugerida, jugadores y link de video (YouTube o Google Drive, se abre en otra pestaña).
 - **Categorías:** Entrada en calor · Técnica individual · Contacto / Defensa · Ataque / Sistemas · Formaciones fijas · Juego condicionado · Acondicionamiento · Vuelta a la calma.
+- **Videoteca** (`/videoteca/`, 12/2026): los ejercicios de la biblioteca que tienen video, en grilla con miniatura (YouTube) y filtros por categoría; el video se reproduce dentro de la app (YouTube embebido sin cookies o vista previa de Drive). Los videos no se guardan en Firebase: solo el link. Cargan AT, staff, manager, Capitanía y admin (cada uno edita y borra lo suyo; Capitanía y admin, todo); la ve solo el cuerpo técnico. Próximo: clips (minuto + etiqueta).
 - **Plan por sesión** (`entrenamientoPlanes/{division}_{fecha}_{HH-MM}`, el mismo id que la sesión de presentismo): por división y fecha (de los horarios del calendario, sin días libres), bloques de ejercicio de la biblioteca o texto libre + categoría + minutos + nota; copiar el plan anterior; el calendario marca qué entrenamientos están planificados y lleva al plan.
 - **KPIs** (resumen precalculado `entrenamientoMes/{division}_{AAAA-MM}`, se escribe en la misma transacción que el plan; en Planes y en el Inicio): % de entrenamientos del mes hasta hoy con plan, minutos por categoría y ejercicios más usados.
-- **Quién carga:** asistente táctico (AT, planes solo de sus divisiones), Capitanía y admin. **Quién consulta:** staff y manager (planes de su división). Jugadores: nada por ahora (requiere autorización).
+- **Quién carga:** ejercicios, AT, staff, manager, Capitanía y admin; planes, asistente táctico (AT, solo de sus divisiones), Capitanía y admin. **Quién consulta:** staff y manager (planes de su división). Jugadores: nada por ahora (requiere autorización).
 
 ## Perfil mensual (definiciones)
 
