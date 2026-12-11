@@ -1225,11 +1225,14 @@ describe("entrenamientos: biblioteca de ejercicios", () => {
     minutos: 10, jugadores: "6", video: "https://youtu.be/abc123", actualizado: serverTimestamp(), actualizadoPor: uid, creadoPor: uid, ...extra,
   });
 
-  test("cargan AT, Capitanía y admin; staff, manager, PF, médico y jugador no", async () => {
+  test("cargan AT, staff, manager, Capitanía y admin; PF, médico y jugador no", async () => {
     await assertSucceeds(setDoc(doc(db(AT), "entrenamientoEjercicios", "e1"), ej(AT.uid)));
     await assertSucceeds(setDoc(doc(db(COORD), "entrenamientoEjercicios", "e2"), ej(COORD.uid, { video: null, minutos: null })));
     await assertSucceeds(setDoc(doc(db(ADMIN), "entrenamientoEjercicios", "e3"), ej(ADMIN.uid, { video: "https://drive.google.com/file/d/x/view" })));
-    for (const u of [STAFF, MAN, PF, MED, JUG]) {
+    await assertSucceeds(setDoc(doc(db(STAFF), "entrenamientoEjercicios", "e5"), ej(STAFF.uid)));
+    await assertSucceeds(setDoc(doc(db(MAN), "entrenamientoEjercicios", "e6"), ej(MAN.uid)));
+    await assertFails(setDoc(doc(db(STAFF), "entrenamientoEjercicios", "e7"), ej(STAFF.uid, { creadoPor: AT.uid })));
+    for (const u of [PF, MED, JUG]) {
       await assertFails(setDoc(doc(db(u), "entrenamientoEjercicios", `x-${u.uid}`), ej(u.uid)));
     }
     await assertFails(setDoc(doc(db(AT), "entrenamientoEjercicios", "e4"), ej(AT.uid, { creadoPor: COORD.uid })));
@@ -1253,6 +1256,19 @@ describe("entrenamientos: biblioteca de ejercicios", () => {
     await assertSucceeds(updateDoc(doc(db(ADMIN), "entrenamientoEjercicios", "e3"), { minutos: 20, actualizadoPor: ADMIN.uid }));
     await assertSucceeds(deleteDoc(doc(at, "entrenamientoEjercicios", "e1")));
     await assertSucceeds(deleteDoc(doc(db(COORD), "entrenamientoEjercicios", "e2")));
+  });
+
+  test("staff y manager editan y borran solo los suyos (Videoteca)", async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      await setDoc(doc(c.firestore(), "entrenamientoEjercicios", "s1"), ej(STAFF.uid));
+      await setDoc(doc(c.firestore(), "entrenamientoEjercicios", "a1"), ej(AT.uid));
+    });
+    await assertSucceeds(updateDoc(doc(db(STAFF), "entrenamientoEjercicios", "s1"), { minutos: 12, actualizadoPor: STAFF.uid }));
+    await assertFails(updateDoc(doc(db(STAFF), "entrenamientoEjercicios", "a1"), { minutos: 12, actualizadoPor: STAFF.uid }));
+    await assertFails(updateDoc(doc(db(MAN), "entrenamientoEjercicios", "s1"), { minutos: 12, actualizadoPor: MAN.uid }));
+    await assertFails(deleteDoc(doc(db(MAN), "entrenamientoEjercicios", "s1")));
+    await assertFails(deleteDoc(doc(db(STAFF), "entrenamientoEjercicios", "a1")));
+    await assertSucceeds(deleteDoc(doc(db(STAFF), "entrenamientoEjercicios", "s1")));
   });
 
   test("leen AT, staff y manager; PF, médico y jugador no", async () => {
