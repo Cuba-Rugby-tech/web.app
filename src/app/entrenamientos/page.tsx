@@ -250,7 +250,7 @@ export default function PlanesPage() {
   );
 }
 
-const bloqueNuevo = (): BloquePlan => ({ ejercicioId: null, nombre: "", categoria: "entrada", minutos: 10, nota: "" });
+const bloqueNuevo = (): BloquePlan => ({ ejercicioId: null, nombre: "", categoria: "fisica", minutos: 10, nota: "" });
 
 function EditorPlan({
   divisionId,
