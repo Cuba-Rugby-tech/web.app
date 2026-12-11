@@ -14,7 +14,6 @@ import { leerLesionesAbiertas } from "@/components/disponibilidad/datos";
 import { Semaforo } from "@/components/disponibilidad/Semaforo";
 import { disponibilidadDe, ESTADOS_DISPONIBILIDAD, ORDEN_DISPONIBILIDAD, type EstadoDisponibilidad } from "@/lib/disponibilidad";
 import { veDisponibilidad, type Lesion } from "@/lib/lesiones";
-import { gestionaLesiones, type Lesion } from "@/lib/lesiones";
 import { FotoJugador } from "@/components/perfil/FotoJugador";
 import { fechaLocal } from "@/lib/presentismo";
 import { contarPorDivision, edad, filtrarJugadores, iniciales, PRIMERA_LINEA, textoPuesto } from "@/lib/plantel";
@@ -252,18 +251,10 @@ export default function PlantelPage() {
                     onClick={() => setSeleccionado(j)}
                     className="flex w-full items-center gap-3 rounded-2xl border border-borde p-3 text-left bg-superficie"
                   >
-                    <p className="flex items-center gap-2 font-semibold text-texto">
-                      {veDispo && lesiones && dispo.get(j.id) && <Semaforo estado={dispo.get(j.id)!} />}
-                      {j.apellido}, {j.nombre}
-                    </p>
-                    <p className="text-sm text-tenue">
-                      {nombreDivision(j.divisionActual)}
-                      {nombreEquipo(j) ? ` · ${nombreEquipo(j)}` : ""} · {textoPuesto(j)} · {edad(j.fechaNac) ?? "—"} años
-                    </p>
                     <FotoJugador jugadorId={j.id} iniciales={iniciales(j)} tamano="h-11 w-11 text-sm" diferida />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-2 font-semibold text-texto">
-                        {veDisponibilidad && lesiones && dispo.get(j.id) && <Semaforo estado={dispo.get(j.id)!} />}
+                        {veDispo && lesiones && dispo.get(j.id) && <Semaforo estado={dispo.get(j.id)!} />}
                         {j.apellido}, {j.nombre}
                       </span>
                       <span className="block text-sm text-tenue">

@@ -10,7 +10,6 @@ import { useEquipos } from "@/components/equipos/useEquipos";
 import { BarraApp } from "@/components/navegacion/BarraApp";
 import { leerLesionesDeDivision } from "@/components/lesiones/datos";
 import { borrarCheckin, borrarSesion, guardarCambios, leerCheckins, leerSesion, type Checkin, type Sesion } from "@/components/presentismo/datos";
-import { borrarCheckin, guardarCambios, leerCheckins, leerSesion, type Checkin, type Sesion } from "@/components/presentismo/datos";
 import { FotoJugador } from "@/components/perfil/FotoJugador";
 import { useConfirmar } from "@/components/ui/Confirmacion";
 import { nombreDivision } from "@/lib/estructura";
