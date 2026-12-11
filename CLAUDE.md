@@ -50,7 +50,7 @@ La app se llama **R-360** (logo "RUGBY 360 · CUBA"). Identidad, logos, escudo y
 - Next.js 15 (App Router) + React 19 + TypeScript
 - Tailwind CSS v4
 - Firebase: Auth (login), Firestore (base de datos NoSQL) y Cloud Messaging (push)
-- Deploy: Firebase Hosting, proyecto `cubaglogin`, sitio `cuba-rugby` (https://cuba-rugby.web.app), plan Spark (sin servidor). Preview por PR y producción desde `main` vía GitHub Actions (`.github/workflows/deploy.yml`)
+- Deploy: Firebase Hosting, proyecto `cubaglogin`, sitio `cuba-rugby` (https://cuba-rugby.web.app), plan Spark (sin servidor). Preview por PR y producción desde `main` vía GitHub Actions (`.github/workflows/deploy.yml`); en cada push a `main` también se publican las reglas (`firestore.rules`) antes que la app, no hace falta publicarlas a mano
 
 ## Comandos
 
