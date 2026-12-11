@@ -217,6 +217,21 @@ service cloud.firestore {
 
     // ---------- Jugadores ----------
 
+    // ---------- Foto de perfil del jugador ----------
+    // La sube y la borra solo el propio jugador (selfie o imagen, recortada a 320×320 JPEG en el navegador).
+    // La ven quienes ven su ficha. Regla de oro: no se envía nada. Autorizado por los admins (12/2026).
+    match /fotos/{jugadorId} {
+      allow read: if esElJugador(jugadorId) || veSalud() || esPF()
+        || esStaffDe(divisionDe(jugadorId)) || esATDe(divisionDe(jugadorId));
+      allow create, update: if esElJugador(jugadorId)
+        && request.resource.data.keys().hasOnly(['imagen', 'actualizada'])
+        && request.resource.data.imagen is string
+        && request.resource.data.imagen.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')
+        && request.resource.data.imagen.size() <= 150000
+        && request.resource.data.actualizada == request.time;
+      allow delete: if esElJugador(jugadorId);
+    }
+
     match /jugadores/{jugadorId} {
       allow read: if veSalud() || esPF()
         || esElJugador(jugadorId)

@@ -1317,3 +1317,39 @@ describe("entrenamientos: planes por sesión", () => {
     await assertFails(setDoc(doc(db(AT), "entrenamientoMes", "plantel_2026-11"), resumen));
   });
 });
+
+describe("foto de perfil", () => {
+  const foto = (extra = {}) => ({ imagen: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==", actualizada: serverTimestamp(), ...extra });
+
+  test("el jugador sube, cambia y borra solo su foto", async () => {
+    const d = db(JUG);
+    await assertSucceeds(setDoc(doc(d, "fotos", "11111111"), foto()));
+    await assertSucceeds(setDoc(doc(d, "fotos", "11111111"), foto()));
+    await assertSucceeds(getDoc(doc(d, "fotos", "11111111")));
+    await assertFails(setDoc(doc(d, "fotos", "22222222"), foto()));
+    await assertSucceeds(deleteDoc(doc(d, "fotos", "11111111")));
+  });
+
+  test("solo JPEG chico, sin campos extra", async () => {
+    const d = db(JUG);
+    await assertFails(setDoc(doc(d, "fotos", "11111111"), foto({ imagen: "data:image/png;base64,iVBORw0KGgo=" })));
+    await assertFails(setDoc(doc(d, "fotos", "11111111"), foto({ imagen: "https://ejemplo.com/a.jpg" })));
+    await assertFails(setDoc(doc(d, "fotos", "11111111"), foto({ imagen: "data:image/jpeg;base64," + "A".repeat(150_000) })));
+    await assertFails(setDoc(doc(d, "fotos", "11111111"), foto({ extra: 1 })));
+  });
+
+  test("la ven quienes ven la ficha; nadie más la carga ni la borra", async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      await setDoc(doc(c.firestore(), "fotos", "11111111"), foto({ actualizada: new Date() }));
+      await setDoc(doc(c.firestore(), "fotos", "22222222"), foto({ actualizada: new Date() }));
+    });
+    for (const u of [STAFF, MAN, AT, MED, PF, COORD, ADMIN]) await assertSucceeds(getDoc(doc(db(u), "fotos", "11111111")));
+    for (const u of [STAFF, MAN, AT]) await assertFails(getDoc(doc(db(u), "fotos", "22222222")));
+    await assertFails(getDoc(doc(db(JUG), "fotos", "22222222")));
+    await assertFails(getDoc(doc(db(OTRO), "fotos", "11111111")));
+    for (const u of [STAFF, ADMIN, COORD]) {
+      await assertFails(setDoc(doc(db(u), "fotos", "11111111"), foto()));
+      await assertFails(deleteDoc(doc(db(u), "fotos", "11111111")));
+    }
+  });
+});

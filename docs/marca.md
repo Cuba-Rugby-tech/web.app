@@ -25,7 +25,8 @@ Contexto de marca para el diseño de la app. Fuente: [Wikipedia](https://es.wiki
 - Archivos en `public/brand/` (SVG, 400×309):
   - `rugby360-blanco.svg` / `rugby360-negro.svg`: logo completo (Portada; el negro para fondos claros, ej. cartel QR impreso).
   - `r360-blanco.svg` / `r360-negro.svg`: versión corta "R-360 · CUBA".
-  - `r360-icono.svg`: solo el círculo con la pelota (menú, "Dar el presente"). `src/app/icon.png` es el ícono de la pestaña/app (512×512, fondo negro).
+  - `r360-icono.svg`: solo el círculo con la pelota (menú, "Dar el presente"). `src/app/icon.png` es el ícono de la pestaña del navegador (512×512, fondo negro).
+  - Ícono de la app en el celular (pantalla de inicio): la pelota con el escudo chico abajo a la derecha. `src/app/apple-icon.png` (iPhone, 180×180) y `public/brand/app-icono-192.png` / `app-icono-512.png` (Android, vía `src/app/manifest.ts`).
 - "blanco" = letras blancas, para fondo oscuro (el de la app). "negro" = letras negras, para fondo claro.
 - La pelota es una imagen embebida en el SVG; si el diseñador pasa la versión vectorial, reemplazarla.
 

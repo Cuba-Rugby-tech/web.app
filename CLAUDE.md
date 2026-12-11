@@ -9,7 +9,7 @@ Proyecto del departamento de Tecnología de la capitanía de Rugby del CUBA. Equ
 - No usar `sendSignInLinkToEmail`, `sendEmailVerification`, `sendPasswordResetEmail` ni ninguna función que envíe mails.
 - No enviar push (FCM), no instalar extensiones de envío de mails (ej.: "Trigger Email") ni integrar servicios de mensajería.
 - El login por **link por email queda deshabilitado**; solo Google.
-- **Excepción autorizada por los admins (12/2026):** los jugadores pueden entrar con Google (cualquier cuenta, pantalla de OAuth "Externo") **solo si un admin habilitó su invitación** desde la ficha (`invitaciones/{email}.habilitada`), y solo para el presentismo (QR + encuesta), sus **lesiones propias** (ver su historial sin notas médicas y avisar una lesión), sus **resultados de tests físicos** (solo lectura) y el **gimnasio** (ver las rutinas de su división y las rutinas individuales que le asignaron, y avisar las sesiones que hizo; el aviso cuenta para los KPIs sin confirmación del PF); ampliaciones autorizadas 12/2026. Habilitar no envía nada: se avisa en persona. Las importaciones crean invitaciones **sin habilitar**. **La regla de oro sigue vigente:** esta excepción no habilita ningún tipo de comunicación a los jugadores de la base ni a sus contactos.
+- **Excepción autorizada por los admins (12/2026):** los jugadores pueden entrar con Google (cualquier cuenta, pantalla de OAuth "Externo") **solo si un admin habilitó su invitación** desde la ficha (`invitaciones/{email}.habilitada`), y solo para el presentismo (QR + encuesta), sus **lesiones propias** (ver su historial sin notas médicas y avisar una lesión), sus **resultados de tests físicos** (solo lectura) y el **gimnasio** (ver las rutinas de su división y las rutinas individuales que le asignaron, y avisar las sesiones que hizo; el aviso cuenta para los KPIs sin confirmación del PF) y su **foto de perfil** (selfie o imagen; solo él la sube o la borra; la ven quienes ven su ficha); ampliaciones autorizadas 12/2026. Habilitar no envía nada: se avisa en persona. Las importaciones crean invitaciones **sin habilitar**. **La regla de oro sigue vigente:** esta excepción no habilita ningún tipo de comunicación a los jugadores de la base ni a sus contactos.
 - Probar con datos ficticios y cuentas del equipo, nunca con emails o teléfonos de jugadores.
 - Esta regla solo se levanta con autorización explícita de los admins (ver `docs/diseno-jugadores.md`).
 
@@ -28,7 +28,7 @@ Proyecto del departamento de Tecnología de la capitanía de Rugby del CUBA. Equ
 
 ### Marca
 
-La app se llama **R-360** (logo "RUGBY 360 · CUBA"). Identidad, logos, escudo y colores oficiales en `docs/marca.md`; archivos en `public/brand/`. Ícono R-360: `r360-icono.svg`. El escudo del club solo va en la Portada y en el cartel QR.
+La app se llama **R-360** (logo "RUGBY 360 · CUBA"). Identidad, logos, escudo y colores oficiales en `docs/marca.md`; archivos en `public/brand/`. Ícono R-360: `r360-icono.svg`. El escudo del club solo va en la Portada, en el cartel QR y en el ícono de la app en el celular (pelota + escudo chico).
 
 **Tema visual "R-360 · Negro" (estilo deportivo, colores oficiales: Pantone 300 `#0091FE` + negro + blanco)**, definido en `src/app/globals.css`:
 
