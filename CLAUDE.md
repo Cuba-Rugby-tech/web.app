@@ -80,6 +80,7 @@ Antes de dar una tarea por terminada: `npm run lint && npm run typecheck`. Si se
 - PRs pequeños y enfocados en una sola cosa; completar la plantilla de PR.
 - Sin `--force` en ramas compartidas.
 - Al abrir un PR, esperar a que termine el deploy (`gh run watch`) y pasar el **link de la preview** (comentario del bot en el PR, `https://cuba-rugby--pr<N>-….web.app`) para probarlo desde el celular.
+- **Permisos documentados:** si un PR cambia quién ve, carga, edita o borra algo (`firestore.rules`, `SECCIONES`, la ficha o el Inicio), actualizar `docs/accesos.md` en el mismo PR. Después del merge, **preguntar** si se aplica el cambio al documento "Modelo de permisos" (Claude Docs: https://claude.ai/artifact/9JRsyfjEw5NYqi46Gxfxmc) y, con el ok, actualizarlo directamente: celdas de las tablas por perfil y la tabla de Decisiones.
 
 ## Convenciones de código
 
