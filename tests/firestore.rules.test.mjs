@@ -1297,3 +1297,28 @@ describe("foto de perfil", () => {
     }
   });
 });
+
+describe("mis datos (jugador)", () => {
+  const ref = (u, id = "11111111") => doc(db(u), "jugadores", id, "privado", "datos");
+  const contacto = { nombre: "Ana Uno", vinculo: "Madre", telefono: "+54 11 5555-0000" };
+
+  test("el jugador ve sus datos y su peso; edita celular y contacto de emergencia", async () => {
+    await assertSucceeds(getDoc(ref(JUG)));
+    await assertSucceeds(getDocs(collection(db(JUG), "jugadores", "11111111", "mediciones")));
+    await assertSucceeds(updateDoc(ref(JUG), { celular: "+54 11 4444-0000", celularPropio: true, contactoEmergencia: contacto }));
+    await assertSucceeds(updateDoc(ref(JUG), { contactoEmergencia: { nombre: "", vinculo: "", telefono: "" } }));
+  });
+
+  test("no edita otros campos ni datos de otro jugador; se valida el formato", async () => {
+    await assertFails(updateDoc(ref(JUG), { email: "otro@ejemplo.com" }));
+    await assertFails(updateDoc(ref(JUG), { obraSocial: { nombre: "Y" } }));
+    await assertFails(updateDoc(ref(JUG, "22222222"), { celular: "1144440000" }));
+    await assertFails(updateDoc(ref(JUG), { celular: "llamame" }));
+    await assertFails(updateDoc(ref(JUG), { celular: "1".repeat(30) }));
+    await assertFails(updateDoc(ref(JUG), { celularPropio: false }));
+    await assertFails(updateDoc(ref(JUG), { contactoEmergencia: { ...contacto, extra: "x" } }));
+    await assertFails(updateDoc(ref(JUG), { contactoEmergencia: { ...contacto, nombre: "x".repeat(61) } }));
+    await assertFails(updateDoc(ref(JUG), { contactoEmergencia: "Ana 1155550000" }));
+    await assertFails(getDocs(collection(db(JUG), "jugadores", "22222222", "mediciones")));
+  });
+});

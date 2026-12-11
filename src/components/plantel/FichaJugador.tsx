@@ -11,9 +11,7 @@ import { PartidosDelJugador } from "@/components/partidos/PartidosDelJugador";
 import { FotoJugador } from "@/components/perfil/FotoJugador";
 import { AccesoJugador } from "@/components/plantel/AccesoJugador";
 import { TestsDelJugador } from "@/components/tests/TestsDelJugador";
-import { PesoDelJugador } from "@/components/mediciones/PesoDelJugador";
-import { fechaLocal } from "@/lib/presentismo";
-import { mesDe, type MedicionMes } from "@/lib/mediciones";
+import { aMedicionMes, PesoDelJugador } from "@/components/mediciones/PesoDelJugador";
 import { GimnasioDelJugador } from "@/components/gimnasio/GimnasioDelJugador";
 import { RutinasIndividuales, veIndividuales } from "@/components/gimnasio/RutinasIndividuales";
 import { cargaGimnasio } from "@/lib/gimnasio";
@@ -40,14 +38,6 @@ interface Medicion {
   fuente?: string;
   fecha?: { toDate: () => Date };
 }
-
-// Medición → mes (la de BD.UAR usa la fecha en que se importó)
-const aMedicionMes = (m: Medicion): MedicionMes & { fuente?: string } => ({
-  mes: m.mes ?? (m.fecha ? mesDe(fechaLocal(m.fecha.toDate())) : "0000-00"),
-  pesoKg: m.pesoKg ?? null,
-  estaturaM: m.estaturaM ?? null,
-  fuente: m.fuente,
-});
 
 interface Detalle {
   privado: Privado | null;
