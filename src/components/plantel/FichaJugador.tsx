@@ -18,7 +18,7 @@ import { cargaGimnasio } from "@/lib/gimnasio";
 import { AsistenciaDelJugador } from "@/components/presentismo/AsistenciaDelJugador";
 import { nombreDivision } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
-import { gestionaLesiones } from "@/lib/lesiones";
+import { veDisponibilidad } from "@/lib/lesiones";
 import { cargaPartidos } from "@/lib/partidos";
 import { edad, iniciales, textoPuesto } from "@/lib/plantel";
 import { esStaff, type Jugador } from "@/lib/types";
@@ -121,7 +121,7 @@ export function FichaJugador({
   const sesion = useAuth();
   const perfil = sesion.estado === "conSesion" && sesion.perfil !== "cargando" ? sesion.perfil : null;
   const esAdmin = perfil?.rol === "admin";
-  const esAT = perfil?.rol === "at"; // asistente táctico: datos básicos, asistencia, partidos y disponibilidad
+  const esAT = perfil?.rol === "at"; // asistente táctico: datos básicos, asistencia, partidos, disponibilidad y lesiones (sin notas)
   const anios = edad(jugador.fechaNac);
   const p = detalle?.privado;
 
@@ -147,7 +147,7 @@ export function FichaJugador({
         </div>
 
         {/* Disponibilidad y apto médico (dato de salud) */}
-        {perfil && (gestionaLesiones(perfil) || esAT) && sesion.estado === "conSesion" && (
+        {perfil && veDisponibilidad(perfil) && sesion.estado === "conSesion" && (
           <EstadoDelJugador perfil={perfil} uid={sesion.user.uid} jugador={jugador} onApto={onApto} />
         )}
 
@@ -174,16 +174,16 @@ export function FichaJugador({
           </section>
         )}
 
-        {perfil && perfil.rol !== "preparador" && !esAT && <LesionesDelJugador perfil={perfil} jugadorId={jugador.id} />}
+        {perfil && perfil.rol !== "preparador" && <LesionesDelJugador perfil={perfil} jugadorId={jugador.id} />}
 
-        {perfil && perfil.rol !== "medico" && !esAT && (
+        {perfil && !esAT && (
           <section className="mt-6">
             <h3 className="border-b border-borde pb-1 text-sm font-semibold text-acento">Tests físicos</h3>
             <TestsDelJugador jugadorId={jugador.id} divisionId={jugador.divisionActual} />
           </section>
         )}
 
-        {(cargaGimnasio(perfil) || esStaff(perfil?.rol)) && (
+        {(cargaGimnasio(perfil) || esStaff(perfil?.rol) || perfil?.rol === "medico") && (
           <section className="mt-6">
             <h3 className="border-b border-borde pb-1 text-sm font-semibold text-acento">Gimnasio</h3>
             <GimnasioDelJugador jugadorId={jugador.id} divisionId={jugador.divisionActual} />

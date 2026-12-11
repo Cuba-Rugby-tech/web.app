@@ -2,13 +2,14 @@
 
 import { collection, getDocs, query, where } from "firebase/firestore";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useAuth } from "@/components/auth/AuthProvider";
 import { useEquipos } from "@/components/equipos/useEquipos";
 import { BarraApp } from "@/components/navegacion/BarraApp";
 import { leerLesionesDeDivision } from "@/components/lesiones/datos";
+import { borrarCheckin, borrarSesion, guardarCambios, leerCheckins, leerSesion, type Checkin, type Sesion } from "@/components/presentismo/datos";
 import { borrarCheckin, guardarCambios, leerCheckins, leerSesion, type Checkin, type Sesion } from "@/components/presentismo/datos";
 import { FotoJugador } from "@/components/perfil/FotoJugador";
 import { useConfirmar } from "@/components/ui/Confirmacion";
@@ -28,7 +29,7 @@ import {
   type EstadoAsistencia,
   type MarcaAsistencia,
 } from "@/lib/presentismo";
-import type { Jugador } from "@/lib/types";
+import { esStaff, type Jugador } from "@/lib/types";
 
 const DEMORA_GUARDADO_MS = 800;
 
@@ -118,6 +119,9 @@ function Lista() {
   const sesionAuth = useAuth();
   const confirmar = useConfirmar();
   const listo = sesionAuth.estado === "conSesion" && sesionAuth.perfil !== "cargando";
+  const perfil = sesionAuth.estado === "conSesion" && sesionAuth.perfil !== "cargando" ? sesionAuth.perfil : null;
+  const router = useRouter();
+  const [borrando, setBorrando] = useState(false);
 
   const [sesion, setSesion] = useState<Sesion | null | undefined>(undefined);
   const [jugadores, setJugadores] = useState<Jugador[] | null>(null);
@@ -287,6 +291,37 @@ function Lista() {
       setError(`No se pudo borrar el presente por QR: ${(err as Error).message}`);
     }
   }
+
+  // Borrar la sesión entera (tomada por error): descuenta las marcas de los totales y borra los presentes por QR
+  async function borrarLaSesion() {
+    if (!sesion) return;
+    const ok = await confirmar({
+      titulo: "Borrar sesión",
+      mensaje: (
+        <p>
+          Se borra la sesión del {sesion.fecha.split("-").reverse().join("/")} · {sesion.hora} con todas sus marcas, los
+          presentes por QR y las respuestas de la encuesta. Los porcentajes de asistencia se recalculan. No se puede deshacer.
+        </p>
+      ),
+      confirmar: "Borrar sesión",
+      peligro: true,
+    });
+    if (!ok) return;
+    setBorrando(true);
+    try {
+      await borrarSesion(sesion);
+      router.push("/presentismo/");
+    } catch (err) {
+      setError(`No se pudo borrar la sesión: ${(err as Error).message}`);
+      setBorrando(false);
+    }
+  }
+  const puedeBorrar =
+    !!perfil &&
+    !!sesion &&
+    (perfil.rol === "admin" ||
+      perfil.rol === "coordinacion" ||
+      (esStaff(perfil.rol) && (perfil.divisiones ?? []).includes(sesion.divisionId)));
 
   async function todosPresentes() {
     const sinMarcar = idsFiltro.filter((jid) => !actual[jid]);
@@ -505,6 +540,18 @@ function Lista() {
             );
           })}
         </ul>
+      )}
+
+      {puedeBorrar && (
+        <div className="mt-10 border-t border-borde pt-4 text-right">
+          <button
+            onClick={borrarLaSesion}
+            disabled={borrando || guardando || cambios.size > 0}
+            className="rounded-xl border border-red-400/40 px-4 py-2 text-sm text-red-300 hover:bg-red-500/10 disabled:opacity-40"
+          >
+            {borrando ? "Borrando…" : "Borrar sesión"}
+          </button>
+        </div>
       )}
     </>
   );

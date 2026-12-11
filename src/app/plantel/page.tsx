@@ -13,6 +13,7 @@ import { getDb } from "@/lib/firebase/client";
 import { leerLesionesAbiertas } from "@/components/disponibilidad/datos";
 import { Semaforo } from "@/components/disponibilidad/Semaforo";
 import { disponibilidadDe, ESTADOS_DISPONIBILIDAD, ORDEN_DISPONIBILIDAD, type EstadoDisponibilidad } from "@/lib/disponibilidad";
+import { veDisponibilidad, type Lesion } from "@/lib/lesiones";
 import { gestionaLesiones, type Lesion } from "@/lib/lesiones";
 import { FotoJugador } from "@/components/perfil/FotoJugador";
 import { fechaLocal } from "@/lib/presentismo";
@@ -37,7 +38,7 @@ export default function PlantelPage() {
   const [texto, setTexto] = useState("");
   const [estado, setEstado] = useState<EstadoDisponibilidad | "">("");
   const [lesiones, setLesiones] = useState<Lesion[] | null>(null);
-  const veDisponibilidad = gestionaLesiones(perfil) || perfil?.rol === "at";
+  const veDispo = veDisponibilidad(perfil);
   const [seleccionado, setSeleccionado] = useState<Jugador | null>(null);
   const cerrarFicha = useCallback(() => setSeleccionado(null), []);
   const { deDivision, nombreEquipo: nombreDeEquipo } = useEquipos(!!puedeVer);
@@ -67,12 +68,12 @@ export default function PlantelPage() {
 
   // Lesiones abiertas para el semáforo de disponibilidad (solo quienes gestionan lesiones)
   useEffect(() => {
-    if (!perfil || !veDisponibilidad) return;
+    if (!perfil || !veDispo) return;
     const ids = porDivision(perfil.rol) ? (perfil.divisiones ?? []) : DIVISIONES.map((d) => d.id);
     leerLesionesAbiertas(ids)
       .then(setLesiones)
       .catch(() => setLesiones([]));
-  }, [perfil, veDisponibilidad]);
+  }, [perfil, veDispo]);
 
   const dispo = useMemo(
     () => new Map(disponibilidadDe(jugadores ?? [], lesiones ?? [], fechaLocal()).map((f) => [f.jugadorId, f.estado])),
@@ -190,7 +191,7 @@ export default function PlantelPage() {
                 ))}
                 {equiposDivision.length > 0 && <option value="sin-equipo">Sin equipo asignado</option>}
               </select>
-              {veDisponibilidad && lesiones && (
+              {veDispo && lesiones && (
                 <select
                   value={estado}
                   onChange={(e) => setEstado(e.target.value as EstadoDisponibilidad | "")}
@@ -218,7 +219,7 @@ export default function PlantelPage() {
                   <th className="py-2 pr-3 font-medium">Equipo</th>
                   <th className="py-2 pr-3 font-medium">Puesto</th>
                   <th className="py-2 pr-3 font-medium">Edad</th>
-                  {veDisponibilidad && <th className="py-2 font-medium">Disponibilidad</th>}
+                  {veDispo && <th className="py-2 font-medium">Disponibilidad</th>}
                 </tr>
               </thead>
               <tbody>
@@ -238,7 +239,7 @@ export default function PlantelPage() {
                     <td className="py-2 pr-3">{nombreEquipo(j) || "—"}</td>
                     <td className="py-2 pr-3">{textoPuesto(j)}</td>
                     <td className="py-2 pr-3">{edad(j.fechaNac) ?? "—"}</td>
-                    {veDisponibilidad && <td className="py-2">{dispo.get(j.id) && lesiones ? <Semaforo estado={dispo.get(j.id)!} conTexto /> : null}</td>}
+                    {veDispo && <td className="py-2">{dispo.get(j.id) && lesiones ? <Semaforo estado={dispo.get(j.id)!} conTexto /> : null}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -251,6 +252,14 @@ export default function PlantelPage() {
                     onClick={() => setSeleccionado(j)}
                     className="flex w-full items-center gap-3 rounded-2xl border border-borde p-3 text-left bg-superficie"
                   >
+                    <p className="flex items-center gap-2 font-semibold text-texto">
+                      {veDispo && lesiones && dispo.get(j.id) && <Semaforo estado={dispo.get(j.id)!} />}
+                      {j.apellido}, {j.nombre}
+                    </p>
+                    <p className="text-sm text-tenue">
+                      {nombreDivision(j.divisionActual)}
+                      {nombreEquipo(j) ? ` · ${nombreEquipo(j)}` : ""} · {textoPuesto(j)} · {edad(j.fechaNac) ?? "—"} años
+                    </p>
                     <FotoJugador jugadorId={j.id} iniciales={iniciales(j)} tamano="h-11 w-11 text-sm" diferida />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-2 font-semibold text-texto">

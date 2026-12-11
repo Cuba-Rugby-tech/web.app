@@ -26,6 +26,7 @@ import { fechaLocal } from "@/lib/presentismo";
 import {
   alDia,
   cargaTests,
+  veTests,
   conUnidad,
   cumpleEstandar,
   formatoValor,
@@ -92,7 +93,7 @@ export default function TestsPage() {
   const perfil = sesion.estado === "conSesion" && sesion.perfil !== "cargando" ? sesion.perfil : null;
   const uid = sesion.estado === "conSesion" ? sesion.user.uid : "";
   const carga = cargaTests(perfil);
-  const puedeVer = carga || esStaff(perfil?.rol);
+  const puedeVer = veTests(perfil);
   const misDivisiones = useMemo(
     () => (esStaff(perfil?.rol) ? DIVISIONES.filter((d) => perfil.divisiones?.includes(d.id)) : DIVISIONES),
     [perfil],
@@ -172,7 +173,7 @@ export default function TestsPage() {
           <p className="mt-6 text-tenue">Cargando…</p>
         ) : !puedeVer ? (
           <p className="mt-6 rounded-xl bg-amber-400/10 p-4 text-amber-200">
-            Esta sección es para el preparador físico, el staff, Capitanía y admins.{" "}
+            Esta sección es para el preparador físico, el staff, los médicos, Capitanía y admins.{" "}
             {perfil?.rol === "jugador" ? (
               <Link href="/tests/mios/" className="underline">Ir a Mis tests</Link>
             ) : (

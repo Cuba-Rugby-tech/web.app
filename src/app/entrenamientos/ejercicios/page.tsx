@@ -10,12 +10,14 @@ import { useConfirmar } from "@/components/ui/Confirmacion";
 import {
   CATEGORIAS_ENTRENAMIENTO,
   cargaEntrenamientos,
+  editaEjercicio,
   filtrarEjerciciosCampo,
   LIMITES,
   nombreCategoria,
   validarEjercicioCampo,
   veEntrenamientos,
   type CategoriaEntrenamiento,
+  type DatosEjercicioCampo,
   type EjercicioCampo,
 } from "@/lib/entrenamientos";
 
@@ -150,7 +152,7 @@ export default function EjerciciosCampoPage() {
                           ▶ Ver video
                         </a>
                       )}
-                      {carga && (
+                      {editaEjercicio(perfil, uid, e) && (
                         <button onClick={() => setAbierto(e)} className="text-xs text-acento hover:underline">
                           Editar
                         </button>
@@ -189,7 +191,7 @@ function FormEjercicio({
 }: {
   ejercicio: EjercicioCampo | null;
   onCerrar: () => void;
-  onGuardar: (d: Omit<EjercicioCampo, "id">) => Promise<void>;
+  onGuardar: (d: DatosEjercicioCampo) => Promise<void>;
   onBorrar?: () => void;
 }) {
   const [nombre, setNombre] = useState(ejercicio?.nombre ?? "");
