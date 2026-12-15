@@ -79,8 +79,8 @@ const SECCIONES: Seccion[] = [
   {
     titulo: "Entrenamientos",
     items: [
-      { href: "/entrenamientos/ejercicios/", texto: "Ejercicios", icono: "pizarra", visible: veEntrenamientos },
-      { href: "/entrenamientos/", texto: "Planes", icono: "pizarra", visible: veEntrenamientos },
+      { href: "/entrenamientos/ejercicios/", texto: "Ejercicios", icono: "conos", visible: veEntrenamientos },
+      { href: "/entrenamientos/", texto: "Planes", icono: "plan", visible: veEntrenamientos },
       { href: "/videoteca/", texto: "Videoteca", icono: "video", visible: veEntrenamientos },
     ],
   },
@@ -88,7 +88,7 @@ const SECCIONES: Seccion[] = [
     titulo: "Estadística",
     items: [
       { href: "/partidos/", texto: "Partidos", icono: "partidos", visible: staffOAT },
-      { href: "/partidos/vivo/", texto: "Día de partido", icono: "partidos", visible: esStaffOMas },
+      { href: "/partidos/vivo/", texto: "Día de partido", icono: "cronometro", visible: esStaffOMas },
       { texto: "GPS", icono: "gps", visible: esStaffOMas },
     ],
   },
@@ -97,9 +97,9 @@ const SECCIONES: Seccion[] = [
     items: [
       { href: "/admin/divisiones/", texto: "Divisiones", icono: "divisiones", visible: esAdminOCoord },
       { href: "/admin/usuarios/", texto: "Usuarios", icono: "usuarios", visible: esAdmin },
-      { href: "/admin/ver-como/", texto: "Ver como", icono: "usuarios", visible: esAdmin },
+      { href: "/admin/ver-como/", texto: "Ver como", icono: "ojo", visible: esAdmin },
       { href: "/admin/importar/", texto: "Importar", icono: "importar", visible: esAdmin },
-      { href: "/admin/demo/", texto: "Demo", icono: "usuarios", visible: esAdmin },
+      { href: "/admin/demo/", texto: "Demo", icono: "demo", visible: esAdmin },
     ],
   },
 ];
@@ -118,8 +118,12 @@ const ICONOS = {
   agua: "M12 3s-6 7-6 11a6 6 0 0012 0c0-4-6-11-6-11z",
   calendario: "M8 2v3m8-3v3M4 8h16M5 5h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1zm3 7h2m3 0h2m-7 4h2m3 0h2",
   partidos: "M4 20V10m6 10V4m6 16v-8m4 8H2",
-  pizarra: "M9 3h6v3H9zM9 5H6v16h12V5h-3m-6 7h6m-6 4h4",
   video: "M4 6h11a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1V7a1 1 0 011-1zm12 4l5-3v10l-5-3",
+  conos: "M12 3l-6 16h12zM8.5 13h7M3 21h18",
+  plan: "M9 3h6v3H9zM9 5H6v16h12V5h-3M9 12l1.5 1.5L13 11m-4 6l1.5 1.5L13 16",
+  cronometro: "M10 2h4m-2 0v3m0 4v4l2.5 2.5M12 21a8 8 0 100-16 8 8 0 000 16z",
+  ojo: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zm10 3a3 3 0 100-6 3 3 0 000 6z",
+  demo: "M9 3h6M10 3v6l-5 9a2 2 0 001.7 3h10.6a2 2 0 001.7-3l-5-9V3M7.5 15h9",
   gps: "M12 21s-7-6.5-7-12a7 7 0 0114 0c0 5.5-7 12-7 12zm0-9a3 3 0 100-6 3 3 0 000 6z",
   divisiones: "M4 5h16M4 12h16M4 19h16M8 3v4m8 3v4m-4 3v4",
   usuarios: "M15 7a3 3 0 11-6 0 3 3 0 016 0zM3 20a6 6 0 0112 0m3-9v6m3-3h-6",
