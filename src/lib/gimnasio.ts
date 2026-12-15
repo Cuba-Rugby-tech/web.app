@@ -120,6 +120,18 @@ export interface Rutina {
   ejercicios: LineaRutina[];
 }
 
+// Rutina individual (readaptación, trabajo extra): asignada a un jugador, con vencimiento opcional
+export interface RutinaIndividual extends Rutina {
+  jugadorId: string;
+  hasta: string | null; // AAAA-MM-DD inclusive; null = sin vencimiento
+}
+
+export const vigente = (r: { hasta: string | null }, hoy: string) => !r.hasta || r.hasta >= hoy;
+
+export function validarHasta(hasta: string | null): string | null {
+  return hasta && !/^\d{4}-\d{2}-\d{2}$/.test(hasta) ? "Revisá la fecha de vencimiento." : null;
+}
+
 export const MAX_EJERCICIOS = 15;
 
 const entero = (v: unknown, min: number, max: number) =>

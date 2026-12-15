@@ -1,7 +1,7 @@
 name: Deploy Firebase Hosting
 
 # PR  -> URL de preview (canal temporal, expira en 3 días; se borra al cerrar o mergear el PR)
-# main -> producción
+# main -> producción: primero publica firestore.rules y después la app
 on:
   pull_request:
     types: [opened, synchronize, reopened, closed]
@@ -39,6 +39,16 @@ jobs:
           exit $faltan
       - run: npm ci
       - run: npm run build
+      # Solo en main: publica las reglas antes que la app, para que la app nueva no choque con reglas viejas
+      - name: Publicar reglas de Firestore
+        if: github.event_name == 'push'
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          trap 'rm -f "$RUNNER_TEMP/sa.json"' EXIT
+          npx --yes firebase-tools@latest deploy --only firestore:rules --project cubaglogin --non-interactive
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}

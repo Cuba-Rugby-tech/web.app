@@ -9,10 +9,12 @@ import { useDivisiones } from "@/components/divisiones/useDivisiones";
 import { useEquipos } from "@/components/equipos/useEquipos";
 import { Opcion } from "@/components/lesiones/FormLesion";
 import { BarraApp } from "@/components/navegacion/BarraApp";
+import { leerResumenMes } from "@/components/entrenamientos/datos";
 import { leerPartidos } from "@/components/partidos/datos";
 import { PastillaResultado } from "@/components/partidos/ItemPartido";
 import { useConfirmar } from "@/components/ui/Confirmacion";
 import { deFecha, entrenamientosDeFecha, esLibre, MAX_MOTIVO, semanasDelMes, validarMotivo } from "@/lib/calendario";
+import { cargaPlanes, idPlan, totalMinutos, veEntrenamientos, type ResumenPlan } from "@/lib/entrenamientos";
 import { DIVISIONES, nombreDivision } from "@/lib/estructura";
 import { cargaPartidos, resultado, type Partido } from "@/lib/partidos";
 import { fechaLocal } from "@/lib/presentismo";
@@ -66,6 +68,16 @@ export default function CalendarioPage() {
     if (puede) cargarPartidos();
   }, [puede, cargarPartidos]);
 
+  // Planes de entrenamiento del mes (módulo Entrenamientos): qué entrenamientos están planificados
+  const vePlanes = veEntrenamientos(perfil);
+  const planifica = cargaPlanes(perfil, div);
+  const mesClave = `${mes.anio}-${String(mes.mes).padStart(2, "0")}`;
+  const [planes, setPlanes] = useState<Record<string, ResumenPlan>>({});
+  useEffect(() => {
+    setPlanes({});
+    if (vePlanes && div) leerResumenMes(div, mesClave).then(setPlanes, () => setPlanes({}));
+  }, [vePlanes, div, mesClave]);
+
   const doc = divisiones?.[div];
   const horarios = doc?.horarios ?? [];
   const libres = doc?.diasLibres ?? {};
@@ -90,12 +102,24 @@ export default function CalendarioPage() {
     return (
       <div className={compacto ? "mt-1 space-y-0.5 text-[11px] leading-tight" : "space-y-1 text-sm"}>
         {libre && <p className="truncate text-green-300">🌴 {libres[f] || "Día libre"}</p>}
-        {ents.map((h) => (
-          <p key={h.hora} className="truncate text-suave">
-            🏉 {h.hora}
-            {!compacto && ` · Entrenamiento en ${h.lugar}`}
-          </p>
-        ))}
+        {ents.map((h) => {
+          const id = idPlan(div, f, h.hora);
+          const plan = planes[id];
+          return (
+            <div key={h.hora}>
+              <p className="truncate text-suave">
+                🏉 {h.hora}
+                {!compacto && ` · Entrenamiento en ${h.lugar}`}
+                {compacto && plan && " 📋"}
+              </p>
+              {!compacto && vePlanes && (plan || planifica) && (
+                <Link href={`/entrenamientos/?division=${div}&sesion=${id}`} className="ml-5 text-xs text-acento hover:underline">
+                  {plan ? `📋 Ver plan (${totalMinutos(plan)}′)` : "Planificar →"}
+                </Link>
+              )}
+            </div>
+          );
+        })}
         {ps.map((p) => {
           const r = resultado(p);
           return (

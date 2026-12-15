@@ -8,6 +8,7 @@ import {
   borrarAviso,
   guardarAviso,
   leerEjercicios,
+  leerIndividuales,
   leerMisAvisos,
   leerObjetivos,
   leerRutinas,
@@ -29,6 +30,7 @@ import {
   sumarDias,
   textoLinea,
   validarAviso,
+  vigente,
   type AvisoGimnasio,
   type Ejercicio,
   type Rutina,
@@ -39,11 +41,13 @@ import { resumenTest, testPorId } from "@/lib/tests";
 import type { Jugador } from "@/lib/types";
 
 // Gimnasio del jugador (ampliación autorizada por los admins, 12/2026): ve las rutinas de su división
+// y las rutinas individuales que le asignaron (vigentes),
 // y avisa cuando hizo una. El aviso cuenta directo para el objetivo semanal. Regla de oro: no se envía nada.
 
 interface Datos {
   jugador: Jugador;
-  rutinas: Rutina[];
+  rutinas: Rutina[]; // primero las individuales vigentes, después las de su división
+  individuales: Record<string, string | null>; // id → vence (AAAA-MM-DD) o null
   ejercicios: Ejercicio[];
   tests: ResultadosJugador;
   objetivo: number;
@@ -69,7 +73,8 @@ export default function MiGimnasioPage() {
       if (!s.exists()) throw new Error("No encontramos tu ficha.");
       const jugador = { id: s.id, ...(s.data() as Omit<Jugador, "id">) };
       const div = jugador.divisionActual;
-      const [rutinas, propios, tests, obj, avisos] = await Promise.all([
+      const [individuales, rutinas, propios, tests, obj, avisos] = await Promise.all([
+        leerIndividuales(jugadorId),
         leerRutinas(div),
         leerEjercicios(),
         leerTestsJugador(jugadorId).catch(() => ({})),
@@ -78,7 +83,8 @@ export default function MiGimnasioPage() {
       ]);
       setDatos({
         jugador,
-        rutinas: rutinasPara(rutinas, tipoPuesto(jugador)),
+        rutinas: [...individuales.filter((r) => vigente(r, fechaLocal())), ...rutinasPara(rutinas, tipoPuesto(jugador))],
+        individuales: Object.fromEntries(individuales.map((r) => [r.id, r.hasta])),
         ejercicios: catalogo(propios),
         tests,
         objetivo: obj[div],
@@ -138,7 +144,7 @@ export default function MiGimnasioPage() {
 
             <h2 className="etiqueta mt-8 text-tenue">Tus rutinas</h2>
             {datos.rutinas.length === 0 ? (
-              <p className="mt-2 text-sm text-suave">Tu división todavía no tiene rutinas cargadas.</p>
+              <p className="mt-2 text-sm text-suave">Todavía no tenés rutinas cargadas.</p>
             ) : (
               <div className="mt-2 space-y-3">
                 {datos.rutinas.map((r) => {
@@ -150,7 +156,15 @@ export default function MiGimnasioPage() {
                   return (
                     <section key={r.id} className="rounded-2xl border border-borde bg-superficie p-4">
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <h3 className="font-semibold text-texto">{r.nombre}</h3>
+                        <h3 className="font-semibold text-texto">
+                          {r.nombre}
+                          {r.id in datos.individuales && (
+                            <span className="etiqueta mt-1 block w-fit rounded-md bg-acento/15 px-1.5 py-0.5 text-xs text-acento">
+                              Tu plan individual
+                              {datos.individuales[r.id] ? ` · hasta el ${fechaCorta(datos.individuales[r.id]!)}` : ""}
+                            </span>
+                          )}
+                        </h3>
                         <span className="text-xs text-tenue">
                           {r.dias.map((d) => DIAS[d - 1].slice(0, 3)).join(", ") || "Sin días fijos"}
                         </span>

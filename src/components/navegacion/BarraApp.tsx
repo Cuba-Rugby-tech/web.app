@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 
 import { salir } from "@/components/auth/acciones";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { veEntrenamientos } from "@/lib/entrenamientos";
 import { NOMBRE_ROL, type Perfil, esStaff } from "@/lib/types";
 import { cargaMediciones } from "@/lib/mediciones";
 import { cargaNutricion, veNutricion } from "@/lib/nutricion";
@@ -37,8 +38,8 @@ const staffOAT = (p: Perfil | null) => esStaffOMas(p) || esAT(p);
 const esAdminOCoord = (p: Perfil | null) => p?.rol === "admin" || p?.rol === "coordinacion";
 const esAdmin = (p: Perfil | null) => p?.rol === "admin";
 const veJugadores = (p: Perfil | null) => staffOAT(p) || p?.rol === "medico" || p?.rol === "preparador";
-const veLesiones = (p: Perfil | null) => esStaffOMas(p) || p?.rol === "medico";
-const veTests = (p: Perfil | null) => esStaffOMas(p) || p?.rol === "preparador";
+const veLesiones = (p: Perfil | null) => esStaffOMas(p) || p?.rol === "medico" || esAT(p);
+const veTests = (p: Perfil | null) => esStaffOMas(p) || p?.rol === "preparador" || p?.rol === "medico";
 const armaEquipos = (p: Perfil | null) =>
   esAdminOCoord(p) || (esStaff(p?.rol) && (p.divisiones ?? []).length > 0);
 
@@ -55,6 +56,7 @@ const SECCIONES: Seccion[] = [
     items: [
       { href: "/plantel/", texto: "Lista", icono: "jugadores", visible: veJugadores },
       { href: "/plantel/equipos/", texto: "Equipos", icono: "equipos", visible: armaEquipos },
+      { href: "/mis-datos/", texto: "Mis datos", icono: "jugadores", visible: (p) => p?.rol === "jugador" },
     ],
   },
   {
@@ -76,6 +78,13 @@ const SECCIONES: Seccion[] = [
     ],
   },
   {
+    titulo: "Entrenamientos",
+    items: [
+      { href: "/entrenamientos/ejercicios/", texto: "Ejercicios", icono: "pizarra", visible: veEntrenamientos },
+      { href: "/entrenamientos/", texto: "Planes", icono: "pizarra", visible: veEntrenamientos },
+    ],
+  },
+  {
     titulo: "Estadística",
     items: [
       { href: "/partidos/", texto: "Partidos", icono: "partidos", visible: staffOAT },
@@ -90,6 +99,7 @@ const SECCIONES: Seccion[] = [
       { href: "/admin/usuarios/", texto: "Usuarios", icono: "usuarios", visible: esAdmin },
       { href: "/admin/ver-como/", texto: "Ver como", icono: "usuarios", visible: esAdmin },
       { href: "/admin/importar/", texto: "Importar", icono: "importar", visible: esAdmin },
+      { href: "/admin/demo/", texto: "Demo", icono: "usuarios", visible: esAdmin },
     ],
   },
 ];
@@ -108,6 +118,7 @@ const ICONOS = {
   agua: "M12 3s-6 7-6 11a6 6 0 0012 0c0-4-6-11-6-11z",
   calendario: "M8 2v3m8-3v3M4 8h16M5 5h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1zm3 7h2m3 0h2m-7 4h2m3 0h2",
   partidos: "M4 20V10m6 10V4m6 16v-8m4 8H2",
+  pizarra: "M9 3h6v3H9zM9 5H6v16h12V5h-3m-6 7h6m-6 4h4",
   gps: "M12 21s-7-6.5-7-12a7 7 0 0114 0c0 5.5-7 12-7 12zm0-9a3 3 0 100-6 3 3 0 000 6z",
   divisiones: "M4 5h16M4 12h16M4 19h16M8 3v4m8 3v4m-4 3v4",
   usuarios: "M15 7a3 3 0 11-6 0 3 3 0 016 0zM3 20a6 6 0 0112 0m3-9v6m3-3h-6",

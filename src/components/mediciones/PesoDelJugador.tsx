@@ -12,6 +12,21 @@ import {
 } from "@/lib/mediciones";
 import { fechaLocal } from "@/lib/presentismo";
 
+// Medición guardada (jugadores/{id}/mediciones) → mes. La de BD.UAR usa la fecha en que se importó.
+export interface MedicionGuardada {
+  mes?: string;
+  pesoKg?: number | null;
+  estaturaM?: number | null;
+  fuente?: string;
+  fecha?: { toDate: () => Date };
+}
+export const aMedicionMes = (m: MedicionGuardada): MedicionMes & { fuente?: string } => ({
+  mes: m.mes ?? (m.fecha ? mesDe(fechaLocal(m.fecha.toDate())) : "0000-00"),
+  pesoKg: m.pesoKg ?? null,
+  estaturaM: m.estaturaM ?? null,
+  fuente: m.fuente,
+});
+
 // Peso y altura en la ficha: la última medición, el cambio contra la anterior y la evolución de los últimos 12 meses.
 
 const fmt = (n: number) =>

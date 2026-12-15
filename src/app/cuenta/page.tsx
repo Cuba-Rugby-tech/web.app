@@ -6,6 +6,7 @@ import { useState } from "react";
 import { ingresarConGoogle, salir } from "@/components/auth/acciones";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { BarraApp } from "@/components/navegacion/BarraApp";
+import { MiFoto } from "@/components/perfil/MiFoto";
 import { NOMBRE_ROL } from "@/lib/types";
 
 const MENSAJES_ERROR: Record<string, string> = {
@@ -85,6 +86,18 @@ export default function CuentaPage() {
                     Ver jugadores
                   </Link>
                 )}
+
+              {sesion.perfil !== "cargando" && sesion.perfil?.rol === "jugador" && sesion.perfil.jugadorId && (
+                <MiFoto
+                  jugadorId={sesion.perfil.jugadorId}
+                  iniciales={sesion.perfil.nombre
+                    .split(" ")
+                    .slice(0, 2)
+                    .map((p) => p[0] ?? "")
+                    .join("")
+                    .toUpperCase()}
+                />
+              )}
 
               {sesion.perfil !== "cargando" && sesion.perfil?.rol === "jugador" && (
                 <Link

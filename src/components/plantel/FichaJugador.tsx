@@ -8,19 +8,19 @@ import { useEquipos } from "@/components/equipos/useEquipos";
 import { EstadoDelJugador } from "@/components/disponibilidad/EstadoDelJugador";
 import { LesionesDelJugador } from "@/components/lesiones/LesionesDelJugador";
 import { PartidosDelJugador } from "@/components/partidos/PartidosDelJugador";
+import { FotoJugador } from "@/components/perfil/FotoJugador";
 import { AccesoJugador } from "@/components/plantel/AccesoJugador";
 import { TestsDelJugador } from "@/components/tests/TestsDelJugador";
-import { PesoDelJugador } from "@/components/mediciones/PesoDelJugador";
-import { fechaLocal } from "@/lib/presentismo";
-import { mesDe, type MedicionMes } from "@/lib/mediciones";
+import { aMedicionMes, PesoDelJugador } from "@/components/mediciones/PesoDelJugador";
 import { GimnasioDelJugador } from "@/components/gimnasio/GimnasioDelJugador";
+import { RutinasIndividuales, veIndividuales } from "@/components/gimnasio/RutinasIndividuales";
 import { cargaGimnasio } from "@/lib/gimnasio";
 import { AsistenciaDelJugador } from "@/components/presentismo/AsistenciaDelJugador";
 import { nombreDivision } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
-import { gestionaLesiones } from "@/lib/lesiones";
+import { veDisponibilidad } from "@/lib/lesiones";
 import { cargaPartidos } from "@/lib/partidos";
-import { edad, textoPuesto } from "@/lib/plantel";
+import { edad, iniciales, textoPuesto } from "@/lib/plantel";
 import { esStaff, type Jugador } from "@/lib/types";
 
 interface Privado {
@@ -38,14 +38,6 @@ interface Medicion {
   fuente?: string;
   fecha?: { toDate: () => Date };
 }
-
-// Medición → mes (la de BD.UAR usa la fecha en que se importó)
-const aMedicionMes = (m: Medicion): MedicionMes & { fuente?: string } => ({
-  mes: m.mes ?? (m.fecha ? mesDe(fechaLocal(m.fecha.toDate())) : "0000-00"),
-  pesoKg: m.pesoKg ?? null,
-  estaturaM: m.estaturaM ?? null,
-  fuente: m.fuente,
-});
 
 interface Detalle {
   privado: Privado | null;
@@ -129,7 +121,7 @@ export function FichaJugador({
   const sesion = useAuth();
   const perfil = sesion.estado === "conSesion" && sesion.perfil !== "cargando" ? sesion.perfil : null;
   const esAdmin = perfil?.rol === "admin";
-  const esAT = perfil?.rol === "at"; // asistente táctico: datos básicos, asistencia, partidos y disponibilidad
+  const esAT = perfil?.rol === "at"; // asistente táctico: datos básicos, asistencia, partidos, disponibilidad y lesiones (sin notas)
   const anios = edad(jugador.fechaNac);
   const p = detalle?.privado;
 
@@ -138,7 +130,8 @@ export function FichaJugador({
       <button aria-label="Cerrar" onClick={onCerrar} className="absolute inset-0 bg-black/60" />
       <aside className="relative h-full w-full max-w-md overflow-y-auto bg-panel p-6 shadow-xl">
         <div className="flex items-start justify-between gap-4">
-          <div>
+          <FotoJugador jugadorId={jugador.id} iniciales={iniciales(jugador)} />
+          <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold uppercase tracking-widest text-tenue">
               {nombreDivision(jugador.divisionActual)}
               {deDivision(jugador.divisionActual).length > 0 && ` · ${nombreEquipo(jugador.equipoActual) ?? "Sin equipo"}`}
@@ -154,7 +147,7 @@ export function FichaJugador({
         </div>
 
         {/* Disponibilidad y apto médico (dato de salud) */}
-        {perfil && (gestionaLesiones(perfil) || esAT) && sesion.estado === "conSesion" && (
+        {perfil && veDisponibilidad(perfil) && sesion.estado === "conSesion" && (
           <EstadoDelJugador perfil={perfil} uid={sesion.user.uid} jugador={jugador} onApto={onApto} />
         )}
 
@@ -181,19 +174,26 @@ export function FichaJugador({
           </section>
         )}
 
-        {perfil && perfil.rol !== "preparador" && !esAT && <LesionesDelJugador perfil={perfil} jugadorId={jugador.id} />}
+        {perfil && perfil.rol !== "preparador" && <LesionesDelJugador perfil={perfil} jugadorId={jugador.id} />}
 
-        {perfil && perfil.rol !== "medico" && !esAT && (
+        {perfil && !esAT && (
           <section className="mt-6">
             <h3 className="border-b border-borde pb-1 text-sm font-semibold text-acento">Tests físicos</h3>
             <TestsDelJugador jugadorId={jugador.id} divisionId={jugador.divisionActual} />
           </section>
         )}
 
-        {(cargaGimnasio(perfil) || esStaff(perfil?.rol)) && (
+        {(cargaGimnasio(perfil) || esStaff(perfil?.rol) || perfil?.rol === "medico") && (
           <section className="mt-6">
             <h3 className="border-b border-borde pb-1 text-sm font-semibold text-acento">Gimnasio</h3>
             <GimnasioDelJugador jugadorId={jugador.id} divisionId={jugador.divisionActual} />
+          </section>
+        )}
+
+        {perfil && veIndividuales(perfil) && sesion.estado === "conSesion" && (
+          <section className="mt-6">
+            <h3 className="border-b border-borde pb-1 text-sm font-semibold text-acento">Rutinas individuales</h3>
+            <RutinasIndividuales perfil={perfil} uid={sesion.user.uid} jugador={jugador} />
           </section>
         )}
 

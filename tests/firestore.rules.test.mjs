@@ -349,6 +349,15 @@ describe("presentismo", () => {
     await assertFails(updateDoc(doc(db(STAFF), "sesiones", ID), { fecha: "2026-12-09" }));
   });
 
+  test("borran la sesión staff y manager de la división, Capitanía y admin; AT, PF y otro staff no", async () => {
+    await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), "sesiones", ID), base));
+    for (const u of [STAFF_M19, AT, PF, MED, JUG]) await assertFails(deleteDoc(doc(db(u), "sesiones", ID)));
+    for (const u of [STAFF, MAN, COORD, ADMIN]) {
+      await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), "sesiones", ID), base));
+      await assertSucceeds(deleteDoc(doc(db(u), "sesiones", ID)));
+    }
+  });
+
   test("jugador no toma lista ni ve sesiones", async () => {
     await assertFails(setDoc(doc(db(JUG), "sesiones", ID), base));
     await setDoc(doc(db(ADMIN), "sesiones", ID), base);
@@ -660,6 +669,20 @@ describe("lesiones", () => {
     await assertFails(getDoc(doc(d, "lesiones", "l2")));
   });
 
+  test("el AT ve las de su división sin notas y no edita", async () => {
+    await sembrar("l1", deStaff());
+    await sembrar("l2", deStaff({ jugadorId: "22222222", divisionId: "m19" }));
+    await env.withSecurityRulesDisabled((c) =>
+      setDoc(doc(c.firestore(), "lesiones", "l1", "privado", "notas"), { divisionId: "plantel", texto: "RM" }),
+    );
+    const d = db(AT);
+    await assertSucceeds(getDocs(query(collection(d, "lesiones"), where("divisionId", "in", ["plantel"]))));
+    await assertFails(getDoc(doc(d, "lesiones", "l2")));
+    await assertFails(getDoc(doc(d, "lesiones", "l1", "privado", "notas")));
+    await assertFails(updateDoc(doc(d, "lesiones", "l1"), { zona: "Hombro" }));
+    await assertFails(setDoc(doc(d, "lesiones", "l3"), deStaff({ creadaPor: AT.uid })));
+  });
+
   test("staff revisa un aviso: pasa a activa con tipo; no puede cambiar jugador ni dejarla avisada", async () => {
     await sembrar("l1", { ...aviso(), creada: new Date() });
     const d = db(STAFF);
@@ -732,14 +755,18 @@ describe("tests físicos", () => {
     await assertFails(setDoc(doc(d, "testsJugador", "22222222"), delJugador("11111111", "m19")));
   });
 
-  test("el preparador físico no ve datos privados, lesiones ni presentismo", async () => {
+  test("el preparador físico no ve datos privados, notas médicas ni presentismo; sí lesiones (disponibilidad)", async () => {
     const d = db(PF);
     await assertFails(getDoc(doc(d, "jugadores", "22222222", "privado", "datos")));
-    await assertFails(getDocs(query(collection(d, "lesiones"), where("divisionId", "in", ["m19"]))));
+    await env.withSecurityRulesDisabled((c) =>
+      setDoc(doc(c.firestore(), "lesiones", "l1", "privado", "notas"), { divisionId: "m19", texto: "RM" }),
+    );
+    await assertSucceeds(getDocs(query(collection(d, "lesiones"), where("divisionId", "in", ["m19"]))));
+    await assertFails(getDoc(doc(d, "lesiones", "l1", "privado", "notas")));
     await assertFails(getDocs(query(collection(d, "sesiones"), where("divisionId", "==", "m19"))));
   });
 
-  test("el staff consulta su división pero no carga; el médico no ve tests", async () => {
+  test("el staff consulta su división pero no carga; el médico consulta todo", async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
       await setDoc(doc(ctx.firestore(), "testsFisicos", "plantel_2026-11-20_bronco"), jornada({ divisionId: "plantel", resultados: { "11111111": 300 } }));
       await setDoc(doc(ctx.firestore(), "testsJugador", "11111111"), delJugador("11111111", "plantel"));
@@ -750,7 +777,9 @@ describe("tests físicos", () => {
     await assertSucceeds(getDocs(query(collection(s, "testsJugador"), where("divisionId", "==", "plantel"))));
     await assertFails(getDoc(doc(s, "testsJugador", "22222222")));
     await assertFails(setDoc(doc(s, "testsFisicos", "plantel_2026-11-21_bronco"), jornada({ divisionId: "plantel", fecha: "2026-11-21" })));
-    await assertFails(getDoc(doc(db(MED), "testsJugador", "11111111")));
+    await assertSucceeds(getDoc(doc(db(MED), "testsJugador", "11111111")));
+    await assertSucceeds(getDocs(query(collection(db(MED), "testsFisicos"), where("divisionId", "==", "plantel"))));
+    await assertFails(setDoc(doc(db(MED), "testsFisicos", "plantel_2026-11-21_bronco"), jornada({ divisionId: "plantel", fecha: "2026-11-21" })));
   });
 
   test("el jugador ve solo sus resultados y no carga", async () => {
@@ -765,10 +794,16 @@ describe("tests físicos", () => {
     await assertFails(getDocs(query(collection(d, "testsFisicos"), where("divisionId", "==", "plantel"))));
   });
 
-  test("estándares: los define el preparador físico; los demás los leen", async () => {
+  test("estándares: los define el PF; staff y jugadores leen solo los de su división", async () => {
     await assertSucceeds(setDoc(doc(db(PF), "testsEstandares", "m19"), { valores: { bronco: 300 } }, { merge: true }));
+    await assertSucceeds(setDoc(doc(db(PF), "testsEstandares", "plantel"), { valores: { bronco: 300 } }, { merge: true }));
     await assertFails(setDoc(doc(db(STAFF), "testsEstandares", "plantel"), { valores: { bronco: 300 } }));
-    await assertSucceeds(getDoc(doc(db(JUG), "testsEstandares", "m19")));
+    await assertSucceeds(getDoc(doc(db(JUG), "testsEstandares", "plantel")));
+    await assertFails(getDoc(doc(db(JUG), "testsEstandares", "m19")));
+    await assertSucceeds(getDoc(doc(db(STAFF), "testsEstandares", "plantel")));
+    await assertFails(getDoc(doc(db(STAFF), "testsEstandares", "m19")));
+    await assertSucceeds(getDoc(doc(db(MED), "testsEstandares", "m19")));
+    await assertFails(getDoc(doc(db(AT), "testsEstandares", "plantel")));
   });
 
   test("admin autoriza a un preparador físico, que crea su perfil", async () => {
@@ -948,7 +983,8 @@ describe("gimnasio", () => {
     await assertSucceeds(getDoc(doc(db(JUG), "gimnasioRutinas", "r1")));
     await assertSucceeds(getDocs(query(collection(db(JUG), "gimnasioRutinas"), where("divisionId", "==", "plantel"))));
     await assertFails(getDoc(doc(db(JUG), "gimnasioRutinas", "r2")));
-    await assertFails(getDoc(doc(db(MED), "gimnasioRutinas", "r1")));
+    await assertSucceeds(getDoc(doc(db(MED), "gimnasioRutinas", "r1"))); // el médico consulta el gimnasio
+    await assertFails(getDoc(doc(db(AT), "gimnasioRutinas", "r1")));
   });
 
   test("el jugador avisa que hizo una rutina de su división (últimos 7 días) y lo lee el PF", async () => {
@@ -972,7 +1008,8 @@ describe("gimnasio", () => {
     await assertSucceeds(getDocs(query(collection(j, "gimnasioAvisos"), where("jugadorId", "==", "11111111"))));
     await assertSucceeds(getDocs(query(collection(db(PF), "gimnasioAvisos"), where("divisionId", "==", "plantel"))));
     await assertSucceeds(getDocs(query(collection(db(STAFF), "gimnasioAvisos"), where("divisionId", "==", "plantel"))));
-    await assertFails(getDocs(query(collection(db(MED), "gimnasioAvisos"), where("divisionId", "==", "plantel"))));
+    await assertSucceeds(getDocs(query(collection(db(MED), "gimnasioAvisos"), where("divisionId", "==", "plantel"))));
+    await assertFails(getDocs(query(collection(db(AT), "gimnasioAvisos"), where("divisionId", "==", "plantel"))));
     await assertSucceeds(deleteDoc(doc(j, "gimnasioAvisos", `11111111_${hoy}_r1`)));
   });
 
@@ -1207,5 +1244,227 @@ describe("nutrición", () => {
     await assertFails(setDoc(doc(db(JUG), "hidratacion", id), agua({ orina: 9 })));
     await assertFails(setDoc(doc(db(JUG), "hidratacion", "11111111_2025-01-01"), agua({ fecha: "2025-01-01" })));
     await assertFails(setDoc(doc(db(JUG), "hidratacion", `22222222_${hoy()}`), agua({ jugadorId: "22222222", divisionId: "m19" })));
+  });
+});
+
+describe("rutinas individuales", () => {
+  const ind = (uid, extra = {}) => ({
+    jugadorId: "11111111", divisionId: "plantel", temporada: "2026", nombre: "Readaptación rodilla", grupo: "todos", dias: [2, 4],
+    ejercicios: [{ ejercicioId: "sentadilla", series: 3, reps: 10, kg: null, pct: 50 }], hasta: "2026-12-31",
+    actualizada: serverTimestamp(), actualizadaPor: uid, ...extra,
+  });
+
+  test("asignan PF, médico y AT de la división; staff, manager y otros jugadores no", async () => {
+    await assertSucceeds(setDoc(doc(db(PF), "gimnasioIndividuales", "i1"), ind(PF.uid)));
+    await assertSucceeds(setDoc(doc(db(MED), "gimnasioIndividuales", "i2"), ind(MED.uid, { hasta: null })));
+    await assertSucceeds(setDoc(doc(db(AT), "gimnasioIndividuales", "i3"), ind(AT.uid)));
+    await assertFails(setDoc(doc(db(AT), "gimnasioIndividuales", "i4"), ind(AT.uid, { jugadorId: "22222222", divisionId: "m19" })));
+    await assertFails(setDoc(doc(db(STAFF), "gimnasioIndividuales", "i5"), ind(STAFF.uid)));
+    await assertFails(setDoc(doc(db(MAN), "gimnasioIndividuales", "i6"), ind(MAN.uid)));
+    await assertFails(setDoc(doc(db(JUG), "gimnasioIndividuales", "i7"), ind(JUG.uid)));
+    await assertFails(setDoc(doc(db(PF), "gimnasioIndividuales", "i8"), ind(PF.uid, { divisionId: "m19" }))); // no es su división
+    await assertFails(setDoc(doc(db(PF), "gimnasioIndividuales", "i9"), ind(PF.uid, { hasta: "31/12" })));
+    await assertFails(setDoc(doc(db(PF), "gimnasioIndividuales", "i10"), ind(PF.uid, { grupo: "backs" })));
+    await assertSucceeds(updateDoc(doc(db(AT), "gimnasioIndividuales", "i1"), { hasta: null, actualizadaPor: AT.uid }));
+    await assertFails(updateDoc(doc(db(PF), "gimnasioIndividuales", "i1"), { jugadorId: "22222222", actualizadaPor: PF.uid }));
+  });
+
+  test("lectura: el jugador ve solo las suyas; staff y manager de la división las ven", async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      await setDoc(doc(c.firestore(), "gimnasioIndividuales", "i1"), ind(PF.uid));
+      await setDoc(doc(c.firestore(), "gimnasioIndividuales", "i2"), ind(PF.uid, { jugadorId: "22222222", divisionId: "m19" }));
+    });
+    const col = (u) => collection(db(u), "gimnasioIndividuales");
+    await assertSucceeds(getDocs(query(col(JUG), where("jugadorId", "==", "11111111"))));
+    await assertFails(getDoc(doc(db(JUG), "gimnasioIndividuales", "i2")));
+    await assertSucceeds(getDocs(query(col(STAFF), where("jugadorId", "==", "11111111"), where("divisionId", "==", "plantel"))));
+    await assertSucceeds(getDocs(query(col(MAN), where("jugadorId", "==", "11111111"), where("divisionId", "==", "plantel"))));
+    await assertSucceeds(getDocs(query(col(AT), where("jugadorId", "==", "11111111"), where("divisionId", "==", "plantel"))));
+    await assertFails(getDoc(doc(db(STAFF), "gimnasioIndividuales", "i2")));
+    await assertSucceeds(getDocs(query(col(MED), where("jugadorId", "==", "22222222"))));
+  });
+
+  test("el jugador avisa que hizo su rutina individual (no la de otro)", async () => {
+    const hoy = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+    await env.withSecurityRulesDisabled(async (c) => {
+      await setDoc(doc(c.firestore(), "gimnasioIndividuales", "i1"), ind(PF.uid));
+      await setDoc(doc(c.firestore(), "gimnasioIndividuales", "i2"), ind(PF.uid, { jugadorId: "33333333" }));
+    });
+    const aviso = (rutinaId) => ({
+      jugadorId: "11111111", divisionId: "plantel", rutinaId, rutinaNombre: "Readaptación rodilla", fecha: hoy, semana: hoy,
+      rpe: 6, minutos: 40, creado: serverTimestamp(),
+    });
+    await assertSucceeds(setDoc(doc(db(JUG), "gimnasioAvisos", `11111111_${hoy}_i1`), aviso("i1")));
+    await assertFails(setDoc(doc(db(JUG), "gimnasioAvisos", `11111111_${hoy}_i2`), aviso("i2")));
+    await assertFails(setDoc(doc(db(JUG), "gimnasioAvisos", `11111111_${hoy}_nada`), aviso("nada")));
+  });
+
+  test("médico y AT leen el catálogo de ejercicios", async () => {
+    await assertSucceeds(getDocs(collection(db(MED), "gimnasioEjercicios")));
+    await assertSucceeds(getDocs(collection(db(AT), "gimnasioEjercicios")));
+  });
+});
+
+describe("entrenamientos: biblioteca de ejercicios", () => {
+  const ej = (uid, extra = {}) => ({
+    nombre: "Rondo 4 vs 2", categoria: "destrezas", objetivo: "Pase bajo presión", descripcion: "Cuadrado de 10 m.",
+    minutos: 10, jugadores: "6", video: "https://youtu.be/abc123", actualizado: serverTimestamp(), actualizadoPor: uid, creadoPor: uid, ...extra,
+  });
+
+  test("cargan AT, Capitanía y admin; staff, manager, PF, médico y jugador no", async () => {
+    await assertSucceeds(setDoc(doc(db(AT), "entrenamientoEjercicios", "e1"), ej(AT.uid)));
+    await assertSucceeds(setDoc(doc(db(COORD), "entrenamientoEjercicios", "e2"), ej(COORD.uid, { video: null, minutos: null })));
+    await assertSucceeds(setDoc(doc(db(ADMIN), "entrenamientoEjercicios", "e3"), ej(ADMIN.uid, { video: "https://drive.google.com/file/d/x/view" })));
+    for (const u of [STAFF, MAN, PF, MED, JUG]) {
+      await assertFails(setDoc(doc(db(u), "entrenamientoEjercicios", `x-${u.uid}`), ej(u.uid)));
+    }
+    await assertFails(setDoc(doc(db(AT), "entrenamientoEjercicios", "e4"), ej(AT.uid, { creadoPor: COORD.uid })));
+  });
+
+  test("el AT edita y borra solo los suyos; Capitanía y admin, todos", async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      await setDoc(doc(c.firestore(), "entrenamientoEjercicios", "e1"), ej(AT.uid));
+      await setDoc(doc(c.firestore(), "entrenamientoEjercicios", "e2"), ej(COORD.uid));
+      const viejo = ej(COORD.uid);
+      delete viejo.creadoPor;
+      await setDoc(doc(c.firestore(), "entrenamientoEjercicios", "e3"), viejo); // cargado antes de guardar el autor
+    });
+    const at = db(AT);
+    await assertSucceeds(updateDoc(doc(at, "entrenamientoEjercicios", "e1"), { minutos: 15, actualizadoPor: AT.uid }));
+    await assertFails(updateDoc(doc(at, "entrenamientoEjercicios", "e1"), { creadoPor: COORD.uid, actualizadoPor: AT.uid }));
+    await assertFails(updateDoc(doc(at, "entrenamientoEjercicios", "e2"), { minutos: 15, actualizadoPor: AT.uid }));
+    await assertFails(updateDoc(doc(at, "entrenamientoEjercicios", "e3"), { minutos: 15, actualizadoPor: AT.uid }));
+    await assertFails(deleteDoc(doc(at, "entrenamientoEjercicios", "e2")));
+    await assertSucceeds(updateDoc(doc(db(COORD), "entrenamientoEjercicios", "e1"), { minutos: 20, actualizadoPor: COORD.uid }));
+    await assertSucceeds(updateDoc(doc(db(ADMIN), "entrenamientoEjercicios", "e3"), { minutos: 20, actualizadoPor: ADMIN.uid }));
+    await assertSucceeds(deleteDoc(doc(at, "entrenamientoEjercicios", "e1")));
+    await assertSucceeds(deleteDoc(doc(db(COORD), "entrenamientoEjercicios", "e2")));
+  });
+
+  test("leen AT, staff y manager; PF, médico y jugador no", async () => {
+    await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), "entrenamientoEjercicios", "e1"), ej(AT.uid)));
+    for (const u of [AT, STAFF, MAN, COORD]) await assertSucceeds(getDocs(collection(db(u), "entrenamientoEjercicios")));
+    for (const u of [PF, MED, JUG]) await assertFails(getDocs(collection(db(u), "entrenamientoEjercicios")));
+  });
+
+  test("ejercicio inválido: categoría rara, video que no es de YouTube/Drive, minutos fuera de rango, campo extra", async () => {
+    const a = (extra) => setDoc(doc(db(AT), "entrenamientoEjercicios", "e1"), ej(AT.uid, extra));
+    await assertFails(a({ categoria: "otra" }));
+    await assertFails(a({ categoria: "tecnica" })); // categoría anterior: ya no se guarda
+    for (const c of ["scrum", "line", "maul", "ruck", "mgj", "defensa", "pie", "reinicios", "destrezas", "juego", "fisica"]) {
+      await assertSucceeds(a({ categoria: c }));
+    }
+    await assertFails(a({ video: "https://ejemplo.com/video" }));
+    await assertFails(a({ video: "http://youtu.be/abc" }));
+    await assertFails(a({ minutos: 0 }));
+    await assertFails(a({ nombre: "" }));
+    await assertFails(a({ extra: true }));
+    await assertFails(a({ actualizadoPor: "otro" }));
+  });
+});
+
+describe("entrenamientos: planes por sesión", () => {
+  const plan = (uid, extra = {}) => ({
+    divisionId: "plantel", fecha: "2026-12-08", hora: "19:00", mes: "2026-12", temporada: "2026",
+    bloques: [{ ejercicioId: "e1", nombre: "Rondo", categoria: "tecnica", minutos: 10, nota: "" }],
+    actualizado: serverTimestamp(), actualizadoPor: uid, ...extra,
+  });
+  const resumen = { divisionId: "plantel", mes: "2026-12", planes: { "plantel_2026-12-08_19-00": { minutos: { tecnica: 10 }, ejercicios: ["e1"] } } };
+
+  test("cargan AT de la división, Capitanía y admin; staff, manager, PF y jugador no", async () => {
+    await assertSucceeds(setDoc(doc(db(AT), "entrenamientoPlanes", "plantel_2026-12-08_19-00"), plan(AT.uid)));
+    await assertSucceeds(setDoc(doc(db(AT), "entrenamientoMes", "plantel_2026-12"), resumen));
+    await assertSucceeds(setDoc(doc(db(COORD), "entrenamientoPlanes", "m19_2026-12-08_19-00"), plan(COORD.uid, { divisionId: "m19" })));
+    await assertFails(setDoc(doc(db(AT), "entrenamientoPlanes", "m19_2026-12-10_19-00"), plan(AT.uid, { divisionId: "m19", fecha: "2026-12-10" })));
+    for (const u of [STAFF, MAN, PF, JUG]) {
+      await assertFails(setDoc(doc(db(u), "entrenamientoPlanes", "plantel_2026-12-08_19-00"), plan(u.uid)));
+      await assertFails(setDoc(doc(db(u), "entrenamientoMes", "plantel_2026-12"), resumen));
+    }
+    await assertSucceeds(deleteDoc(doc(db(AT), "entrenamientoPlanes", "plantel_2026-12-08_19-00")));
+  });
+
+  test("leen staff y manager de la división; otra división, PF y jugador no", async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      await setDoc(doc(c.firestore(), "entrenamientoPlanes", "plantel_2026-12-08_19-00"), plan(AT.uid));
+      await setDoc(doc(c.firestore(), "entrenamientoMes", "plantel_2026-12"), resumen);
+      await setDoc(doc(c.firestore(), "entrenamientoMes", "m19_2026-12"), { ...resumen, divisionId: "m19" });
+    });
+    for (const u of [STAFF, MAN, AT]) {
+      await assertSucceeds(getDoc(doc(db(u), "entrenamientoPlanes", "plantel_2026-12-08_19-00")));
+      await assertSucceeds(getDoc(doc(db(u), "entrenamientoMes", "plantel_2026-12")));
+      await assertFails(getDoc(doc(db(u), "entrenamientoMes", "m19_2026-12")));
+    }
+    await assertSucceeds(getDoc(doc(db(STAFF), "entrenamientoPlanes", "plantel_2026-12-10_19-00"))); // no existe
+    for (const u of [PF, JUG]) await assertFails(getDoc(doc(db(u), "entrenamientoPlanes", "plantel_2026-12-08_19-00")));
+  });
+
+  test("plan inválido: id que no coincide, mes distinto, sin bloques, otra temporada", async () => {
+    const a = (id, extra) => setDoc(doc(db(AT), "entrenamientoPlanes", id), plan(AT.uid, extra));
+    await assertFails(a("plantel_2026-12-09_19-00", {}));
+    await assertFails(a("plantel_2026-12-08_19-00", { mes: "2026-11" }));
+    await assertFails(a("plantel_2026-12-08_19-00", { bloques: [] }));
+    await assertFails(a("plantel_2026-12-08_19-00", { temporada: "2025" }));
+    await assertFails(setDoc(doc(db(AT), "entrenamientoMes", "plantel_2026-11"), resumen));
+  });
+});
+
+describe("foto de perfil", () => {
+  const foto = (extra = {}) => ({ imagen: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==", actualizada: serverTimestamp(), ...extra });
+
+  test("el jugador sube, cambia y borra solo su foto", async () => {
+    const d = db(JUG);
+    await assertSucceeds(setDoc(doc(d, "fotos", "11111111"), foto()));
+    await assertSucceeds(setDoc(doc(d, "fotos", "11111111"), foto()));
+    await assertSucceeds(getDoc(doc(d, "fotos", "11111111")));
+    await assertFails(setDoc(doc(d, "fotos", "22222222"), foto()));
+    await assertSucceeds(deleteDoc(doc(d, "fotos", "11111111")));
+  });
+
+  test("solo JPEG chico, sin campos extra", async () => {
+    const d = db(JUG);
+    await assertFails(setDoc(doc(d, "fotos", "11111111"), foto({ imagen: "data:image/png;base64,iVBORw0KGgo=" })));
+    await assertFails(setDoc(doc(d, "fotos", "11111111"), foto({ imagen: "https://ejemplo.com/a.jpg" })));
+    await assertFails(setDoc(doc(d, "fotos", "11111111"), foto({ imagen: "data:image/jpeg;base64," + "A".repeat(150_000) })));
+    await assertFails(setDoc(doc(d, "fotos", "11111111"), foto({ extra: 1 })));
+  });
+
+  test("la ven quienes ven la ficha; nadie más la carga ni la borra", async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      await setDoc(doc(c.firestore(), "fotos", "11111111"), foto({ actualizada: new Date() }));
+      await setDoc(doc(c.firestore(), "fotos", "22222222"), foto({ actualizada: new Date() }));
+    });
+    for (const u of [STAFF, MAN, AT, MED, PF, COORD, ADMIN]) await assertSucceeds(getDoc(doc(db(u), "fotos", "11111111")));
+    for (const u of [STAFF, MAN, AT]) await assertFails(getDoc(doc(db(u), "fotos", "22222222")));
+    await assertFails(getDoc(doc(db(JUG), "fotos", "22222222")));
+    await assertFails(getDoc(doc(db(OTRO), "fotos", "11111111")));
+    for (const u of [STAFF, ADMIN, COORD]) {
+      await assertFails(setDoc(doc(db(u), "fotos", "11111111"), foto()));
+      await assertFails(deleteDoc(doc(db(u), "fotos", "11111111")));
+    }
+  });
+});
+
+describe("mis datos (jugador)", () => {
+  const ref = (u, id = "11111111") => doc(db(u), "jugadores", id, "privado", "datos");
+  const contacto = { nombre: "Ana Uno", vinculo: "Madre", telefono: "+54 11 5555-0000" };
+
+  test("el jugador ve sus datos y su peso; edita celular y contacto de emergencia", async () => {
+    await assertSucceeds(getDoc(ref(JUG)));
+    await assertSucceeds(getDocs(collection(db(JUG), "jugadores", "11111111", "mediciones")));
+    await assertSucceeds(updateDoc(ref(JUG), { celular: "+54 11 4444-0000", celularPropio: true, contactoEmergencia: contacto }));
+    await assertSucceeds(updateDoc(ref(JUG), { contactoEmergencia: { nombre: "", vinculo: "", telefono: "" } }));
+  });
+
+  test("no edita otros campos ni datos de otro jugador; se valida el formato", async () => {
+    await assertFails(updateDoc(ref(JUG), { email: "otro@ejemplo.com" }));
+    await assertFails(updateDoc(ref(JUG), { obraSocial: { nombre: "Y" } }));
+    await assertFails(updateDoc(ref(JUG, "22222222"), { celular: "1144440000" }));
+    await assertFails(updateDoc(ref(JUG), { celular: "llamame" }));
+    await assertFails(updateDoc(ref(JUG), { celular: "1".repeat(30) }));
+    await assertFails(updateDoc(ref(JUG), { celularPropio: false }));
+    await assertFails(updateDoc(ref(JUG), { contactoEmergencia: { ...contacto, extra: "x" } }));
+    await assertFails(updateDoc(ref(JUG), { contactoEmergencia: { ...contacto, nombre: "x".repeat(61) } }));
+    await assertFails(updateDoc(ref(JUG), { contactoEmergencia: "Ana 1155550000" }));
+    await assertFails(getDocs(collection(db(JUG), "jugadores", "22222222", "mediciones")));
   });
 });

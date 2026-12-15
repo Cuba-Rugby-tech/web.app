@@ -5,13 +5,14 @@ import { useEffect, useState } from "react";
 
 import { leerLesionesDeJugador } from "@/components/lesiones/datos";
 import { ItemLesion } from "@/components/lesiones/ItemLesion";
-import { diasDe, ordenarLesiones, type Lesion } from "@/lib/lesiones";
+import { diasDe, gestionaLesiones, ordenarLesiones, type Lesion } from "@/lib/lesiones";
 import type { Perfil } from "@/lib/types";
 
-// Historial de lesiones en la ficha del jugador (staff, médico, coordinación y admin)
+// Historial de lesiones en la ficha del jugador (staff, médico, coordinación y admin; el AT, solo lectura)
 export function LesionesDelJugador({ perfil, jugadorId }: { perfil: Perfil; jugadorId: string }) {
   const [lesiones, setLesiones] = useState<Lesion[] | null>(null);
   const [error, setError] = useState(false);
+  const edita = gestionaLesiones(perfil);
 
   useEffect(() => {
     let vigente = true;
@@ -30,9 +31,11 @@ export function LesionesDelJugador({ perfil, jugadorId }: { perfil: Perfil; juga
     <section className="mt-6">
       <div className="flex items-center justify-between border-b border-borde pb-1">
         <h3 className="text-sm font-semibold text-acento">Lesiones</h3>
-        <Link href={`/lesiones/?jugador=${jugadorId}`} className="text-xs text-acento hover:underline">
-          + Registrar
-        </Link>
+        {edita && (
+          <Link href={`/lesiones/?jugador=${jugadorId}`} className="text-xs text-acento hover:underline">
+            + Registrar
+          </Link>
+        )}
       </div>
       {error ? (
         <p className="mt-2 text-sm text-red-400">No se pudieron cargar las lesiones.</p>
@@ -52,9 +55,11 @@ export function LesionesDelJugador({ perfil, jugadorId }: { perfil: Perfil; juga
               </li>
             ))}
           </ul>
-          <Link href="/lesiones/" className="mt-2 inline-block text-xs text-acento hover:underline">
-            Editar en Lesiones →
-          </Link>
+          {edita && (
+            <Link href="/lesiones/" className="mt-2 inline-block text-xs text-acento hover:underline">
+              Editar en Lesiones →
+            </Link>
+          )}
         </>
       )}
     </section>

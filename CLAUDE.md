@@ -9,7 +9,7 @@ Proyecto del departamento de Tecnología de la capitanía de Rugby del CUBA. Equ
 - No usar `sendSignInLinkToEmail`, `sendEmailVerification`, `sendPasswordResetEmail` ni ninguna función que envíe mails.
 - No enviar push (FCM), no instalar extensiones de envío de mails (ej.: "Trigger Email") ni integrar servicios de mensajería.
 - El login por **link por email queda deshabilitado**; solo Google.
-- **Excepción autorizada por los admins (12/2026):** los jugadores pueden entrar con Google (cualquier cuenta, pantalla de OAuth "Externo") **solo si un admin habilitó su invitación** desde la ficha (`invitaciones/{email}.habilitada`), y solo para el presentismo (QR + encuesta), sus **lesiones propias** (ver su historial sin notas médicas y avisar una lesión), sus **resultados de tests físicos** (solo lectura), el **gimnasio** (ver las rutinas de su división y avisar las sesiones que hizo; el aviso cuenta para los KPIs sin confirmación del PF) y **nutrición** (ver su resumen y registrar su agua, el color de la orina y su peso en casa); ampliaciones autorizadas 12/2026. Habilitar no envía nada: se avisa en persona. Las importaciones crean invitaciones **sin habilitar**. **La regla de oro sigue vigente:** esta excepción no habilita ningún tipo de comunicación a los jugadores de la base ni a sus contactos.
+- **Excepción autorizada por los admins (12/2026):** los jugadores pueden entrar con Google (cualquier cuenta, pantalla de OAuth "Externo") **solo si un admin habilitó su invitación** desde la ficha (`invitaciones/{email}.habilitada`), y solo para el presentismo (QR + encuesta), sus **lesiones propias** (ver su historial sin notas médicas y avisar una lesión), sus **resultados de tests físicos** (solo lectura) y el **gimnasio** (ver las rutinas de su división y las rutinas individuales que le asignaron, y avisar las sesiones que hizo; el aviso cuenta para los KPIs sin confirmación del PF) su **foto de perfil** (selfie o imagen; solo él la sube o la borra; la ven quienes ven su ficha), **Mis datos** (ve sus datos básicos, email, obra social y peso/altura; edita su celular y su contacto de emergencia, y la importación de BD.UAR no pisa el celular que editó) y **nutrición** (ver su resumen y registrar su agua, el color de la orina y su peso en casa); ampliaciones autorizadas 12/2026. Habilitar no envía nada: se avisa en persona. Las importaciones crean invitaciones **sin habilitar**. **La regla de oro sigue vigente:** esta excepción no habilita ningún tipo de comunicación a los jugadores de la base ni a sus contactos.
 - Probar con datos ficticios y cuentas del equipo, nunca con emails o teléfonos de jugadores.
 - Esta regla solo se levanta con autorización explícita de los admins (ver `docs/diseno-jugadores.md`).
 
@@ -28,7 +28,7 @@ Proyecto del departamento de Tecnología de la capitanía de Rugby del CUBA. Equ
 
 ### Marca
 
-La app se llama **R-360** (logo "RUGBY 360 · CUBA"). Identidad, logos, escudo y colores oficiales en `docs/marca.md`; archivos en `public/brand/`. Ícono R-360: `r360-icono.svg`. El escudo del club solo va en la Portada y en el cartel QR.
+La app se llama **R-360** (logo "RUGBY 360 · CUBA"). Identidad, logos, escudo y colores oficiales en `docs/marca.md`; archivos en `public/brand/`. Ícono R-360: `r360-icono.svg`. El escudo del club solo va en la Portada, en el cartel QR y en el ícono de la app en el celular (pelota + escudo chico).
 
 **Tema visual "R-360 · Negro" (estilo deportivo, colores oficiales: Pantone 300 `#0091FE` + negro + blanco)**, definido en `src/app/globals.css`:
 
@@ -50,7 +50,7 @@ La app se llama **R-360** (logo "RUGBY 360 · CUBA"). Identidad, logos, escudo y
 - Next.js 15 (App Router) + React 19 + TypeScript
 - Tailwind CSS v4
 - Firebase: Auth (login), Firestore (base de datos NoSQL) y Cloud Messaging (push)
-- Deploy: Firebase Hosting, proyecto `cubaglogin`, sitio `cuba-rugby` (https://cuba-rugby.web.app), plan Spark (sin servidor). Preview por PR y producción desde `main` vía GitHub Actions (`.github/workflows/deploy.yml`)
+- Deploy: Firebase Hosting, proyecto `cubaglogin`, sitio `cuba-rugby` (https://cuba-rugby.web.app), plan Spark (sin servidor). Preview por PR y producción desde `main` vía GitHub Actions (`.github/workflows/deploy.yml`); en cada push a `main` también se publican las reglas (`firestore.rules`) antes que la app, no hace falta publicarlas a mano
 
 ## Comandos
 
@@ -79,6 +79,8 @@ Antes de dar una tarea por terminada: `npm run lint && npm run typecheck`. Si se
 - Commits cortos en imperativo, estilo Conventional Commits: `feat: agrega login`, `fix: corrige fecha en partidos`
 - PRs pequeños y enfocados en una sola cosa; completar la plantilla de PR.
 - Sin `--force` en ramas compartidas.
+- Al abrir un PR, esperar a que termine el deploy (`gh run watch`) y pasar el **link de la preview** (comentario del bot en el PR, `https://cuba-rugby--pr<N>-….web.app`) para probarlo desde el celular.
+- **Permisos documentados:** si un PR cambia quién ve, carga, edita o borra algo (`firestore.rules`, `SECCIONES`, la ficha o el Inicio), actualizar `docs/accesos.md` en el mismo PR. Después del merge, **preguntar** si se aplica el cambio al documento "Modelo de permisos" (Claude Docs: https://claude.ai/artifact/9JRsyfjEw5NYqi46Gxfxmc) y, con el ok, actualizarlo directamente: celdas de las tablas por perfil y la tabla de Decisiones.
 
 ## Convenciones de código
 

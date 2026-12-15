@@ -23,7 +23,7 @@ Plantel y M22 se muestran juntas como "Plantel" en filtros y tableros; los permi
 | Funcionalidad | Jugador | Staff | Manager | AT | Médico | PF | Capitanía | Admin | OK |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Entrar con Google | Sí, con invitación habilitada | Sí, autorizado por un admin | Sí, autorizado (por división) | Sí, autorizado (por división) | Sí, autorizado | Sí, autorizado | Sí, autorizado | Sí (lista fija: Sebastián y Diego) |  |
-| Inicio: tablero de KPIs | Propio: su asistencia, sus lesiones, sus tests | Su div.: asistencia, disponibilidad, lesiones, partidos, tests, gimnasio, peso y altura | Su div.: asistencia, disponibilidad, lesiones, partidos, tests, gimnasio, peso y altura | Su div.: asistencia, disponibilidad, partidos | Todas: disponibilidad, lesiones, peso y altura | Todas: tests, gimnasio, peso y altura | Todas: todo el tablero | Todas: todo el tablero |  |
+| Inicio: tablero de KPIs | Propio: su asistencia, sus lesiones, sus tests | Su div.: asistencia, disponibilidad, lesiones, partidos, tests, gimnasio, peso y altura | Su div.: asistencia, disponibilidad, lesiones, partidos, tests, gimnasio, peso y altura | Su div.: asistencia, disponibilidad, lesiones, partidos | Todas: disponibilidad, lesiones, tests, gimnasio, peso y altura | Todas: disponibilidad, tests, gimnasio, peso y altura | Todas: todo el tablero | Todas: todo el tablero |  |
 | Calendario (entrenamientos, días libres) | — | Su div.: ve y marca días libres | Su div.: ve y marca días libres | Su div.: ve | — | — | Carga horarios y días libres | Carga |  |
 
 ## 2. Jugadores
@@ -31,14 +31,15 @@ Plantel y M22 se muestran juntas como "Plantel" en filtros y tableros; los permi
 | Funcionalidad / dato | Jugador | Staff | Manager | AT | Médico | PF | Capitanía | Admin | OK |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Lista de jugadores (buscador por nombre o DNI, filtros) | — | Su div. | Su div. | Su div. | Ve (todas) | Ve (todas) | Ve (todas) | Ve (todas) |  |
-| Datos básicos: DNI, edad, fecha de nacimiento, categoría UAR, puesto, referee | — | Su div. | Su div. | Su div. | Ve | Ve | Ve | Carga (importación) |  |
+| Datos básicos: DNI, edad, fecha de nacimiento, categoría UAR, puesto, referee | Propio: ve (Mis datos) | Su div. | Su div. | Su div. | Ve | Ve | Ve | Carga (importación) |  |
 | División y equipo (ej.: M22-B) | — | Su div.: asigna el equipo | Su div.: asigna el equipo | Su div.: ve | Ve | Ve | Asigna el equipo | Carga |  |
-| Contacto: email, celular, contacto de emergencia | — | Su div. | Su div. | — | Ve | — | Ve | Carga |  |
-| Obra social | — | Su div. | Su div. | — | Ve | — | Ve | Carga |  |
+| Contacto: email, celular, contacto de emergencia | Propio: ve el email; edita celular y contacto de emergencia (Mis datos; BD.UAR no pisa su celular) | Su div. | Su div. | — | Ve | — | Ve | Carga |  |
+| Obra social | Propio: ve (Mis datos) | Su div. | Su div. | — | Ve | — | Ve | Carga |  |
 | Apto médico (vencimiento) | — | Su div.: ve | Su div.: ve | — | Carga | — | Carga | Carga |  |
-| Disponibilidad (🟢 / 🟡 / 🔴) | — | Su div. | Su div. | Su div. | Ve (todas) | — | Ve | Ve |  |
+| Disponibilidad (🟢 / 🟡 / 🔴) | — | Su div. | Su div. | Su div. | Ve (todas) | Ve (todas) | Ve | Ve |  |
 | Historial: divisiones por temporada, último fichaje UAR | — | Su div. | Su div. | Su div. (sin fichaje UAR) | Ve | — | Ve | Ve |  |
 | Cuenta en la app (vinculada o no) | — | Su div. | Su div. | Su div. | Ve | — | Ve | Ve |  |
+| Foto de perfil (selfie o imagen, en Mi cuenta) | Propio: sube, cambia y borra | Su div.: ve | Su div.: ve | Su div.: ve | Ve | Ve | Ve | Ve |  |
 | Equipos de la división (armar M22-A, M22-B…) | — | Su div.: asigna jugadores | Su div.: asigna jugadores | — | — | — | Carga | Carga |  |
 
 ## 3. Rendimiento
@@ -46,19 +47,21 @@ Plantel y M22 se muestran juntas como "Plantel" en filtros y tableros; los permi
 | Funcionalidad / dato | Jugador | Staff | Manager | AT | Médico | PF | Capitanía | Admin | OK |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Presentismo: tomar lista | — | Su div.: carga | Su div.: carga | — | — | — | Carga | Carga |  |
+| Presentismo: borrar una sesión (descuenta los totales) | — | Su div. | Su div. | — | — | — | Borra | Borra |  |
 | Presentismo: dar el presente con QR + encuesta | Propio (M17 en adelante, días de entrenamiento) | — | — | — | — | — | — | — |  |
 | Presentismo: cartel QR (para imprimir) | — | — | — | — | — | — | Carga | Carga |  |
 | Asistencia (% por jugador, división y mes) | Propio | Su div. | Su div. | Su div. | — | — | Ve | Ve |  |
 | Tests físicos: cargar jornadas | — | — | — | — | — | Carga | Carga | Carga |  |
-| Tests físicos: resultados y evolución | Propio (solo lectura) | Su div.: ve | Su div.: ve | — | — | Ve | Ve | Ve |  |
-| Tests físicos: estándares por división | — | Ve | Ve | — | — | Carga | Carga | Carga |  |
-| Gimnasio: ejercicios y rutinas | Propio: ve las rutinas de su división (con sus kg) | Su div.: ve | Su div.: ve | — | — | Carga | Carga | Carga |  |
-| Gimnasio: sesiones (series × reps × kg, RPE, duración) | Propio: avisa "la hice" (fecha, RPE, minutos); cuenta directo | Su div.: ve | Su div.: ve | — | — | Carga | Carga | Carga |  |
-| Gimnasio: objetivo semanal y KPIs (cumplen, carga interna) | — | Su div.: ve | Su div.: ve | — | — | Carga | Carga | Carga |  |
+| Tests físicos: resultados y evolución | Propio (solo lectura) | Su div.: ve | Su div.: ve | — | Ve | Ve | Ve | Ve |  |
+| Tests físicos: estándares por división | Propio: los de su división | Su div.: ve | Su div.: ve | — | Ve | Carga | Carga | Carga |  |
+| Gimnasio: ejercicios y rutinas | Propio: ve las rutinas de su división (con sus kg) | Su div.: ve | Su div.: ve | — | Ve | Carga | Carga | Carga |  |
+| Gimnasio: sesiones (series × reps × kg, RPE, duración) | Propio: avisa "la hice" (fecha, RPE, minutos); cuenta directo | Su div.: ve | Su div.: ve | — | Ve | Carga | Carga | Carga |  |
+| Gimnasio: rutinas individuales (asignar desde la ficha) | Propio: ve las suyas vigentes y avisa "la hice" | Su div.: ve | Su div.: ve | Su div.: carga | Carga | Carga | Carga | Carga |  |
+| Gimnasio: objetivo semanal y KPIs (cumplen, carga interna) | — | Su div.: ve | Su div.: ve | — | Ve | Carga | Carga | Carga |  |
 | Peso y altura (mensual) | — (no hay pantalla) | Su div.: carga | Su div.: carga | — | Carga | Carga | Carga | Carga |  |
-| Peso y altura: % medidos en el mes y evolución en la ficha | — | Su div. | Su div. | — | Ve | Ve | Ve | Ve |  |
+| Peso y altura: % medidos en el mes y evolución en la ficha | Propio: ve su evolución (Mis datos) | Su div. | Su div. | — | Ve | Ve | Ve | Ve |  |
 | Lesiones: registrar y editar | Propio: avisa una lesión | Su div.: carga | Su div.: carga | — | Carga | — | Carga | Carga |  |
-| Lesiones: historial | Propio (sin notas médicas) | Su div. | Su div. | — | Ve | — | Ve | Ve |  |
+| Lesiones: historial | Propio (sin notas médicas) | Su div. | Su div. | Su div.: ve (sin notas) | Ve | — | Ve | Ve |  |
 | Lesiones: notas médicas | — | Su div. | — | — | Carga | — | Carga | Carga |  |
 
 ## 3 bis. Nutrición
@@ -74,7 +77,15 @@ La nutricionista solo ve la lista de jugadores (datos básicos, sin datos privad
 | Agua del día (qué tomó, cuándo) y color de orina | Propio: carga (últimos 7 días) | Su div.: ve | Su div.: ve | — | Ve | Ve | Ve | Ve | Ve |  |
 | Plan de comidas, recetas, fotos de comidas | Pronto | Pronto | Pronto | — | Pronto | Pronto | Pronto | Pronto | Pronto |  |
 
-## 4. Estadística
+## 4. Entrenamientos
+
+| Funcionalidad / dato | Jugador | Staff | Manager | AT | Médico | PF | Capitanía | Admin | OK |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Biblioteca de ejercicios (con video) | — | Ve | Ve | Carga (edita y borra solo los suyos) | — | — | Carga (todos) | Carga (todos) |  |
+| Plan de entrenamiento por sesión (bloques, minutos, copiar el anterior) | — | Su div.: ve | Su div.: ve | Su div.: carga | — | — | Carga | Carga |  |
+| KPIs: % planificados, minutos por categoría, ejercicios más usados (Planes e Inicio) | — | Su div. | Su div. | Su div. | — | — | Ve | Ve |  |
+
+## 5. Estadística
 
 | Funcionalidad / dato | Jugador | Staff | Manager | AT | Médico | PF | Capitanía | Admin | OK |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -84,7 +95,7 @@ La nutricionista solo ve la lista de jugadores (datos básicos, sin datos privad
 | Partidos y minutos jugados en la ficha | — | Su div. | Su div. | Su div. | — | — | Ve | Ve |  |
 | GPS | — | Pronto | Pronto | — | — | — | Pronto | Pronto |  |
 
-## 5. Administración
+## 6. Administración
 
 | Funcionalidad | Jugador | Staff | Manager | AT | Médico | PF | Capitanía | Admin | OK |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -94,6 +105,7 @@ La nutricionista solo ve la lista de jugadores (datos básicos, sin datos privad
 | Invitaciones de jugadores (habilitar desde la ficha) | — | — | — | — | — | — | — | Carga |  |
 | Importar BD.UAR | — | — | — | — | — | — | — | Carga |  |
 | Crear o borrar jugadores | — | — | — | — | — | — | — | Carga |  |
+| Demo: cargar o borrar los 2 jugadores demo de Plantel | — | — | — | — | — | — | — | Carga |  |
 
 ## Notas para revisar
 

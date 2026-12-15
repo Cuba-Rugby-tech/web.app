@@ -246,7 +246,14 @@ export type EstadoComparacion = "nuevo" | "actualizado" | "sinCambios" | "error"
 
 export interface Existente {
   jugador: Partial<JugadorImportado>;
-  privado: Partial<PrivadoImportado> | null;
+  // celularPropio: el jugador editó su celular en "Mis datos"
+  privado: (Partial<PrivadoImportado> & { celularPropio?: boolean }) | null;
+}
+
+// Si el jugador editó su celular en la app, BD.UAR no lo pisa (se conserva el suyo)
+export function respetarEdicionesDelJugador(r: FilaNormalizada, existente: Existente | undefined): FilaNormalizada {
+  if (!r.privado || existente?.privado?.celularPropio !== true) return r;
+  return { ...r, privado: { ...r.privado, celular: existente.privado.celular ?? "" } };
 }
 
 function igual(a: unknown, b: unknown): boolean {

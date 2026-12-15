@@ -164,14 +164,15 @@ function CartelVerComo({ v, onSalir }: { v: VerComo; onSalir: () => void }) {
         ? (v.divisiones ?? []).map(nombreDivision).join(", ")
         : "todas las divisiones";
   return (
-    <div className="sticky top-0 z-50 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-amber-400 px-4 py-1.5 text-center text-sm text-fondo">
-      <span>
-        Viendo como <b>{NOMBRE_ROL[v.rol]}</b> · {detalle}. Es una simulación: lo que guardes se guarda de verdad.
+    // No fijo (no tapa la barra ni el menú ☰) y en una sola línea
+    <div className="flex items-center gap-3 bg-amber-400 px-4 py-1 text-xs text-fondo">
+      <span className="min-w-0 flex-1 truncate" title="Es una simulación: lo que guardes se guarda de verdad.">
+        👁 <b>{NOMBRE_ROL[v.rol]}</b> · {detalle} — lo que guardes es real
       </span>
-      <Link href="/admin/ver-como/" className="underline">
+      <Link href="/admin/ver-como/" className="shrink-0 underline">
         Cambiar
       </Link>
-      <button onClick={onSalir} className="font-semibold underline">
+      <button onClick={onSalir} className="shrink-0 font-semibold underline">
         Salir
       </button>
     </div>

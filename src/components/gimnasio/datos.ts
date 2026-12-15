@@ -6,6 +6,7 @@ import {
   deleteDoc,
   doc,
   deleteField,
+  type DocumentData,
   FieldPath,
   getDoc,
   getDocs,
@@ -36,6 +37,7 @@ import {
   type TotalJugador,
   idAviso,
   type AvisoGimnasio,
+  type RutinaIndividual,
 } from "@/lib/gimnasio";
 
 // Gimnasio: lectura y escritura en Firestore (las reglas están en firestore.rules).
@@ -356,3 +358,39 @@ export async function guardarAviso(a: Omit<AvisoGimnasio, "id" | "semana">) {
 
 export const borrarAviso = (id: string) =>
   deleteDoc(doc(getDb(), "gimnasioAvisos", id));
+
+// ---------- Rutinas individuales ----------
+
+const aIndividual = (id: string, d: DocumentData): RutinaIndividual =>
+  ({ id, ...(d as Omit<RutinaIndividual, "id">), hasta: d.hasta ?? null });
+
+// divisionId: el staff y el AT necesitan filtrar por su división (las reglas lo exigen en la consulta)
+export async function leerIndividuales(jugadorId: string, divisionId?: string): Promise<RutinaIndividual[]> {
+  const filtros = [where("jugadorId", "==", jugadorId), ...(divisionId ? [where("divisionId", "==", divisionId)] : [])];
+  const s = await getDocs(query(collection(getDb(), "gimnasioIndividuales"), ...filtros));
+  return s.docs
+    .map((d) => aIndividual(d.id, d.data()))
+    .filter((r) => r.temporada === String(TEMPORADA_ACTUAL))
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+}
+
+export async function guardarIndividual(
+  id: string | null,
+  jugador: { id: string; divisionActual: string },
+  d: DatosRutina,
+  hasta: string | null,
+  uid: string,
+) {
+  const db = getDb();
+  const comun = { ...limpiar(d), hasta, actualizada: serverTimestamp(), actualizadaPor: uid };
+  if (id) await updateDoc(doc(db, "gimnasioIndividuales", id), comun);
+  else
+    await addDoc(collection(db, "gimnasioIndividuales"), {
+      ...comun,
+      jugadorId: jugador.id,
+      divisionId: jugador.divisionActual,
+      temporada: String(TEMPORADA_ACTUAL),
+    });
+}
+
+export const borrarIndividual = (id: string) => deleteDoc(doc(getDb(), "gimnasioIndividuales", id));

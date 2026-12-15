@@ -116,6 +116,21 @@ export async function guardarCambios(
   });
 }
 
+// Borra una sesión tomada por error (staff y manager de la división, Capitanía y admin).
+// Primero quita las marcas (así se descuentan de los totales) y los presentes por QR; después la sesión.
+export async function borrarSesion(sesion: Pick<Sesion, "id" | "divisionId" | "fecha">) {
+  const db = getDb();
+  const checkins = await getDocs(
+    query(collection(db, "sesiones", sesion.id, "checkins"), where("divisionId", "==", sesion.divisionId)),
+  );
+  await Promise.all(checkins.docs.map((d) => deleteDoc(d.ref)));
+  const snap = await getDoc(doc(db, "sesiones", sesion.id));
+  if (!snap.exists()) return;
+  const marcas = Object.keys((snap.data().asistencia ?? {}) as Asistencia);
+  if (marcas.length) await guardarCambios(sesion, new Map(marcas.map((id) => [id, null])), []);
+  await deleteDoc(doc(db, "sesiones", sesion.id));
+}
+
 // ---------- Presente por QR ----------
 
 export interface Checkin {

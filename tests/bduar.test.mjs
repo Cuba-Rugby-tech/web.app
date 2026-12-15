@@ -14,6 +14,7 @@ import {
   normalizarObraSocial,
   normalizarPeso,
   normalizarPuesto,
+  respetarEdicionesDelJugador,
 } from "../src/lib/importacion/bduar.ts";
 
 const filaBase = {
@@ -152,6 +153,17 @@ describe("comparación", () => {
     const res = comparar(r, { jugador: { ...jugador, divisionActual: "m22" }, privado: r.privado });
     assert.equal(res.estado, "actualizado");
     assert.deepEqual(res.cambios, ["divisionActual"]);
+  });
+
+  test("si el jugador editó su celular, BD.UAR no lo pisa", () => {
+    const { id, ...jugador } = r.jugador; void id;
+    const existente = { jugador, privado: { ...r.privado, celular: "1199998888", celularPropio: true } };
+    const g = respetarEdicionesDelJugador(r, existente);
+    assert.equal(g.privado.celular, "1199998888");
+    assert.equal(comparar(g, existente).estado, "sinCambios");
+    // sin la marca, gana BD.UAR
+    const sinMarca = { jugador, privado: { ...r.privado, celular: "1199998888" } };
+    assert.deepEqual(comparar(respetarEdicionesDelJugador(r, sinMarca), sinMarca).cambios, ["celular"]);
   });
 });
 
