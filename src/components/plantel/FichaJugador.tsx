@@ -22,6 +22,7 @@ import { veDisponibilidad } from "@/lib/lesiones";
 import { cargaPartidos } from "@/lib/partidos";
 import { edad, iniciales, textoPuesto } from "@/lib/plantel";
 import { esStaff, type Jugador } from "@/lib/types";
+import { linkWhatsApp } from "@/lib/whatsapp";
 
 interface Privado {
   email?: string;
@@ -52,6 +53,32 @@ function Dato({ etiqueta, valor }: { etiqueta: string; valor: React.ReactNode })
       {/* Textos largos (emails, números) se cortan dentro de su columna */}
       <dd className="text-sm text-texto [overflow-wrap:anywhere]">{valor || "—"}</dd>
     </div>
+  );
+}
+
+// Número + botón que abre WhatsApp (no envía nada: escribe una persona). Si el número no se puede armar, solo el texto.
+function ConWhatsApp({ telefono, prefijo = "" }: { telefono: string; prefijo?: string }) {
+  const link = linkWhatsApp(telefono);
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      {prefijo}
+      {telefono}
+      {link && (
+        <a
+          href={link}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Abrir WhatsApp con ${telefono}`}
+          title="Abrir WhatsApp"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-borde text-acento hover:bg-superficie-alta"
+        >
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M4 20l1.3-3.9A8 8 0 1112 20a8 8 0 01-4.1-1.1L4 20z" />
+            <path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 1a3.5 3.5 0 01-2-2l1-1-1-2L9 9.5z" />
+          </svg>
+        </a>
+      )}
+    </span>
   );
 }
 
@@ -205,13 +232,18 @@ export function FichaJugador({
             {perfil?.rol !== "preparador" && !esAT && (
             <Seccion titulo="Contacto y salud">
               <Dato etiqueta="Email" valor={p?.email} />
-              <Dato etiqueta="Celular" valor={p?.celular} />
+              <Dato etiqueta="Celular" valor={p?.celular && <ConWhatsApp telefono={p.celular} />} />
               <Dato
                 etiqueta="Contacto de emergencia"
                 valor={
-                  p?.contactoEmergencia?.telefono
-                    ? `${p.contactoEmergencia.nombre ?? ""} (${p.contactoEmergencia.vinculo ?? ""}) ${p.contactoEmergencia.telefono}`
-                    : <span className="text-amber-300">Sin cargar</span>
+                  p?.contactoEmergencia?.telefono ? (
+                    <ConWhatsApp
+                      telefono={p.contactoEmergencia.telefono}
+                      prefijo={`${p.contactoEmergencia.nombre ?? ""} (${p.contactoEmergencia.vinculo ?? ""}) `}
+                    />
+                  ) : (
+                    <span className="text-amber-300">Sin cargar</span>
+                  )
                 }
               />
               <Dato etiqueta="Obra social" valor={[p?.obraSocial?.nombre, p?.obraSocial?.numero].filter(Boolean).join(" · ")} />
