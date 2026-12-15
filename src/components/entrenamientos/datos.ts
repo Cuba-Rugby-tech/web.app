@@ -14,6 +14,7 @@ import {
 
 import {
   idPlan,
+  normalizarCategoria,
   resumenPlan,
   type BloquePlan,
   type DatosEjercicioCampo,
@@ -33,7 +34,7 @@ export async function leerEjerciciosCampo(): Promise<EjercicioCampo[]> {
     return {
       id: d.id,
       nombre: String(x.nombre ?? ""),
-      categoria: x.categoria,
+      categoria: normalizarCategoria(String(x.categoria ?? "")),
       objetivo: String(x.objetivo ?? ""),
       descripcion: String(x.descripcion ?? ""),
       minutos: typeof x.minutos === "number" ? x.minutos : null,
@@ -77,7 +78,8 @@ export async function leerPlan(id: string): Promise<PlanSesion | null> {
   const s = await getDoc(refPlan(id));
   if (!s.exists()) return null;
   const d = s.data();
-  return { id: s.id, divisionId: d.divisionId, fecha: d.fecha, hora: d.hora, bloques: (d.bloques ?? []) as BloquePlan[] };
+  const bloques = ((d.bloques ?? []) as BloquePlan[]).map((b) => ({ ...b, categoria: normalizarCategoria(String(b.categoria)) }));
+  return { id: s.id, divisionId: d.divisionId, fecha: d.fecha, hora: d.hora, bloques };
 }
 
 // Guarda el plan y su resumen del mes en una transacción (el KPI queda precalculado)

@@ -809,7 +809,7 @@ service cloud.firestore {
       return d.keys().hasOnly(['nombre', 'categoria', 'objetivo', 'descripcion', 'minutos', 'jugadores', 'video',
              'actualizado', 'actualizadoPor', 'creadoPor'])
         && d.nombre is string && d.nombre.size() > 0 && d.nombre.size() <= 60
-        && d.categoria in ['entrada', 'tecnica', 'contacto', 'ataque', 'fijas', 'juego', 'acondicionamiento', 'calma']
+        && d.categoria in ['scrum', 'line', 'maul', 'ruck', 'mgj', 'defensa', 'pie', 'reinicios', 'destrezas', 'juego', 'fisica']
         && d.objetivo is string && d.objetivo.size() <= 120
         && d.descripcion is string && d.descripcion.size() <= 1500
         && d.jugadores is string && d.jugadores.size() <= 30
