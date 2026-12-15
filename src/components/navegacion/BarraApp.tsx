@@ -10,6 +10,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { veEntrenamientos } from "@/lib/entrenamientos";
 import { NOMBRE_ROL, type Perfil, esStaff } from "@/lib/types";
 import { cargaMediciones } from "@/lib/mediciones";
+import { veNutricion } from "@/lib/nutricion";
 
 // Navegación de las pantallas internas:
 //  - Computadora: barra lateral izquierda angosta (solo íconos) que se despliega al pasar el mouse.
@@ -68,7 +69,9 @@ const SECCIONES: Seccion[] = [
       { href: "/tests/mios/", texto: "Mis tests", icono: "tests", visible: (p) => p?.rol === "jugador" },
       { href: "/gimnasio/mio/", texto: "Mi gimnasio", icono: "gimnasio", visible: (p) => p?.rol === "jugador" },
       { href: "/mediciones/", texto: "Peso y altura", icono: "composicion", visible: cargaMediciones },
-      { texto: "Composición corporal", icono: "composicion", visible: esStaffOMas },
+      { href: "/nutricion/", texto: "Nutrición", icono: "nutricion", visible: veNutricion },
+      { href: "/nutricion/", texto: "Mi nutrición", icono: "nutricion", visible: (p) => p?.rol === "jugador" },
+      { href: "/nutricion/registro/", texto: "Agua y peso", icono: "agua", visible: (p) => p?.rol === "jugador" },
       { href: "/lesiones/", texto: "Lesiones", icono: "lesiones", visible: veLesiones },
       { href: "/lesiones/mias/", texto: "Mis lesiones", icono: "lesiones", visible: (p) => p?.rol === "jugador" },
     ],
@@ -111,6 +114,8 @@ const ICONOS = {
   gimnasio: "M9 7a3 3 0 016 0M7 10h10l1 10H6z",
   composicion: "M12 3a3 3 0 100 6 3 3 0 000-6zm-6 9l6-2 6 2m-6-2v11m-4-6h8",
   lesiones: "M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z",
+  nutricion: "M7 3v8a2 2 0 002 2v8M5 3v5m4-5v5M17 3c-2 2-2 6 0 8v10",
+  agua: "M12 3s-6 7-6 11a6 6 0 0012 0c0-4-6-11-6-11z",
   calendario: "M8 2v3m8-3v3M4 8h16M5 5h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1zm3 7h2m3 0h2m-7 4h2m3 0h2",
   partidos: "M4 20V10m6 10V4m6 16v-8m4 8H2",
   pizarra: "M9 3h6v3H9zM9 5H6v16h12V5h-3m-6 7h6m-6 4h4",

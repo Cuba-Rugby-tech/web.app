@@ -1,4 +1,4 @@
-export type Rol = "jugador" | "staff" | "manager" | "at" | "medico" | "preparador" | "coordinacion" | "admin";
+export type Rol = "jugador" | "staff" | "manager" | "at" | "medico" | "preparador" | "nutricionista" | "coordinacion" | "admin";
 
 // Staff (entrenador) y manager tienen los mismos permisos, salvo las notas médicas de lesiones (el manager no las ve)
 export const esStaff = (rol?: Rol | null) => rol === "staff" || rol === "manager";
@@ -21,6 +21,7 @@ export const NOMBRE_ROL: Record<Rol, string> = {
   at: "Asistente táctico",
   medico: "Médico / kine",
   preparador: "Preparador físico",
+  nutricionista: "Nutricionista",
   coordinacion: "Capitanía",
   admin: "Admin",
 };
