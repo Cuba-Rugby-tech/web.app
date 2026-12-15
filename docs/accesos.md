@@ -34,6 +34,7 @@ Plantel y M22 se muestran juntas como "Plantel" en filtros y tableros; los permi
 | Datos básicos: DNI, edad, fecha de nacimiento, categoría UAR, puesto, referee | Propio: ve (Mis datos) | Su div. | Su div. | Su div. | Ve | Ve | Ve | Carga (importación) |  |
 | División y equipo (ej.: M22-B) | — | Su div.: asigna el equipo | Su div.: asigna el equipo | Su div.: ve | Ve | Ve | Asigna el equipo | Carga |  |
 | Contacto: email, celular, contacto de emergencia | Propio: ve el email; edita celular y contacto de emergencia (Mis datos; BD.UAR no pisa su celular) | Su div. | Su div. | — | Ve | — | Ve | Carga |  |
+| Botón de WhatsApp en la ficha (celular y contacto de emergencia; abre WhatsApp, no envía nada) | — | Su div. | Su div. | — | Ve | — | Ve | Ve |  |
 | Obra social | Propio: ve (Mis datos) | Su div. | Su div. | — | Ve | — | Ve | Carga |  |
 | Apto médico (vencimiento) | — | Su div.: ve | Su div.: ve | — | Carga | — | Carga | Carga |  |
 | Disponibilidad (🟢 / 🟡 / 🔴) | — | Su div. | Su div. | Su div. | Ve (todas) | Ve (todas) | Ve | Ve |  |
