@@ -5,7 +5,8 @@ import { test } from "node:test";
 import {
   aguaIdealMl, aguaPorTipo, calcularMacros, estadoOrina, estadoPeriodo, idControl, kcalObjetivo, leerDecimal, leerEntero,
   OBJETIVOS_POR_DEFECTO, seriesPorTemporada, sumarDias, sumarMesesFecha, totalAgua, ultimoCon, validarControl, validarObjetivos,
-  variaciones,
+  variaciones, semanasDesde, medidosPorSemana, planPorSemana, pesanEnCasaPorSemana, distanciaObjetivoPorSemana,
+  pesosRecientesEnCasa, inicioPorDefecto,
 } from "../src/lib/nutricion.ts";
 
 const c = (fecha, pesoKg, adiposaG = null, muscularG = null, origen = "consultorio", divisionId = "plantel") => ({
@@ -93,4 +94,46 @@ test("fechas y números", () => {
   assert.equal(leerDecimal("abc"), null);
   assert.equal(leerEntero("17.900"), 17900);
   assert.equal(idControl("casa", "2026-12-04"), "casa-2026-12-04");
+});
+
+test("KPIs del Inicio: semanas desde el 1 de febrero", () => {
+  assert.equal(inicioPorDefecto(2027), "2027-02-01");
+  assert.deepEqual(semanasDesde("2027-02-01", "2027-02-20"), ["2027-02-01", "2027-02-08", "2027-02-15"]);
+  assert.deepEqual(semanasDesde("2027-02-01", "2027-01-20"), []);
+});
+
+test("KPIs del Inicio: medidos acumulados, plan lineal y pesos en casa", () => {
+  const semanas = ["2027-02-01", "2027-02-08", "2027-02-15"];
+  const controles = {
+    a: [{ f: "2027-02-03", kg: 90 }, { f: "2027-02-16", kg: 89 }],
+    b: [{ f: "2027-02-10", kg: 80 }],
+    c: [{ f: "2027-01-20", kg: 70 }], // antes del inicio: no cuenta
+  };
+  assert.deepEqual(medidosPorSemana(controles, "2027-02-01", semanas), [1, 2, 2]);
+  assert.deepEqual(planPorSemana(28, "2027-02-01", "2027-02-29", semanas), [7, 14, 21]);
+  assert.deepEqual(planPorSemana(10, "2027-02-01", null, semanas), [10, 10, 10]);
+  const casa = { a: [{ f: "2027-02-02", kg: 90 }, { f: "2027-02-04", kg: 89.5 }], b: [{ f: "2027-02-15", kg: 80 }] };
+  assert.deepEqual(pesanEnCasaPorSemana(casa, semanas), [1, 0, 1]);
+});
+
+test("KPIs del Inicio: distancia al peso objetivo (±1 kg, 1 a 3 kg, más de 3 kg)", () => {
+  const k = {
+    inicio: "2027-02-01",
+    controles: { a: [{ f: "2027-02-03", kg: 94 }, { f: "2027-02-16", kg: 92.5 }], b: [{ f: "2027-02-10", kg: 80 }], c: [{ f: "2027-02-02", kg: 70 }] },
+    objetivos: { a: 92, b: 82, c: 76, d: 60 }, // d sin controles: no cuenta
+  };
+  const [s1, s2, s3] = distanciaObjetivoPorSemana(k, ["2027-02-01", "2027-02-08", "2027-02-15"]);
+  assert.deepEqual(s1, { en: 0, cerca: 1, lejos: 1, promedioKg: 4 });
+  assert.deepEqual(s2, { en: 0, cerca: 2, lejos: 1, promedioKg: 3.3 });
+  assert.deepEqual(s3, { en: 1, cerca: 1, lejos: 1, promedioKg: 2.8 });
+});
+
+test("alertas: último peso en casa de los últimos días, con el anterior", () => {
+  const casa = { a: [{ f: "2027-02-10", kg: 90 }, { f: "2027-02-02", kg: 91 }], b: [{ f: "2027-01-01", kg: 80 }] };
+  assert.deepEqual(pesosRecientesEnCasa(casa, "2027-02-05"), [{ jugadorId: "a", f: "2027-02-10", kg: 90, anteriorKg: 91 }]);
+});
+
+test("peso objetivo: de 30 a 200 kg o vacío", () => {
+  assert.equal(validarObjetivos({ ...OBJETIVOS_POR_DEFECTO, pesoObjetivoKg: 92 }), null);
+  assert.match(validarObjetivos({ ...OBJETIVOS_POR_DEFECTO, pesoObjetivoKg: 10 }), /Peso objetivo/);
 });

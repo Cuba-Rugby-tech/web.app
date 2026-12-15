@@ -1,21 +1,16 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
-import { useAuth } from "@/components/auth/AuthProvider";
-import { BarraApp } from "@/components/navegacion/BarraApp";
 import { borrarControl, guardarControl, guardarObjetivos, leerControles, leerObjetivos } from "@/components/nutricion/datos";
 import { BarraMacros, GraficoEvolucion, LeyendaEvolucion, NOMBRE_CAMPO, puntoMacro, type CampoGrafico } from "@/components/nutricion/Graficos";
 import { Chip, Tarjeta } from "@/components/nutricion/ResumenNutricion";
-import { SelectorJugador } from "@/components/nutricion/SelectorJugador";
 import { Opcion } from "@/components/lesiones/FormLesion";
 import { useConfirmar } from "@/components/ui/Confirmacion";
 import { nombreDivision } from "@/lib/estructura";
 import {
   aguaIdealMl,
   calcularMacros,
-  cargaNutricion,
   fechaCorta,
   GRASAS_MIN_GKG,
   kcalObjetivo,
@@ -34,7 +29,7 @@ import {
 import { fechaLocal } from "@/lib/presentismo";
 import type { Jugador } from "@/lib/types";
 
-// Ficha nutricional (nutricionista y admin): objetivos del jugador (kcal, macros, minerales, hidratación, rango
+// Ficha clínica (nutricionista y admin; dentro de Nutrición): objetivos del jugador (kcal, macros, minerales, hidratación, rango
 // de masa adiposa, próximo control) y controles antropométricos de consultorio. Regla de oro: no se envía nada.
 
 const fmt1 = (n: number) => n.toLocaleString("es-AR", { maximumFractionDigits: 1 });
@@ -42,42 +37,7 @@ const fmt0 = (n: number) => n.toLocaleString("es-AR", { maximumFractionDigits: 0
 const txt = (n: number | null | undefined) => (n == null ? "" : String(n));
 const campoCls = "w-full rounded-lg border border-borde bg-panel px-2.5 py-1.5 text-sm text-texto tabular-nums";
 
-export default function FichaNutricionalPage() {
-  const sesion = useAuth();
-  const perfil = sesion.estado === "conSesion" && sesion.perfil !== "cargando" ? sesion.perfil : null;
-  const cargando = sesion.estado === "cargando" || (sesion.estado === "conSesion" && sesion.perfil === "cargando");
-  const uid = sesion.estado === "conSesion" ? sesion.user.uid : "";
-  const [jugador, setJugador] = useState<Jugador | null>(null);
-
-  return (
-    <div className="flex min-h-screen flex-col">
-      <BarraApp />
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="titulo text-4xl text-texto">Ficha nutricional</h1>
-            <p className="etiqueta mt-1 text-acento">Objetivos y controles</p>
-          </div>
-          <Link href="/nutricion/" className="text-sm text-acento hover:underline">
-            Ver el resumen →
-          </Link>
-        </div>
-        {cargando ? (
-          <p className="mt-6 text-tenue">Cargando…</p>
-        ) : !perfil || !cargaNutricion(perfil) ? (
-          <p className="mt-6 rounded-xl bg-amber-400/10 p-4 text-amber-200">Esta sección es para la nutricionista y los admins.</p>
-        ) : (
-          <>
-            <SelectorJugador perfil={perfil} elegido={jugador} onElegir={setJugador} />
-            {jugador && <Ficha key={jugador.id} jugador={jugador} uid={uid} />}
-          </>
-        )}
-      </main>
-    </div>
-  );
-}
-
-function Ficha({ jugador, uid }: { jugador: Jugador; uid: string }) {
+export function FichaNutricional({ jugador, uid }: { jugador: Jugador; uid: string }) {
   const [objetivos, setObjetivos] = useState<ObjetivosNutricion | null>(null);
   const [controles, setControles] = useState<ControlAntropometrico[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -144,6 +104,7 @@ function FormObjetivos({
     prox: inicial.proximoControl ?? "",
     proxNota: inicial.proximoControlNota,
     obj: inicial.objetivos,
+    pesoObj: txt(inicial.pesoObjetivoKg),
     minerales: Object.fromEntries(MINERALES.map((m) => [m.id, txt(inicial.minerales[m.id])])) as Record<MineralId, string>,
   });
   const [estado, setEstado] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
@@ -173,6 +134,7 @@ function FormObjetivos({
     proximoControl: f.prox || null,
     proximoControlNota: f.proxNota.trim(),
     objetivos: f.obj.trim(),
+    pesoObjetivoKg: f.pesoObj.trim() ? (leerDecimal(f.pesoObj) ?? -1) : null,
   };
   const kcal = kcalObjetivo(o);
   const macros = peso && kcal ? calcularMacros(peso, kcal, o.hcGkg, o.protGkg) : null;
@@ -282,6 +244,9 @@ function FormObjetivos({
           </Campo>
           <Campo etiqueta="hasta (g)">
             <input inputMode="numeric" value={f.adMax} onChange={set("adMax")} className={campoCls} />
+          </Campo>
+          <Campo etiqueta="Peso objetivo (kg)">
+            <input inputMode="decimal" value={f.pesoObj} onChange={set("pesoObj")} placeholder={peso ? fmt1(peso) : ""} className={campoCls} />
           </Campo>
           <Campo etiqueta="Próximo control">
             <input type="date" value={f.prox} onChange={set("prox")} className={`${campoCls} [color-scheme:dark]`} />

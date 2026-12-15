@@ -9,7 +9,7 @@ import {
   initializeTestEnvironment,
 } from "@firebase/rules-unit-testing";
 import {
-  collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where, writeBatch,
+  collection, deleteDoc, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch,
 } from "firebase/firestore";
 
 let env;
@@ -1244,6 +1244,39 @@ describe("nutrición", () => {
     await assertFails(setDoc(doc(db(JUG), "hidratacion", id), agua({ orina: 9 })));
     await assertFails(setDoc(doc(db(JUG), "hidratacion", "11111111_2025-01-01"), agua({ fecha: "2025-01-01" })));
     await assertFails(setDoc(doc(db(JUG), "hidratacion", `22222222_${hoy()}`), agua({ jugadorId: "22222222", divisionId: "m19" })));
+  });
+
+  test("peso objetivo en los objetivos: de 30 a 200 kg o null", async () => {
+    await assertSucceeds(setDoc(doc(db(NUT), "nutricion", "11111111"), { ...objetivos(NUT.uid), pesoObjetivoKg: 92 }));
+    await assertSucceeds(setDoc(doc(db(NUT), "nutricion", "11111111"), { ...objetivos(NUT.uid), pesoObjetivoKg: null }));
+    await assertFails(setDoc(doc(db(NUT), "nutricion", "11111111"), { ...objetivos(NUT.uid), pesoObjetivoKg: 10 }));
+  });
+
+  test("KPIs del Inicio: los escribe la nutricionista y los ven nutricionista, médico y Capitanía", async () => {
+    const kpi = doc(db(NUT), "nutricionKpi", "2027");
+    await assertSucceeds(setDoc(kpi, { inicio: "2027-02-01", limite: "2027-05-31", meta: 120, controles: { "11111111": [{ f: "2027-02-03", kg: 94 }] }, objetivos: { "11111111": 92 } }));
+    await assertSucceeds(setDoc(kpi, { meta: null }, { merge: true }));
+    for (const u of [NUT, MED, COORD, ADMIN]) await assertSucceeds(getDoc(doc(db(u), "nutricionKpi", "2027")));
+    for (const u of [STAFF, PF, AT, JUG, OTRO]) await assertFails(getDoc(doc(db(u), "nutricionKpi", "2027")));
+    await assertFails(setDoc(kpi, { meta: 0 }, { merge: true }));
+    await assertFails(setDoc(kpi, { extra: 1 }, { merge: true }));
+    await assertFails(setDoc(doc(db(NUT), "nutricionKpi", "abcd"), { meta: 10 }));
+    for (const u of [STAFF, PF, MED]) await assertFails(setDoc(doc(db(u), "nutricionKpi", "2027"), { meta: 5 }, { merge: true }));
+  });
+
+  test("KPIs del Inicio: el jugador solo actualiza su propio peso en casa", async () => {
+    const mio = { "11111111": [{ f: "2027-02-04", kg: 93.5 }] };
+    await assertSucceeds(setDoc(doc(db(JUG), "nutricionKpi", "2028"), { casa: mio }, { merge: true })); // crea
+    await assertSucceeds(setDoc(doc(db(NUT), "nutricionKpi", "2027"), { meta: 50, casa: { "22222222": [{ f: "2027-02-01", kg: 70 }] } }));
+    await assertSucceeds(setDoc(doc(db(JUG), "nutricionKpi", "2027"), { casa: mio }, { merge: true })); // actualiza
+    await assertFails(setDoc(doc(db(JUG), "nutricionKpi", "2027"), { casa: { "22222222": [{ f: "2027-02-04", kg: 70 }] } }, { merge: true }));
+    await assertFails(setDoc(doc(db(JUG), "nutricionKpi", "2027"), { meta: 1 }, { merge: true }));
+    await assertFails(setDoc(doc(db(JUG), "nutricionKpi", "2027"), { objetivos: { "11111111": 60 } }, { merge: true }));
+    await assertFails(setDoc(doc(db(STAFF), "nutricionKpi", "2027"), { casa: mio }, { merge: true }));
+  });
+
+  test("próximos controles: la nutricionista consulta todos los agendados", async () => {
+    await assertSucceeds(getDocs(query(collection(db(NUT), "nutricion"), where("proximoControl", ">=", "2026-01-01"), orderBy("proximoControl"), limit(8))));
   });
 });
 

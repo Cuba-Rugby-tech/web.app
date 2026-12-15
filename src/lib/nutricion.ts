@@ -41,6 +41,7 @@ export interface ObjetivosNutricion {
   proximoControl: string | null; // AAAA-MM-DD
   proximoControlNota: string;
   objetivos: string;
+  pesoObjetivoKg: number | null; // para el KPI "en peso objetivo" del Inicio de la nutricionista
 }
 
 export const OBJETIVOS_POR_DEFECTO: ObjetivosNutricion = {
@@ -58,6 +59,7 @@ export const OBJETIVOS_POR_DEFECTO: ObjetivosNutricion = {
   proximoControl: null,
   proximoControlNota: "",
   objetivos: "",
+  pesoObjetivoKg: null,
 };
 
 // Kcal objetivo: la ajustada a mano o MTB + G.A.F. (null si falta alguno)
@@ -103,6 +105,7 @@ export function validarObjetivos(o: ObjetivosNutricion): string | null {
   if (!ent(o.aguaExtraMl, 0, 3000)) return "Agua extra: de 0 a 3.000 ml.";
   if (!ent(o.adiposaMinG, 1000, 60000) || !ent(o.adiposaMaxG, 1000, 60000)) return "Masa adiposa ideal: de 1.000 a 60.000 g.";
   if (o.adiposaMinG !== null && o.adiposaMaxG !== null && o.adiposaMinG > o.adiposaMaxG) return "El rango de masa adiposa está invertido.";
+  if (o.pesoObjetivoKg !== null && !(o.pesoObjetivoKg >= 30 && o.pesoObjetivoKg <= 200)) return "Peso objetivo: de 30 a 200 kg.";
   if (o.aguaIndicaciones.length > 500 || o.objetivos.length > 500 || o.proximoControlNota.length > 80) return "Texto demasiado largo.";
   return null;
 }
@@ -276,3 +279,95 @@ export function leerEntero(t: string): number | null {
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 export const MESES_CORTOS = MESES;
 export const fechaCorta = (f: string) => `${Number(f.slice(8, 10))} ${MESES[Number(f.slice(5, 7)) - 1]} ${f.slice(2, 4)}`;
+
+// ---------- KPIs del Inicio de la nutricionista ----------
+// Se precalculan en nutricionKpi/{año} al guardar cada control o los objetivos (ver datos.ts y firestore.rules):
+//  - controles: { jugadorId: [{ f, kg }] } controles de consultorio del año
+//  - casa: { jugadorId: [{ f, kg }] } pesos cargados en casa por el jugador en el año
+//  - objetivos: { jugadorId: kg } peso objetivo
+//  - inicio, limite, meta: objetivo de mediciones (meta null = todos los jugadores activos)
+
+export interface PesoFecha {
+  f: string; // AAAA-MM-DD
+  kg: number;
+}
+
+export interface KpiNutricion {
+  inicio: string;
+  limite: string | null;
+  meta: number | null;
+  controles: Record<string, PesoFecha[]>;
+  casa: Record<string, PesoFecha[]>;
+  objetivos: Record<string, number>;
+}
+
+export const inicioPorDefecto = (anio: number) => `${anio}-02-01`;
+export const MARGEN_OBJETIVO_KG = 1; // "en peso objetivo" si el último peso de medición está a ±1 kg
+export const LEJOS_OBJETIVO_KG = 3;
+
+// Semanas desde el inicio del objetivo hasta hoy: fecha de comienzo de cada una (de 7 días)
+export function semanasDesde(inicio: string, hasta: string): string[] {
+  const out: string[] = [];
+  for (let f = inicio; f <= hasta && out.length < 60; f = sumarDias(f, 7)) out.push(f);
+  return out;
+}
+
+const finSemana = (s: string) => sumarDias(s, 6);
+
+// Jugadores con al menos un control de consultorio desde el inicio, acumulado al final de cada semana
+export function medidosPorSemana(controles: KpiNutricion["controles"], inicio: string, semanas: string[]): number[] {
+  const primeros = Object.values(controles)
+    .map((cs) => cs.filter((c) => c.f >= inicio).map((c) => c.f).sort()[0])
+    .filter((f): f is string => !!f);
+  return semanas.map((s) => primeros.filter((f) => f <= finSemana(s)).length);
+}
+
+// Plan lineal: de 0 en el inicio a la meta en la fecha límite (sin límite: la meta desde el principio)
+export function planPorSemana(meta: number, inicio: string, limite: string | null, semanas: string[]): number[] {
+  const dias = (a: string, b: string) => Math.round((new Date(`${b}T12:00:00`).getTime() - new Date(`${a}T12:00:00`).getTime()) / 86400000);
+  const total = limite ? Math.max(1, dias(inicio, limite)) : 0;
+  return semanas.map((s) => (total ? Math.min(meta, Math.round((meta * (dias(inicio, s) + 7)) / total)) : meta));
+}
+
+// Cuántos jugadores cargaron al menos un peso en casa en cada semana
+export function pesanEnCasaPorSemana(casa: KpiNutricion["casa"], semanas: string[]): number[] {
+  return semanas.map((s) => Object.values(casa).filter((ps) => ps.some((p) => p.f >= s && p.f <= finSemana(s))).length);
+}
+
+export interface DistanciaSemana {
+  en: number; // a ±1 kg
+  cerca: number; // de 1 a 3 kg
+  lejos: number; // más de 3 kg
+  promedioKg: number | null; // distancia promedio al objetivo
+}
+
+// Último peso de medición (desde el inicio, hasta el fin de cada semana) contra el peso objetivo
+export function distanciaObjetivoPorSemana(k: Pick<KpiNutricion, "controles" | "objetivos" | "inicio">, semanas: string[]): DistanciaSemana[] {
+  return semanas.map((s) => {
+    const fin = finSemana(s);
+    const ds: number[] = [];
+    for (const [id, obj] of Object.entries(k.objetivos)) {
+      const ult = (k.controles[id] ?? []).filter((c) => c.f >= k.inicio && c.f <= fin).sort((a, b) => a.f.localeCompare(b.f)).pop();
+      if (ult) ds.push(Math.abs(ult.kg - obj));
+    }
+    const en = ds.filter((d) => d <= MARGEN_OBJETIVO_KG).length;
+    const lejos = ds.filter((d) => d > LEJOS_OBJETIVO_KG).length;
+    return {
+      en,
+      lejos,
+      cerca: ds.length - en - lejos,
+      promedioKg: ds.length ? Math.round((ds.reduce((a, d) => a + d, 0) / ds.length) * 10) / 10 : null,
+    };
+  });
+}
+
+// Pesos cargados en casa en los últimos días (para las alertas de actualización), más nuevos primero
+export function pesosRecientesEnCasa(casa: KpiNutricion["casa"], desde: string): { jugadorId: string; f: string; kg: number; anteriorKg: number | null }[] {
+  const out: { jugadorId: string; f: string; kg: number; anteriorKg: number | null }[] = [];
+  for (const [jugadorId, ps] of Object.entries(casa)) {
+    const ord = [...ps].sort((a, b) => a.f.localeCompare(b.f));
+    const i = ord.length - 1;
+    if (i >= 0 && ord[i].f >= desde) out.push({ jugadorId, f: ord[i].f, kg: ord[i].kg, anteriorKg: i > 0 ? ord[i - 1].kg : null });
+  }
+  return out.sort((a, b) => b.f.localeCompare(a.f));
+}

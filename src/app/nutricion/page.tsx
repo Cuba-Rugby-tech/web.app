@@ -6,13 +6,21 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { BarraApp } from "@/components/navegacion/BarraApp";
 import { leerJugador } from "@/components/nutricion/datos";
+import { FichaNutricional } from "@/components/nutricion/FichaNutricional";
 import { ResumenNutricion } from "@/components/nutricion/ResumenNutricion";
 import { SelectorJugador } from "@/components/nutricion/SelectorJugador";
+import { Opcion } from "@/components/lesiones/FormLesion";
 import { cargaNutricion, veNutricion } from "@/lib/nutricion";
 import type { Jugador } from "@/lib/types";
 
-// Nutrición · Resumen: la vista común de todos los perfiles. El jugador ve el suyo; el staff y manager de su
-// división, PF, médico / kine, Capitanía, nutricionista y admin eligen un jugador. Es dato de salud.
+// Nutrición: primero se elige el jugador y después la sección, como en Tests físicos.
+//  - Resumen: la vista común de todos los perfiles. El jugador ve el suyo; el staff y manager de su división, PF,
+//    médico / kine, Capitanía, nutricionista y admin eligen un jugador. Es dato de salud.
+//  - Ficha clínica (nutricionista y admin): objetivos y controles de consultorio.
+//  - Generador de plan: próximamente.
+// El muro de comidas y las alertas de actualización son de todos los jugadores: van en el Inicio de la nutricionista.
+
+type Vista = "resumen" | "ficha";
 
 export default function NutricionPage() {
   const sesion = useAuth();
@@ -21,6 +29,9 @@ export default function NutricionPage() {
   const esJugador = perfil?.rol === "jugador";
   const [jugador, setJugador] = useState<Jugador | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [vista, setVista] = useState<Vista>("resumen");
+  const uid = sesion.estado === "conSesion" ? sesion.user.uid : "";
+  const carga = !!perfil && cargaNutricion(perfil);
 
   useEffect(() => {
     if (!esJugador || !perfil?.jugadorId) return;
@@ -36,13 +47,11 @@ export default function NutricionPage() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="titulo text-4xl text-texto">Nutrición</h1>
-            <p className="etiqueta mt-1 text-acento">Resumen</p>
+            <p className="etiqueta mt-1 text-acento">
+              {jugador && !esJugador ? `${jugador.apellido}, ${jugador.nombre} · ` : ""}
+              {vista === "ficha" ? "Ficha clínica" : "Resumen"}
+            </p>
           </div>
-          {perfil && cargaNutricion(perfil) && (
-            <Link href="/nutricion/ficha/" className="etiqueta corte-angulo bg-acento px-5 py-2.5 text-fondo hover:bg-acento/90">
-              Ficha nutricional
-            </Link>
-          )}
           {esJugador && (
             <Link href="/nutricion/registro/" className="etiqueta corte-angulo bg-acento px-5 py-2.5 text-fondo hover:bg-acento/90">
               Cargar agua y peso
@@ -70,7 +79,25 @@ export default function NutricionPage() {
         ) : (
           <>
             <SelectorJugador perfil={perfil} elegido={jugador} onElegir={setJugador} />
-            {jugador && <ResumenNutricion jugador={jugador} />}
+            {jugador && carga && (
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Opcion activo={vista === "resumen"} onClick={() => setVista("resumen")}>
+                  Resumen
+                </Opcion>
+                <Opcion activo={vista === "ficha"} onClick={() => setVista("ficha")}>
+                  Ficha clínica
+                </Opcion>
+                <span className="cursor-default rounded-full border border-borde px-3 py-1.5 text-sm text-tenue" title="Próximamente">
+                  Generador de plan · Pronto
+                </span>
+              </div>
+            )}
+            {jugador &&
+              (carga && vista === "ficha" ? (
+                <FichaNutricional key={jugador.id} jugador={jugador} uid={uid} />
+              ) : (
+                <ResumenNutricion key={jugador.id} jugador={jugador} />
+              ))}
           </>
         )}
       </main>

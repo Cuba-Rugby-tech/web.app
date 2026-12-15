@@ -563,7 +563,7 @@ service cloud.firestore {
     function objetivosValidos(d) {
       return d.keys().hasOnly(['jugadorId', 'mtb', 'gaf', 'kcal', 'hcGkg', 'protGkg', 'minerales', 'aguaMlKg', 'aguaExtraMl',
              'aguaIndicaciones', 'adiposaMinG', 'adiposaMaxG', 'proximoControl', 'proximoControlNota', 'objetivos',
-             'actualizada', 'actualizadaPor'])
+             'pesoObjetivoKg', 'actualizada', 'actualizadaPor'])
         && enRango(d.mtb, 800, 4000) && enRango(d.gaf, 0, 4000) && enRango(d.kcal, 1000, 8000)
         && d.hcGkg is number && d.hcGkg >= 0 && d.hcGkg <= 12
         && d.protGkg is number && d.protGkg >= 0 && d.protGkg <= 4
@@ -575,6 +575,7 @@ service cloud.firestore {
         && d.aguaIndicaciones is string && d.aguaIndicaciones.size() <= 500
         && d.objetivos is string && d.objetivos.size() <= 500
         && d.proximoControlNota is string && d.proximoControlNota.size() <= 80
+        && enRango(d.get('pesoObjetivoKg', null), 30, 200)
         && d.actualizadaPor == request.auth.uid;
     }
 
@@ -585,6 +586,38 @@ service cloud.firestore {
         && request.resource.data.jugadorId == jugadorId
         && objetivosValidos(request.resource.data);
       allow delete: if esAdmin();
+    }
+
+    // KPIs del Inicio de la nutricionista, precalculados al escribir: id = año (AAAA).
+    // controles = { jugadorId: [{ f, kg }] } (consultorio), casa = { jugadorId: [{ f, kg }] } (peso en casa),
+    // objetivos = { jugadorId: kg } (peso objetivo); inicio, limite y meta = objetivo de mediciones (meta null = todos los activos).
+    // Lo actualiza la nutricionista (o admin); el jugador solo su propia entrada de "casa" (al cargar su peso).
+    function kpiNutricionValido(d) {
+      return d.keys().hasOnly(['inicio', 'limite', 'meta', 'controles', 'casa', 'objetivos'])
+        && (!('inicio' in d) || (d.inicio is string && d.inicio.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
+        && (!('limite' in d) || d.limite == null || (d.limite is string && d.limite.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
+        && (!('meta' in d) || d.meta == null || (d.meta is int && d.meta >= 1 && d.meta <= 2000))
+        && (!('controles' in d) || d.controles is map)
+        && (!('casa' in d) || d.casa is map)
+        && (!('objetivos' in d) || d.objetivos is map);
+    }
+
+    function soloSuPesoEnCasa(jid) {
+      let d = request.resource.data;
+      return rol() == 'jugador' && jid != ''
+        && d.casa is map
+        && (resource == null
+            ? d.keys().hasOnly(['casa']) && d.casa.keys().hasOnly([jid])
+            : d.diff(resource.data).affectedKeys().hasOnly(['casa'])
+              && d.casa.diff(resource.data.get('casa', {})).affectedKeys().hasOnly([jid]))
+        && (!(jid in d.casa) || (d.casa[jid] is list && d.casa[jid].size() <= 370));
+    }
+
+    match /nutricionKpi/{anio} {
+      allow read: if cargaNutricion() || veSalud();
+      allow create, update: if anio.matches('^[0-9]{4}$')
+        && kpiNutricionValido(request.resource.data)
+        && (cargaNutricion() || soloSuPesoEnCasa(perfil().get('jugadorId', '')));
     }
 
     // Hidratación del día: la registra el jugador (últimos 7 días; ampliación autorizada 12/2026).

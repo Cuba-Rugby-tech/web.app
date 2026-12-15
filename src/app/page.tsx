@@ -12,6 +12,7 @@ import { PanelTests } from "@/components/tests/PanelTests";
 import { PanelGimnasio } from "@/components/gimnasio/PanelGimnasio";
 import { PanelMediciones } from "@/components/mediciones/PanelMediciones";
 import { BarraApp } from "@/components/navegacion/BarraApp";
+import { PanelNutricion } from "@/components/nutricion/PanelNutricion";
 import { DIVISIONES } from "@/lib/estructura";
 import { porDivision } from "@/lib/types";
 
@@ -109,14 +110,7 @@ export default function Inicio() {
           <>
             <h1 className="titulo text-4xl text-texto">Inicio</h1>
             <p className="etiqueta mt-1 text-acento">Hola, {perfil.nombre.split(" ")[0]} · Todas las divisiones</p>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Link href="/nutricion/ficha/" className="etiqueta corte-angulo bg-acento px-6 py-3 text-fondo hover:bg-acento/90">
-                Ficha nutricional
-              </Link>
-              <Link href="/nutricion/" className="rounded-xl border border-borde px-5 py-3 text-suave hover:bg-superficie-alta">
-                Resumen por jugador
-              </Link>
-            </div>
+            <PanelNutricion puedeEditar />
           </>
         ) : perfil.rol === "medico" || perfil.rol === "preparador" ? (
           <>

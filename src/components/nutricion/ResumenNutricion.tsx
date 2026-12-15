@@ -124,6 +124,7 @@ export function ResumenNutricion({ jugador, propio = false }: { jugador: Jugador
               {ultPeso.origen === "casa" ? "Cargado en casa" : "Consultorio"} · {fechaCorta(ultPeso.fecha)}
             </Chip>
           )}
+          {o.pesoObjetivoKg != null && <p className="mt-1 text-xs text-suave">Objetivo {fmt1(o.pesoObjetivoKg)} kg</p>}
         </Kpi>
         <Kpi etiqueta="Masa adiposa" valor={ultAdiposa ? `${fmt0(ultAdiposa.adiposaG!)} g` : "—"}>
           {enRango !== null && <Chip tono={enRango ? "ok" : "alerta"}>{enRango ? "En rango ideal" : "Fuera del rango ideal"}</Chip>}

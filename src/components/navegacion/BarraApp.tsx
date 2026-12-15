@@ -10,7 +10,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { veEntrenamientos } from "@/lib/entrenamientos";
 import { NOMBRE_ROL, type Perfil, esStaff } from "@/lib/types";
 import { cargaMediciones } from "@/lib/mediciones";
-import { cargaNutricion, veNutricion } from "@/lib/nutricion";
+import { veNutricion } from "@/lib/nutricion";
 
 // Navegación de las pantallas internas:
 //  - Computadora: barra lateral izquierda angosta (solo íconos) que se despliega al pasar el mouse.
@@ -70,7 +70,6 @@ const SECCIONES: Seccion[] = [
       { href: "/gimnasio/mio/", texto: "Mi gimnasio", icono: "gimnasio", visible: (p) => p?.rol === "jugador" },
       { href: "/mediciones/", texto: "Peso y altura", icono: "composicion", visible: cargaMediciones },
       { href: "/nutricion/", texto: "Nutrición", icono: "nutricion", visible: veNutricion },
-      { href: "/nutricion/ficha/", texto: "Ficha nutricional", icono: "composicion", visible: cargaNutricion },
       { href: "/nutricion/", texto: "Mi nutrición", icono: "nutricion", visible: (p) => p?.rol === "jugador" },
       { href: "/nutricion/registro/", texto: "Agua y peso", icono: "agua", visible: (p) => p?.rol === "jugador" },
       { href: "/lesiones/", texto: "Lesiones", icono: "lesiones", visible: veLesiones },
