@@ -10,13 +10,14 @@ import { LesionesDelJugador } from "@/components/lesiones/LesionesDelJugador";
 import { PartidosDelJugador } from "@/components/partidos/PartidosDelJugador";
 import { FotoJugador } from "@/components/perfil/FotoJugador";
 import { AccesoJugador } from "@/components/plantel/AccesoJugador";
+import { EditarJugador } from "@/components/plantel/EditarJugador";
 import { TestsDelJugador } from "@/components/tests/TestsDelJugador";
 import { aMedicionMes, PesoDelJugador } from "@/components/mediciones/PesoDelJugador";
 import { GimnasioDelJugador } from "@/components/gimnasio/GimnasioDelJugador";
 import { RutinasIndividuales, veIndividuales } from "@/components/gimnasio/RutinasIndividuales";
 import { cargaGimnasio } from "@/lib/gimnasio";
 import { AsistenciaDelJugador } from "@/components/presentismo/AsistenciaDelJugador";
-import { nombreDivision } from "@/lib/estructura";
+import { nombreDivision, TEMPORADA_ACTUAL } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { veDisponibilidad } from "@/lib/lesiones";
 import { cargaPartidos } from "@/lib/partidos";
@@ -57,11 +58,10 @@ function Dato({ etiqueta, valor }: { etiqueta: string; valor: React.ReactNode })
 }
 
 // Número + botón que abre WhatsApp (no envía nada: escribe una persona). Si el número no se puede armar, solo el texto.
-function ConWhatsApp({ telefono, prefijo = "" }: { telefono: string; prefijo?: string }) {
+function ConWhatsApp({ telefono }: { telefono: string }) {
   const link = linkWhatsApp(telefono);
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
-      {prefijo}
       {telefono}
       {link && (
         <a
@@ -95,13 +95,16 @@ export function FichaJugador({
   jugador,
   onCerrar,
   onApto,
+  onEditado,
 }: {
   jugador: Jugador;
   onCerrar: () => void;
   onApto?: (aptoHasta: string | null) => void;
+  onEditado?: (jugador: Jugador) => void;
 }) {
   const [detalle, setDetalle] = useState<Detalle | null>(null);
   const [error, setError] = useState(false);
+  const [editando, setEditando] = useState(false);
 
   useEffect(() => {
     let vigente = true;
@@ -151,6 +154,7 @@ export function FichaJugador({
   const esAT = perfil?.rol === "at"; // asistente táctico: datos básicos, asistencia, partidos, disponibilidad y lesiones (sin notas)
   const anios = edad(jugador.fechaNac);
   const p = detalle?.privado;
+  const ce = p?.contactoEmergencia;
 
   return (
     <div className="fixed inset-0 z-40 flex justify-end" role="dialog" aria-modal="true" aria-label="Ficha del jugador">
@@ -172,6 +176,40 @@ export function FichaJugador({
             ×
           </button>
         </div>
+
+        {/* Admin: editar la ficha completa */}
+        {esAdmin && detalle && !editando && (
+          <button
+            onClick={() => setEditando(true)}
+            className="mt-4 rounded-xl border border-borde px-3 py-1.5 text-sm text-acento hover:bg-superficie-alta"
+          >
+            Editar ficha
+          </button>
+        )}
+        {esAdmin && detalle && editando && (
+          <EditarJugador
+            jugador={jugador}
+            privado={detalle.privado}
+            onCancelar={() => setEditando(false)}
+            onGuardado={(j, priv) => {
+              setDetalle((d) =>
+                d && {
+                  ...d,
+                  privado: priv,
+                  temporadas:
+                    j.divisionActual !== jugador.divisionActual
+                      ? [
+                          { anio: String(TEMPORADA_ACTUAL), divisionId: j.divisionActual },
+                          ...d.temporadas.filter((t) => t.anio !== String(TEMPORADA_ACTUAL)),
+                        ]
+                      : d.temporadas,
+                },
+              );
+              setEditando(false);
+              onEditado?.(j);
+            }}
+          />
+        )}
 
         {/* Disponibilidad y apto médico (dato de salud) */}
         {perfil && veDisponibilidad(perfil) && sesion.estado === "conSesion" && (
@@ -235,16 +273,11 @@ export function FichaJugador({
               <Dato etiqueta="Celular" valor={p?.celular && <ConWhatsApp telefono={p.celular} />} />
               <Dato
                 etiqueta="Contacto de emergencia"
-                valor={
-                  p?.contactoEmergencia?.telefono ? (
-                    <ConWhatsApp
-                      telefono={p.contactoEmergencia.telefono}
-                      prefijo={`${p.contactoEmergencia.nombre ?? ""} (${p.contactoEmergencia.vinculo ?? ""}) `}
-                    />
-                  ) : (
-                    <span className="text-amber-300">Sin cargar</span>
-                  )
-                }
+                valor={ce?.nombre ? `${ce.nombre}${ce.vinculo ? ` (${ce.vinculo})` : ""}` : <span className="text-amber-300">Sin cargar</span>}
+              />
+              <Dato
+                etiqueta="Celular de emergencia"
+                valor={ce?.telefono ? <ConWhatsApp telefono={ce.telefono} /> : <span className="text-amber-300">Sin cargar</span>}
               />
               <Dato etiqueta="Obra social" valor={[p?.obraSocial?.nombre, p?.obraSocial?.numero].filter(Boolean).join(" · ")} />
             </Seccion>

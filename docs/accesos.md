@@ -110,6 +110,7 @@ En el menú la sección se llama **Nutrición** (ya no hay "Composición corpora
 | Invitaciones de jugadores (habilitar desde la ficha) | — | — | — | — | — | — | — | Carga |  |
 | Importar BD.UAR | — | — | — | — | — | — | — | Carga |  |
 | Crear o borrar jugadores | — | — | — | — | — | — | — | Carga |  |
+| Editar la ficha completa del jugador (datos básicos, división, contacto, obra social, contacto de emergencia, fichaje UAR; no el DNI) | — | — | — | — | — | — | — | Carga |  |
 | Demo: cargar o borrar los 2 jugadores demo de Plantel | — | — | — | — | — | — | — | Carga |  |
 
 ## Notas para revisar
