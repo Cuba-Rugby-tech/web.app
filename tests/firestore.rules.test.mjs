@@ -1563,3 +1563,44 @@ describe("mis datos (jugador)", () => {
     await assertFails(getDocs(collection(db(JUG), "jugadores", "22222222", "mediciones")));
   });
 });
+
+describe("organigrama", () => {
+  const DIEGO = { uid: "u-diego", email: "diegocamps@cuba.org.ar" };
+  const ref = (d, id = "p1") => doc(d, "organigrama", id);
+  const nodo = { tipo: "persona", n: "Persona Uno", r: "Rol", padre: "raiz", orden: 1, jefe: true };
+
+  test("cualquiera lo ve, incluso sin login", async () => {
+    await env.withSecurityRulesDisabled((ctx) => setDoc(ref(ctx.firestore()), nodo));
+    await assertSucceeds(getDoc(ref(env.unauthenticatedContext().firestore())));
+    await assertSucceeds(getDocs(collection(env.unauthenticatedContext().firestore(), "organigrama")));
+    await assertSucceeds(getDoc(ref(db(JUG))));
+  });
+
+  test("solo los admins iniciales crean, editan y borran", async () => {
+    await assertSucceeds(setDoc(ref(db(ADMIN)), nodo));
+    await assertSucceeds(setDoc(ref(db(DIEGO), "g1"), { tipo: "grupo", t: "Área", padre: "raiz", orden: 2, division: false, acento: true }));
+    await assertSucceeds(updateDoc(ref(db(DIEGO)), { n: "Otro nombre" }));
+    await assertSucceeds(deleteDoc(ref(db(DIEGO), "g1")));
+    for (const u of [COORD, STAFF, JUG, OTRO]) {
+      await assertFails(setDoc(ref(db(u), "x"), nodo));
+      await assertFails(updateDoc(ref(db(u)), { n: "X" }));
+      await assertFails(deleteDoc(ref(db(u))));
+    }
+    await assertFails(setDoc(ref(env.unauthenticatedContext().firestore(), "x"), nodo));
+  });
+
+  test("un admin que no es inicial no edita", async () => {
+    const ADMIN2 = { uid: "u-admin2", email: "admin2@ejemplo.com" };
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "users", ADMIN2.uid), { email: ADMIN2.email, nombre: "A2", rol: "admin" }));
+    await assertFails(setDoc(ref(db(ADMIN2), "x"), nodo));
+  });
+
+  test("se valida el formato (sin campos extra como emails o teléfonos)", async () => {
+    await assertFails(setDoc(ref(db(ADMIN)), { ...nodo, email: "x@ejemplo.com" }));
+    await assertFails(setDoc(ref(db(ADMIN)), { ...nodo, tipo: "otro" }));
+    await assertFails(setDoc(ref(db(ADMIN)), { ...nodo, n: "x".repeat(81) }));
+    await assertFails(setDoc(ref(db(ADMIN)), { ...nodo, orden: "1" }));
+    await assertFails(setDoc(ref(db(ADMIN)), { ...nodo, padre: "" }));
+    await assertFails(setDoc(ref(db(ADMIN)), { ...nodo, jefe: "sí" }));
+  });
+});

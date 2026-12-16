@@ -49,6 +49,7 @@ const SECCIONES: Seccion[] = [
     items: [
       { href: "/", texto: "Inicio", icono: "inicio", visible: (p) => !!p },
       { href: "/calendario/", texto: "Calendario", icono: "calendario", visible: staffOAT },
+      { href: "/organigrama/", texto: "Organigrama", icono: "organigrama", visible: (p) => !!p },
     ],
   },
   {
@@ -125,6 +126,7 @@ const ICONOS = {
   ojo: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zm10 3a3 3 0 100-6 3 3 0 000 6z",
   demo: "M9 3h6M10 3v6l-5 9a2 2 0 001.7 3h10.6a2 2 0 001.7-3l-5-9V3M7.5 15h9",
   gps: "M12 21s-7-6.5-7-12a7 7 0 0114 0c0 5.5-7 12-7 12zm0-9a3 3 0 100-6 3 3 0 000 6z",
+  organigrama: "M9 3h6v4H9zM4 17h6v4H4zm10 0h6v4h-6zM12 7v5m-5 5v-5h10v5",
   divisiones: "M4 5h16M4 12h16M4 19h16M8 3v4m8 3v4m-4 3v4",
   usuarios: "M15 7a3 3 0 11-6 0 3 3 0 016 0zM3 20a6 6 0 0112 0m3-9v6m3-3h-6",
   importar: "M12 3v12m0 0l-4-4m4 4l4-4M4 17v3h16v-3",

@@ -1040,5 +1040,30 @@ service cloud.firestore {
         && mesId == request.resource.data.divisionId + '_' + request.resource.data.mes
         && request.resource.data.planes is map;
     }
+
+    // ---------- Organigrama R-360 ----------
+    // Estructura del proyecto: personas (nombre y rol, sin contactos) y grupos (áreas, ramas, divisiones).
+    // Lo ve cualquiera con el link, sin login. Solo lo editan los admins iniciales (Sebastián y Diego).
+    function textoOrg(d, campo, max) {
+      return !(campo in d) || (d[campo] is string && d[campo].size() <= max);
+    }
+    function boolOrg(d, campo) {
+      return !(campo in d) || d[campo] is bool;
+    }
+    function nodoOrganigramaValido(d) {
+      return d.keys().hasOnly(['tipo', 'n', 'r', 't', 'padre', 'orden', 'jefe', 'principal', 'division', 'acento'])
+        && d.tipo in ['persona', 'grupo']
+        && d.padre is string && d.padre.size() > 0 && d.padre.size() <= 100
+        && d.orden is number
+        && textoOrg(d, 'n', 80) && textoOrg(d, 'r', 120) && textoOrg(d, 't', 60)
+        && boolOrg(d, 'jefe') && boolOrg(d, 'principal')
+        && boolOrg(d, 'division') && boolOrg(d, 'acento');
+    }
+
+    match /organigrama/{nodoId} {
+      allow read: if true;
+      allow create, update: if esAdminSemilla() && nodoOrganigramaValido(request.resource.data);
+      allow delete: if esAdminSemilla();
+    }
   }
 }

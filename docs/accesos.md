@@ -25,6 +25,7 @@ Plantel y M22 se muestran juntas como "Plantel" en filtros y tableros; los permi
 | Entrar con Google | Sí, con invitación habilitada | Sí, autorizado por un admin | Sí, autorizado (por división) | Sí, autorizado (por división) | Sí, autorizado | Sí, autorizado | Sí, autorizado | Sí (lista fija: Sebastián y Diego) |  |
 | Inicio: tablero de KPIs | Propio: su asistencia, sus lesiones, sus tests | Su div.: asistencia, disponibilidad, lesiones, partidos, tests, gimnasio, peso y altura | Su div.: asistencia, disponibilidad, lesiones, partidos, tests, gimnasio, peso y altura | Su div.: asistencia, disponibilidad, lesiones, partidos | Todas: disponibilidad, lesiones, tests, gimnasio, peso y altura | Todas: disponibilidad, tests, gimnasio, peso y altura | Todas: todo el tablero | Todas: todo el tablero |  |
 | Calendario (entrenamientos, días libres) | — | Su div.: ve y marca días libres | Su div.: ve y marca días libres | Su div.: ve | — | — | Carga horarios y días libres | Carga |  |
+| Organigrama R-360 (`/organigrama/`, público: cualquiera con el link lo ve sin login) | Ve | Ve | Ve | Ve | Ve | Ve | Ve | Ve; editan solo los admins iniciales (Sebastián y Diego) |  |
 
 ## 2. Jugadores
 
