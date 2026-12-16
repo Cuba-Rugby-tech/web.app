@@ -33,6 +33,17 @@ describe("árbol", () => {
     assert.equal(ordenAntesDe(N, "a2", "d"), 1.5);
     assert.equal(ordenAntesDe(N, "a2", "a1"), 0);
   });
+  test("reordenar áreas de la raíz: un grupo antes de otro", () => {
+    const R = {
+      x: { tipo: "grupo", t: "Tecnología", padre: "raiz", orden: 1 },
+      y: { tipo: "grupo", t: "Bienestar", padre: "raiz", orden: 2 },
+      z: { tipo: "grupo", t: "Plantel", padre: "raiz", orden: 3 },
+    };
+    const conOrden = (id, antes) => ({ ...R, [id]: { ...R[id], orden: ordenAntesDe(R, id, antes) } });
+    assert.deepEqual(hijos(conOrden("y", "x"), "raiz"), ["y", "x", "z"]);
+    assert.deepEqual(hijos(conOrden("z", "y"), "raiz"), ["x", "z", "y"]);
+    assert.equal(puedeMover(R, "x", padreDe(R, "y")), true);
+  });
   test("no se mueve un grupo adentro de sí mismo", () => {
     assert.equal(puedeMover(N, "a", "d"), false);
     assert.equal(puedeMover(N, "d1", "a"), true);

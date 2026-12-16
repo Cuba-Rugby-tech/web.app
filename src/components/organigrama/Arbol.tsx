@@ -68,6 +68,14 @@ export function Arbol({ nodos, editando, onError }: { nodos: Nodos; editando: bo
     if (p && p.dataset.persona !== id && nodos[id]?.tipo === "persona") {
       return { el: p, padre: padreDe(nodos, p.dataset.persona!), antes: p.dataset.persona };
     }
+    // Un grupo soltado sobre el título de otro grupo queda justo antes (mismo nivel que ese grupo)
+    const cab = t.closest<HTMLElement>("[data-cab]");
+    if (cab && nodos[id]?.tipo === "grupo") {
+      const otro = cab.dataset.cab!;
+      const padre = padreDe(nodos, otro);
+      if (otro === id || !puedeMover(nodos, id, padre)) return null;
+      return { el: cab, padre, antes: otro };
+    }
     const g = t.closest<HTMLElement>("[data-gid]");
     if (!g || !puedeMover(nodos, id, g.dataset.gid!)) return null;
     return { el: g, padre: g.dataset.gid! };
@@ -323,7 +331,7 @@ function Cabecera({ id, className, claro }: { id: string; className: string; cla
   const arrastrable = useContext(ArrastreCtx);
   if (form && form.tipo !== "nuevo" && form.id === id) return <div className="p-2"><FormDe id={id} /></div>;
   return (
-    <div {...arrastrable(id)} className={`relative ${className} ${editando ? "cursor-grab px-14" : ""}`}>
+    <div data-cab={id} {...arrastrable(id)} className={`relative ${className} ${SOBRE} ${editando ? "cursor-grab px-14" : ""}`}>
       <span>{nodos[id].t || "Sin nombre"}</span>
       <Acciones id={id} claro={claro} />
     </div>
