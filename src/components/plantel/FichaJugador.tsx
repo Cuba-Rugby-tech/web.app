@@ -58,7 +58,7 @@ function Dato({ etiqueta, valor }: { etiqueta: string; valor: React.ReactNode })
 }
 
 // Número + botón que abre WhatsApp (no envía nada: escribe una persona). Si el número no se puede armar, solo el texto.
-function ConWhatsApp({ telefono, prefijo = "" }: { telefono: string; prefijo?: string }) {
+function ConWhatsApp({ telefono, prefijo = "", sufijo = "" }: { telefono: string; prefijo?: string; sufijo?: string }) {
   const link = linkWhatsApp(telefono);
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
@@ -79,6 +79,7 @@ function ConWhatsApp({ telefono, prefijo = "" }: { telefono: string; prefijo?: s
           </svg>
         </a>
       )}
+      {sufijo && <span className="text-tenue">{sufijo}</span>}
     </span>
   );
 }
@@ -277,7 +278,8 @@ export function FichaJugador({
                   p?.contactoEmergencia?.telefono ? (
                     <ConWhatsApp
                       telefono={p.contactoEmergencia.telefono}
-                      prefijo={`${p.contactoEmergencia.nombre ?? ""} (${p.contactoEmergencia.vinculo ?? ""}) `}
+                      prefijo={p.contactoEmergencia.nombre ?? ""}
+                      sufijo={p.contactoEmergencia.vinculo ? `(${p.contactoEmergencia.vinculo})` : ""}
                     />
                   ) : (
                     <span className="text-amber-300">Sin cargar</span>
