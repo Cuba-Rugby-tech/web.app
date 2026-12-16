@@ -13,18 +13,19 @@ const firebaseConfig = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
 
-// Dominio de producción (Firebase Hosting). Ahí el login usa el mismo dominio de la app:
+// Dominios de producción (Firebase Hosting). Ahí el login usa el mismo dominio de la app:
 // Safari / Chrome en iPhone bloquean compartir la sesión con cubaglogin.firebaseapp.com
-// ("falta del estado inicial"). Hosting sirve /__/auth/handler en cada sitio del proyecto,
-// y esa URL está autorizada como redirect en el cliente OAuth (Google Cloud).
-const DOMINIO_PRODUCCION = "cuba-rugby.web.app";
+// ("falta del estado inicial"). Hosting sirve /__/auth/handler en cada dominio del sitio,
+// y esa URL tiene que estar autorizada como redirect en el cliente OAuth (Google Cloud).
+const DOMINIOS_PRODUCCION = ["rugby.cuba.org.ar", "cuba-rugby.web.app"];
 
 // Inicialización perezosa: solo se crea al usarse en el navegador.
 // Así el build estático no depende de las variables de Firebase.
 function app(): FirebaseApp {
   if (getApps().length) return getApp();
-  const enProduccion = typeof window !== "undefined" && window.location.hostname === DOMINIO_PRODUCCION;
-  return initializeApp({ ...firebaseConfig, ...(enProduccion ? { authDomain: DOMINIO_PRODUCCION } : {}) });
+  const dominio = typeof window !== "undefined" ? window.location.hostname : "";
+  const enProduccion = DOMINIOS_PRODUCCION.includes(dominio);
+  return initializeApp({ ...firebaseConfig, ...(enProduccion ? { authDomain: dominio } : {}) });
 }
 
 // Desarrollo local con datos ficticios: NEXT_PUBLIC_USE_EMULATORS=1 (ver README)
