@@ -49,7 +49,6 @@ const SECCIONES: Seccion[] = [
     items: [
       { href: "/", texto: "Inicio", icono: "inicio", visible: (p) => !!p },
       { href: "/calendario/", texto: "Calendario", icono: "calendario", visible: staffOAT },
-      { href: "/organigrama/", texto: "Organigrama", icono: "organigrama", visible: (p) => !!p },
     ],
   },
   {
