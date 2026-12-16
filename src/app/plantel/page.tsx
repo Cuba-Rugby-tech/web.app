@@ -274,7 +274,14 @@ export default function PlantelPage() {
         <FichaJugador
           jugador={seleccionado}
           onCerrar={cerrarFicha}
-          onApto={(aptoHasta) => setJugadores((js) => js?.map((j) => (j.id === seleccionado.id ? { ...j, aptoHasta } : j)) ?? null)}
+          onApto={(aptoHasta) => {
+            setJugadores((js) => js?.map((j) => (j.id === seleccionado.id ? { ...j, aptoHasta } : j)) ?? null);
+            setSeleccionado((s) => s && { ...s, aptoHasta });
+          }}
+          onEditado={(editado) => {
+            setJugadores((js) => js?.map((j) => (j.id === editado.id ? editado : j)) ?? null);
+            setSeleccionado(editado);
+          }}
         />
       )}
     </div>

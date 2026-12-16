@@ -10,13 +10,14 @@ import { LesionesDelJugador } from "@/components/lesiones/LesionesDelJugador";
 import { PartidosDelJugador } from "@/components/partidos/PartidosDelJugador";
 import { FotoJugador } from "@/components/perfil/FotoJugador";
 import { AccesoJugador } from "@/components/plantel/AccesoJugador";
+import { EditarJugador } from "@/components/plantel/EditarJugador";
 import { TestsDelJugador } from "@/components/tests/TestsDelJugador";
 import { aMedicionMes, PesoDelJugador } from "@/components/mediciones/PesoDelJugador";
 import { GimnasioDelJugador } from "@/components/gimnasio/GimnasioDelJugador";
 import { RutinasIndividuales, veIndividuales } from "@/components/gimnasio/RutinasIndividuales";
 import { cargaGimnasio } from "@/lib/gimnasio";
 import { AsistenciaDelJugador } from "@/components/presentismo/AsistenciaDelJugador";
-import { nombreDivision } from "@/lib/estructura";
+import { nombreDivision, TEMPORADA_ACTUAL } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { veDisponibilidad } from "@/lib/lesiones";
 import { cargaPartidos } from "@/lib/partidos";
@@ -95,13 +96,16 @@ export function FichaJugador({
   jugador,
   onCerrar,
   onApto,
+  onEditado,
 }: {
   jugador: Jugador;
   onCerrar: () => void;
   onApto?: (aptoHasta: string | null) => void;
+  onEditado?: (jugador: Jugador) => void;
 }) {
   const [detalle, setDetalle] = useState<Detalle | null>(null);
   const [error, setError] = useState(false);
+  const [editando, setEditando] = useState(false);
 
   useEffect(() => {
     let vigente = true;
@@ -172,6 +176,40 @@ export function FichaJugador({
             ×
           </button>
         </div>
+
+        {/* Admin: editar la ficha completa */}
+        {esAdmin && detalle && !editando && (
+          <button
+            onClick={() => setEditando(true)}
+            className="mt-4 rounded-xl border border-borde px-3 py-1.5 text-sm text-acento hover:bg-superficie-alta"
+          >
+            Editar ficha
+          </button>
+        )}
+        {esAdmin && detalle && editando && (
+          <EditarJugador
+            jugador={jugador}
+            privado={detalle.privado}
+            onCancelar={() => setEditando(false)}
+            onGuardado={(j, priv) => {
+              setDetalle((d) =>
+                d && {
+                  ...d,
+                  privado: priv,
+                  temporadas:
+                    j.divisionActual !== jugador.divisionActual
+                      ? [
+                          { anio: String(TEMPORADA_ACTUAL), divisionId: j.divisionActual },
+                          ...d.temporadas.filter((t) => t.anio !== String(TEMPORADA_ACTUAL)),
+                        ]
+                      : d.temporadas,
+                },
+              );
+              setEditando(false);
+              onEditado?.(j);
+            }}
+          />
+        )}
 
         {/* Disponibilidad y apto médico (dato de salud) */}
         {perfil && veDisponibilidad(perfil) && sesion.estado === "conSesion" && (
