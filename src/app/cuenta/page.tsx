@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { ingresarConGoogle, salir } from "@/components/auth/acciones";
@@ -20,11 +21,14 @@ const MENSAJES_ERROR: Record<string, string> = {
 export default function CuentaPage() {
   const sesion = useAuth();
   const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
 
   async function ingresar() {
     setError(null);
     try {
       await ingresarConGoogle();
+      // Tras el login, al Inicio: muestra el dashboard de cada perfil.
+      router.replace("/");
     } catch (e) {
       const code = (e as { code?: string }).code ?? "desconocido";
       setError(MENSAJES_ERROR[code] ?? `No se pudo ingresar (${code}). Probá de nuevo.`);
