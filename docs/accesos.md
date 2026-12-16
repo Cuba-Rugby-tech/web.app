@@ -37,7 +37,7 @@ Plantel y M22 se muestran juntas como "Plantel" en filtros y tableros; los permi
 | Botón de WhatsApp en la ficha (celular y contacto de emergencia; abre WhatsApp, no envía nada) | — | Su div. | Su div. | — | Ve | — | Ve | Ve |  |
 | Obra social | Propio: ve (Mis datos) | Su div. | Su div. | — | Ve | — | Ve | Carga |  |
 | Apto médico (vencimiento) | — | Su div.: ve | Su div.: ve | — | Carga | — | Carga | Carga |  |
-| Disponibilidad (🟢 / 🟡 / 🔴) | — | Su div. | Su div. | Su div. | Ve (todas) | Ve (todas) | Ve | Ve |  |
+| Disponibilidad (🟢 disponible o a revisar / 🟡 / 🔴 / ⛔) | — | Su div. | Su div. | Su div. | Ve (todas) | Ve (todas, desde el resumen `disponibilidad/{división}`, sin ver lesiones) | Ve | Ve |  |
 | Historial: divisiones por temporada, último fichaje UAR | — | Su div. | Su div. | Su div. (sin fichaje UAR) | Ve | — | Ve | Ve |  |
 | Cuenta en la app (vinculada o no) | — | Su div. | Su div. | Su div. | Ve | — | Ve | Ve |  |
 | Foto de perfil (selfie o imagen, en Mi cuenta) | Propio: sube, cambia y borra | Su div.: ve | Su div.: ve | Su div.: ve | Ve | Ve | Ve | Ve |  |
@@ -58,7 +58,7 @@ Plantel y M22 se muestran juntas como "Plantel" en filtros y tableros; los permi
 | Gimnasio: ejercicios y rutinas | Propio: ve las rutinas de su división (con sus kg) | Su div.: ve | Su div.: ve | — | Ve | Carga | Carga | Carga |  |
 | Gimnasio: sesiones (series × reps × kg, RPE, duración) | Propio: avisa "la hice" (fecha, RPE, minutos); cuenta directo | Su div.: ve | Su div.: ve | — | Ve | Carga | Carga | Carga |  |
 | Gimnasio: rutinas individuales (asignar desde la ficha) | Propio: ve las suyas vigentes y avisa "la hice" | Su div.: ve | Su div.: ve | Su div.: carga | Carga | Carga | Carga | Carga |  |
-| Gimnasio: objetivo semanal y KPIs (cumplen, carga interna) | — | Su div.: ve | Su div.: ve | — | Ve | Carga | Carga | Carga |  |
+| Gimnasio: objetivo semanal y KPIs (cumplen, carga interna) | — | Su div.: ve | Su div.: ve | — | Ve | Carga (no borra el objetivo) | Carga (no borra el objetivo) | Carga (no borra el objetivo) |  |
 | Peso y altura (mensual) | — (no hay pantalla) | Su div.: carga | Su div.: carga | — | Carga | Carga | Carga | Carga |  |
 | Peso y altura: % medidos en el mes y evolución en la ficha | Propio: ve su evolución (Mis datos) | Su div. | Su div. | — | Ve | Ve | Ve | Ve |  |
 | Lesiones: registrar y editar | Propio: avisa una lesión | Su div.: carga | Su div.: carga | — | Carga | — | Carga | Carga |  |
@@ -117,7 +117,7 @@ En el menú la sección se llama **Nutrición** (ya no hay "Composición corpora
 
 - **Jugador:** presentismo, sus lesiones, sus tests y el gimnasio (ver rutinas y avisar sesiones) — excepción autorizada 12/2026. Las reglas le permiten leer su propio peso y altura, pero no hay pantalla: mostrárselo requiere una nueva autorización de los admins.
 - **Staff:** ve contacto y obra social de su división, y las notas médicas de las lesiones de su división. ¿Es lo que queremos?
-- **PF:** no ve lesiones ni contacto. Por eso su Inicio no muestra la disponibilidad.
+- **PF:** no ve lesiones, contacto ni historial. Ve la disponibilidad (lista, Inicio y ficha) desde el resumen `disponibilidad/{división}`: solo el estado de cada jugador con lesión abierta, sin zona, tipo ni comentario. Lo actualizan quienes cargan, editan o borran lesiones (y el jugador al avisar o borrar su aviso), y se corrige solo cuando alguien que gestiona lesiones abre la disponibilidad (decisión 12/2026).
 - **Médico:** no ve asistencia, partidos, tests ni gimnasio.
 - **Manager:** mismos permisos que el staff de su división, salvo las notas médicas de lesiones.
 - **AT (asistente táctico):** solo consulta jugadores (datos básicos), asistencia, calendario, partidos y disponibilidad de sus divisiones. Las reglas le dejan leer las lesiones (sin notas) para calcular la disponibilidad. La planificación de entrenamientos llega con el módulo Entrenamientos.

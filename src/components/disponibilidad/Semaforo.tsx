@@ -1,12 +1,12 @@
 import { ESTADOS_DISPONIBILIDAD, type EstadoApto, type EstadoDisponibilidad } from "@/lib/disponibilidad";
 
-// Semáforo de disponibilidad (🟢 🟡 🔴 ⚪ ⛔). Dato de salud: solo para quienes gestionan lesiones.
+// Semáforo de disponibilidad (🟢 🟡 🔴 ⛔). Dato de salud: solo para quienes gestionan lesiones.
 
 const COLOR: Record<EstadoDisponibilidad, string> = {
   disponible: "bg-green-500/15 text-green-300",
   recuperacion: "bg-amber-400/15 text-amber-200",
   lesionado: "bg-red-500/15 text-red-300",
-  revisar: "bg-superficie-alta text-suave",
+  revisar: "bg-green-500/15 text-green-300",
   noApto: "bg-red-500/15 text-red-300",
 };
 

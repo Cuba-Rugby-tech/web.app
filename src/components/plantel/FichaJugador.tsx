@@ -118,7 +118,8 @@ export function FichaJugador({
           getDoc(doc(db, "jugadores", jugador.id, "privado", "datos")).catch(() => null),
           // El asistente táctico no ve peso y altura
           getDocs(collection(db, "jugadores", jugador.id, "mediciones")).catch(() => ({ docs: [] })),
-          getDocs(collection(db, "jugadores", jugador.id, "temporadas")),
+          // El preparador físico no ve el historial
+          getDocs(collection(db, "jugadores", jugador.id, "temporadas")).catch(() => ({ docs: [] })),
         ]);
         const mediciones = meds.docs
           .map((d) => d.data() as Medicion)
@@ -290,6 +291,7 @@ export function FichaJugador({
               </section>
             )}
 
+            {perfil?.rol !== "preparador" && (
             <Seccion titulo="Historial">
               <Dato
                 etiqueta="Divisiones por temporada"
@@ -298,6 +300,7 @@ export function FichaJugador({
               <Dato etiqueta="Último fichaje UAR" valor={p?.ultimoFichajeUAR} />
               {!esAdmin && <Dato etiqueta="Cuenta en la app" valor={jugador.uid ? "Vinculada" : "Sin vincular"} />}
             </Seccion>
+            )}
 
             {esAdmin && <AccesoJugador jugador={jugador} emailFicha={p?.email} />}
           </>

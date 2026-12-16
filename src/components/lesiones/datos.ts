@@ -16,6 +16,7 @@ import {
   type QueryConstraint,
 } from "firebase/firestore";
 
+import { actualizarResumenJugador, avisoEnResumen } from "@/components/disponibilidad/datos";
 import { TEMPORADA_ACTUAL } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { diasDeBaja, type Contexto, type EstadoLesion, type Lado, type Lesion, type TipoLesion } from "@/lib/lesiones";
@@ -102,6 +103,13 @@ export async function avisarLesion(p: {
     creadaPor: uid,
     creada: serverTimestamp(),
   });
+  await avisoEnResumen(p.jugadorId, p.divisionId, true);
+}
+
+// Jugador: borra su aviso sin revisar (y saca el "a revisar" del resumen si no le quedan otros)
+export async function borrarAviso(l: Lesion, quedanAvisos: boolean) {
+  await deleteDoc(doc(col(), l.id));
+  await avisoEnResumen(l.jugadorId, l.divisionId, quedanAvisos);
 }
 
 // Staff / médico: registra una lesión ya revisada (y sus notas, aparte)
@@ -120,6 +128,8 @@ export async function registrarLesion(p: { jugadorId: string; divisionId: string
   });
   if (p.notas.trim()) lote.set(doc(ref, "privado", "notas"), notasDoc(p.divisionId, p.uid, p.notas));
   await lote.commit();
+  // Si falla, no frena la carga: el resumen se corrige solo al abrir la disponibilidad
+  await actualizarResumenJugador(p.jugadorId, p.divisionId).catch(() => undefined);
 }
 
 // Staff / médico: edita o revisa (un aviso pasa a activa o de alta)
@@ -129,12 +139,17 @@ export async function actualizarLesion(l: Lesion, uid: string, datos: DatosLesio
     actualizada: serverTimestamp(),
     ...(l.estado === "avisada" ? { revisadaPor: uid } : {}),
   });
+  // Si falla, no frena la carga: el resumen se corrige solo al abrir la disponibilidad
+  await actualizarResumenJugador(l.jugadorId, l.divisionId).catch(() => undefined);
 }
 
-export async function borrarLesion(id: string) {
+// Staff / médico: borra una lesión (o descarta un aviso)
+export async function borrarLesion(l: Pick<Lesion, "id" | "jugadorId" | "divisionId">) {
   // Las notas se borran antes: si no, quedan huérfanas (las subcolecciones no se borran solas)
-  await deleteDoc(doc(col(), id, "privado", "notas")).catch(() => undefined);
-  await deleteDoc(doc(col(), id));
+  await deleteDoc(doc(col(), l.id, "privado", "notas")).catch(() => undefined);
+  await deleteDoc(doc(col(), l.id));
+  // Si falla, no frena la carga: el resumen se corrige solo al abrir la disponibilidad
+  await actualizarResumenJugador(l.jugadorId, l.divisionId).catch(() => undefined);
 }
 
 const notasDoc = (divisionId: string, uid: string, texto: string) => ({

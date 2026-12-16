@@ -9,7 +9,7 @@ import {
   initializeTestEnvironment,
 } from "@firebase/rules-unit-testing";
 import {
-  collection, deleteDoc, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch,
+  collection, deleteDoc, deleteField, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch,
 } from "firebase/firestore";
 
 let env;
@@ -755,14 +755,18 @@ describe("tests físicos", () => {
     await assertFails(setDoc(doc(d, "testsJugador", "22222222"), delJugador("11111111", "m19")));
   });
 
-  test("el preparador físico no ve datos privados, notas médicas ni presentismo; sí lesiones (disponibilidad)", async () => {
+  test("el preparador físico no ve datos privados, lesiones, notas médicas, historial ni presentismo", async () => {
     const d = db(PF);
     await assertFails(getDoc(doc(d, "jugadores", "22222222", "privado", "datos")));
-    await env.withSecurityRulesDisabled((c) =>
-      setDoc(doc(c.firestore(), "lesiones", "l1", "privado", "notas"), { divisionId: "m19", texto: "RM" }),
-    );
-    await assertSucceeds(getDocs(query(collection(d, "lesiones"), where("divisionId", "in", ["m19"]))));
+    await env.withSecurityRulesDisabled(async (c) => {
+      await setDoc(doc(c.firestore(), "lesiones", "l1"), { jugadorId: "22222222", divisionId: "m19", estado: "activa", zona: "Rodilla" });
+      await setDoc(doc(c.firestore(), "lesiones", "l1", "privado", "notas"), { divisionId: "m19", texto: "RM" });
+      await setDoc(doc(c.firestore(), "jugadores", "22222222", "temporadas", "2026"), { divisionId: "m19" });
+    });
+    await assertFails(getDocs(query(collection(d, "lesiones"), where("divisionId", "in", ["m19"]))));
+    await assertFails(getDoc(doc(d, "lesiones", "l1")));
     await assertFails(getDoc(doc(d, "lesiones", "l1", "privado", "notas")));
+    await assertFails(getDocs(collection(d, "jugadores", "22222222", "temporadas")));
     await assertFails(getDocs(query(collection(d, "sesiones"), where("divisionId", "==", "m19"))));
   });
 
@@ -913,6 +917,46 @@ describe("disponibilidad y aptitud", () => {
     await assertSucceeds(updateDoc(doc(db(MED), "lesiones", "l1"), { etapa: "recuperacion" }));
     await assertFails(updateDoc(doc(db(MED), "lesiones", "l1"), { etapa: "otra" }));
     await assertFails(updateDoc(doc(db(JUG), "lesiones", "l1"), { etapa: "baja" }));
+  });
+});
+
+describe("resumen de disponibilidad", () => {
+  const ref = (u, div = "plantel") => doc(db(u), "disponibilidad", div);
+  const resumen = (jugadores) => ({ jugadores, actualizada: serverTimestamp() });
+
+  test("lo escriben quienes gestionan lesiones; PF, AT, nutricionista y otros no", async () => {
+    await assertSucceeds(setDoc(ref(STAFF), resumen({ "11111111": "lesionado" })));
+    await assertSucceeds(setDoc(ref(MAN), resumen({ "11111111": "recuperacion" })));
+    await assertSucceeds(setDoc(ref(MED, "m19"), resumen({ "22222222": "lesionado" })));
+    await assertSucceeds(setDoc(ref(COORD, "m19"), resumen({})));
+    await assertSucceeds(setDoc(ref(ADMIN), resumen({})));
+    await assertFails(setDoc(ref(STAFF, "m19"), resumen({}))); // no es su división
+    for (const u of [PF, AT, NUT, OTRO]) await assertFails(setDoc(ref(u), resumen({})));
+    await assertFails(setDoc(ref(ADMIN, "otra"), resumen({}))); // división inexistente
+    await assertFails(setDoc(ref(STAFF), { ...resumen({}), zona: "Rodilla" })); // sin datos de salud
+  });
+
+  test("lo leen PF, médico, Capitanía, admin y staff / AT de la división; jugador y nutricionista no", async () => {
+    await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), "disponibilidad", "plantel"), { jugadores: { "11111111": "lesionado" } }));
+    for (const u of [PF, MED, COORD, ADMIN, STAFF, MAN, AT]) await assertSucceeds(getDoc(ref(u)));
+    for (const u of [JUG, NUT, OTRO]) await assertFails(getDoc(ref(u)));
+    await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), "disponibilidad", "m19"), { jugadores: {} }));
+    await assertFails(getDoc(ref(STAFF, "m19")));
+    await assertFails(getDoc(ref(AT, "m19")));
+  });
+
+  test("el jugador solo pone o saca su propio 'revisar'", async () => {
+    await assertSucceeds(setDoc(ref(JUG), resumen({ "11111111": "revisar" }), { merge: true }));
+    await assertSucceeds(setDoc(ref(JUG), { jugadores: { "11111111": deleteField() } }, { merge: true }));
+    await assertFails(setDoc(ref(JUG), resumen({ "11111111": "lesionado" }), { merge: true }));
+    await assertFails(setDoc(ref(JUG), resumen({ "99999999": "revisar" }), { merge: true })); // otro jugador
+    await assertFails(setDoc(ref(JUG, "m19"), resumen({ "11111111": "revisar" }), { merge: true })); // otra división
+    // Si el staff ya lo marcó lesionado, no lo puede cambiar ni sacar
+    await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), "disponibilidad", "plantel"), { jugadores: { "11111111": "lesionado", "44444444": "recuperacion" } }));
+    await assertFails(setDoc(ref(JUG), resumen({ "11111111": "revisar" }), { merge: true }));
+    await assertFails(setDoc(ref(JUG), { jugadores: { "11111111": deleteField() } }, { merge: true }));
+    await assertFails(setDoc(ref(JUG), { jugadores: { "44444444": deleteField() } }, { merge: true }));
+    await assertFails(deleteDoc(ref(JUG)));
   });
 });
 
@@ -1072,6 +1116,8 @@ describe("gimnasio", () => {
     await assertSucceeds(getDoc(doc(db(STAFF), "gimnasioConfig", "plantel")));
     await assertSucceeds(getDoc(doc(db(JUG), "gimnasioConfig", "plantel"))); // su objetivo semanal
     await assertFails(getDoc(doc(db(JUG), "gimnasioConfig", "m19")));
+    // El objetivo semanal se crea y se edita, pero no se borra (modelo de permisos: VCE)
+    for (const u of [PF, COORD, ADMIN]) await assertFails(deleteDoc(doc(db(u), "gimnasioConfig", "plantel")));
   });
 
   test("sesiones: semana = lunes (no posterior a la fecha)", async () => {

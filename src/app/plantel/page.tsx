@@ -10,7 +10,7 @@ import { useEquipos } from "@/components/equipos/useEquipos";
 import { FichaJugador } from "@/components/plantel/FichaJugador";
 import { DIVISIONES, nombreDivision, RAMAS, VISTAS } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
-import { leerLesionesAbiertas } from "@/components/disponibilidad/datos";
+import { leerDisponibilidad } from "@/components/disponibilidad/datos";
 import { Semaforo } from "@/components/disponibilidad/Semaforo";
 import { disponibilidadDe, ESTADOS_DISPONIBILIDAD, ORDEN_DISPONIBILIDAD, type EstadoDisponibilidad } from "@/lib/disponibilidad";
 import { veDisponibilidad, type Lesion } from "@/lib/lesiones";
@@ -69,7 +69,7 @@ export default function PlantelPage() {
   useEffect(() => {
     if (!perfil || !veDispo) return;
     const ids = porDivision(perfil.rol) ? (perfil.divisiones ?? []) : DIVISIONES.map((d) => d.id);
-    leerLesionesAbiertas(ids)
+    leerDisponibilidad(perfil, ids)
       .then(setLesiones)
       .catch(() => setLesiones([]));
   }, [perfil, veDispo]);

@@ -290,9 +290,9 @@ service cloud.firestore {
               && contactoValido(request.resource.data.get('contactoEmergencia', {})));
       }
 
-      // División del jugador por temporada
+      // División del jugador por temporada (historial; el PF no lo ve)
       match /temporadas/{anio} {
-        allow read: if veSalud() || esPF()
+        allow read: if veSalud()
           || esElJugador(jugadorId)
           || esStaffDe(divisionDe(jugadorId))
           || esATDe(divisionDe(jugadorId));
@@ -479,9 +479,9 @@ service cloud.firestore {
     // Lesión: id automático. Estados: avisada (por el jugador, falta revisar) · activa · alta.
     // Las notas médicas van aparte (privado/notas): las reglas no pueden ocultar un campo al jugador.
     match /lesiones/{lesionId} {
-      // AT de la división y PF: sin notas médicas (van aparte, en privado/notas). El PF solo para la disponibilidad.
+      // AT de la división: sin notas médicas (van aparte, en privado/notas). El PF no las ve: usa disponibilidad/{división}.
       allow read: if gestionaLesion(resource.data.divisionId) || esElJugador(resource.data.jugadorId)
-        || esATDe(resource.data.divisionId) || esPF();
+        || esATDe(resource.data.divisionId);
 
       // Staff / médico: la registran ya revisada
       allow create: if gestionaLesion(request.resource.data.divisionId)
@@ -528,6 +528,36 @@ service cloud.firestore {
           && request.resource.data.texto is string && request.resource.data.texto.size() <= 2000;
         allow delete: if veNotas(resource.data.divisionId);
       }
+    }
+
+    // ---------- Resumen de disponibilidad (decisión 12/2026) ----------
+    // id = división; jugadores = { jugadorId: 'lesionado' | 'recuperacion' | 'revisar' } (solo los que tienen una
+    // lesión abierta; sin zona, tipo ni comentario). Lo lee el PF, que no ve las lesiones. Lo escriben quienes
+    // gestionan lesiones; el jugador solo pone o saca su propio "revisar" al avisar o borrar su aviso.
+
+    function divisionValida(divisionId) {
+      return divisionId in ['plantel', 'm22', 'm19', 'm17', 'm16', 'm15'];
+    }
+
+    function soloSuAviso(divisionId) {
+      let jid = perfil().get('jugadorId', '');
+      let d = request.resource.data;
+      let antes = resource == null ? {} : resource.data.get('jugadores', {});
+      return rol() == 'jugador' && jid != ''
+        && divisionDe(jid) == divisionId
+        && d.jugadores.diff(antes).affectedKeys().hasOnly([jid])
+        && antes.get(jid, 'revisar') == 'revisar'
+        && d.jugadores.get(jid, 'revisar') == 'revisar';
+    }
+
+    match /disponibilidad/{divisionId} {
+      allow read: if resource == null || veSalud() || esPF() || esStaffDe(divisionId) || esATDe(divisionId);
+      allow create, update: if divisionValida(divisionId)
+        && request.resource.data.keys().hasOnly(['jugadores', 'actualizada'])
+        && request.resource.data.jugadores is map
+        && request.resource.data.jugadores.size() <= 400
+        && (gestionaLesion(divisionId) || soloSuAviso(divisionId));
+      allow delete: if esAdmin();
     }
 
     // ---------- Nutrición ----------
@@ -790,7 +820,8 @@ service cloud.firestore {
     // Objetivo de sesiones por semana de cada división (lo define el PF; por defecto 2)
     match /gimnasioConfig/{divisionId} {
       allow read: if veGimnasio() || esJugadorDe(divisionId);
-      allow write: if cargaTests()
+      // Se crea y se edita; no se borra (por defecto vale 2)
+      allow create, update: if cargaTests()
         && divisionId in ['plantel', 'm22', 'm19', 'm17', 'm16', 'm15']
         && request.resource.data.keys().hasOnly(['objetivoSemanal', 'actualizada', 'actualizadaPor'])
         && request.resource.data.objetivoSemanal is int

@@ -166,7 +166,7 @@ export default function LesionesPage() {
       peligro: true,
     });
     if (!ok) return;
-    await borrarLesion(l.id);
+    await borrarLesion(l);
     setPanel(null);
     cargar();
   }

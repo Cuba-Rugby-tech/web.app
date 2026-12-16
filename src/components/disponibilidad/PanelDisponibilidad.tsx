@@ -3,7 +3,7 @@
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { useEffect, useState } from "react";
 
-import { leerLesionesAbiertas } from "@/components/disponibilidad/datos";
+import { leerDisponibilidad } from "@/components/disponibilidad/datos";
 import { Semaforo } from "@/components/disponibilidad/Semaforo";
 import { Detalle, type FilaDetalle } from "@/components/inicio/Detalle";
 import {
@@ -19,7 +19,7 @@ import { nombreVista, VISTAS } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { textoZona } from "@/lib/lesiones";
 import { fechaLocal } from "@/lib/presentismo";
-import type { Jugador } from "@/lib/types";
+import type { Jugador, Perfil } from "@/lib/types";
 
 // Disponibilidad en el Inicio: % disponible, cuántos en cada estado y aptos por vencer. Al tocar, quiénes son.
 // ⚠️ Dato de salud: staff, coordinación, admin y médico. Regla de oro: no se envía nada.
@@ -28,13 +28,13 @@ const COLOR: Record<EstadoDisponibilidad, string> = {
   disponible: "bg-green-400",
   recuperacion: "bg-amber-400",
   lesionado: "bg-red-400",
-  revisar: "bg-tenue",
+  revisar: "bg-green-400",
   noApto: "bg-red-700",
 };
 
 const fechaCorta = (f: string) => f.split("-").reverse().join("/");
 
-export function PanelDisponibilidad({ divisiones }: { divisiones: string[] }) {
+export function PanelDisponibilidad({ perfil, divisiones }: { perfil: Perfil; divisiones: string[] }) {
   const [filas, setFilas] = useState<FilaDisponibilidad[] | null>(null);
   const [nombres, setNombres] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -46,7 +46,7 @@ export function PanelDisponibilidad({ divisiones }: { divisiones: string[] }) {
     const ids = clave.split(",");
     Promise.all([
       getDocs(query(collection(getDb(), "jugadores"), where("divisionActual", "in", ids))),
-      leerLesionesAbiertas(ids),
+      leerDisponibilidad(perfil, ids),
     ])
       .then(([snap, lesiones]) => {
         if (!vigente) return;
@@ -58,7 +58,7 @@ export function PanelDisponibilidad({ divisiones }: { divisiones: string[] }) {
     return () => {
       vigente = false;
     };
-  }, [clave]);
+  }, [clave, perfil]);
 
   if (error) return <p className="mt-3 rounded-xl bg-red-500/15 p-3 text-sm text-red-300">No se pudo cargar la disponibilidad: {error}</p>;
   if (!filas) return <p className="mt-3 text-sm text-tenue">Cargando disponibilidad…</p>;
