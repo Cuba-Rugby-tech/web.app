@@ -206,14 +206,12 @@ export function EditarJugador({
         </div>
         <Campo etiqueta="Celular / WhatsApp" tipo="tel" valor={f.celular} onCambio={cambiar("celular")} max={25} />
         <div />
+        <Campo etiqueta="Contacto de emergencia" valor={f.contactoNombre} onCambio={cambiar("contactoNombre")} />
+        <Campo etiqueta="Vínculo" valor={f.contactoVinculo} onCambio={cambiar("contactoVinculo")} max={30} />
+        <Campo etiqueta="Celular de emergencia / WhatsApp" tipo="tel" valor={f.contactoTelefono} onCambio={cambiar("contactoTelefono")} max={25} />
+        <div />
         <Campo etiqueta="Obra social" valor={f.obraSocialNombre} onCambio={cambiar("obraSocialNombre")} />
         <Campo etiqueta="N° de afiliado" valor={f.obraSocialNumero} onCambio={cambiar("obraSocialNumero")} max={30} />
-      </Grupo>
-
-      <Grupo titulo="Contacto de emergencia">
-        <Campo etiqueta="Nombre" valor={f.contactoNombre} onCambio={cambiar("contactoNombre")} />
-        <Campo etiqueta="Vínculo" valor={f.contactoVinculo} onCambio={cambiar("contactoVinculo")} max={30} />
-        <Campo etiqueta="Teléfono / WhatsApp" tipo="tel" valor={f.contactoTelefono} onCambio={cambiar("contactoTelefono")} max={25} />
       </Grupo>
 
       <Grupo titulo="Historial">
