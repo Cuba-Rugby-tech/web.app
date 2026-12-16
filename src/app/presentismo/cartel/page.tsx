@@ -12,7 +12,7 @@ import { BarraApp } from "@/components/navegacion/BarraApp";
 // la app sabe la división de cada jugador. Usa los colores del tema (fondo / texto) para el código.
 const COLOR_OSCURO = "#000000"; // = --color-fondo
 const COLOR_CLARO = "#ffffff";
-const URL_PRODUCCION = "https://cuba-rugby.web.app";
+const URL_PRODUCCION = "https://rugby.cuba.org.ar";
 
 export default function CartelPage() {
   const sesion = useAuth();
