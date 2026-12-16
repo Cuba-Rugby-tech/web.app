@@ -16,7 +16,8 @@ export interface PrivadoEditable {
   ultimoFichajeUAR?: string;
 }
 
-const TELEFONO = /^[+0-9 ()-]{0,25}$/;
+// Celulares: solo números (sin +54, 0, 15, guiones ni espacios), ej.: 1155555555
+const TELEFONO = /^\d{0,15}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // "juan PABLO" → "Juan Pablo": primera letra de cada palabra en mayúscula, el resto en minúscula
@@ -109,8 +110,10 @@ export function EditarJugador({
     if (f.fechaNac && !/^\d{4}-\d{2}-\d{2}$/.test(f.fechaNac)) return setError("La fecha de nacimiento no es válida.");
     if (numero && !/^\d{1,2}$/.test(numero)) return setError("El número de puesto debe ser de 1 a 99.");
     if (t(f.email) && !EMAIL.test(t(f.email))) return setError("El email no es válido.");
-    if (!TELEFONO.test(t(f.celular)) || !TELEFONO.test(t(f.contactoTelefono)))
-      return setError("Los teléfonos solo pueden tener números, espacios, +, - y paréntesis.");
+    // Solo se validan los celulares que se cambiaron (los importados de BD.UAR pueden venir con +54)
+    const celularMal = (nuevo: string, antes: string) => t(nuevo) !== antes && !TELEFONO.test(t(nuevo));
+    if (celularMal(f.celular, privado?.celular ?? "") || celularMal(f.contactoTelefono, privado?.contactoEmergencia?.telefono ?? ""))
+      return setError("Los celulares van solo con números, sin guiones ni espacios (ej.: 1155555555).");
 
     const cambioDivision = f.divisionActual !== jugador.divisionActual;
     const nuevoJugador: Jugador = {
