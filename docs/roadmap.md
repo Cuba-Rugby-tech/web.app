@@ -206,7 +206,7 @@ Próximos (cada paso se apoya en el anterior):
 ## Disponibilidad y aptitud (definiciones)
 
 - **Objetivo:** saber cada día quién puede entrenar y competir, y que nadie juegue con el apto médico vencido.
-- **Estado del jugador** (`src/lib/disponibilidad.ts`), calculado a partir de sus lesiones abiertas y del apto médico. Prioridad: 🔴 lesionado (lesión activa en etapa *baja*) > 🟡 en recuperación (etapa *recuperación*: entrena diferenciado, no compite) > ⛔ no apto (apto vencido) > ⚪ a revisar (aviso sin revisar) > 🟢 disponible.
+- **Estado del jugador** (`src/lib/disponibilidad.ts`), calculado a partir de sus lesiones abiertas y del apto médico. Prioridad: 🔴 lesionado (lesión activa en etapa *baja*) > 🟡 en recuperación (etapa *recuperación*: entrena diferenciado, no compite) > ⛔ no apto (apto vencido) > 🟢 a revisar (aviso sin revisar; verde como disponible, se distingue por el texto) > 🟢 disponible.
 - **Etapa:** campo `etapa` de la lesión (*baja* por defecto o *recuperación*). La cambian médico / kine y staff al editar la lesión. Con el alta vuelve a disponible.
 - **Apto médico anual:** `jugadores/{id}.aptoHasta` (vencimiento). Lo cargan médico / kine, coordinación y admin desde la ficha. Vence pronto: 30 días. Sin cargar no bloquea (se muestra para completarlo).
 - **Dónde se ve:** ficha (estado y apto), lista de jugadores (semáforo y filtro), Inicio (% disponible, por estado, aptos por vencer y sin cargar, con detalle) y planilla de partidos por jugar (aviso de quién no puede competir). El jugador no ve nada nuevo.

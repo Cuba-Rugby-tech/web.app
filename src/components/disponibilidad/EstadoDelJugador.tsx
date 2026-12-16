@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { guardarApto } from "@/components/disponibilidad/datos";
+import { guardarApto, leerDisponibilidadDeJugador } from "@/components/disponibilidad/datos";
 import { COLOR_APTO, Semaforo, TEXTO_APTO } from "@/components/disponibilidad/Semaforo";
 import { leerLesionesDeJugador } from "@/components/lesiones/datos";
 import { disponibilidad, DIAS_AVISO_APTO, ESTADOS_DISPONIBILIDAD, validarApto } from "@/lib/disponibilidad";
@@ -36,13 +36,17 @@ export function EstadoDelJugador({
 
   useEffect(() => {
     let vigente = true;
-    leerLesionesDeJugador(perfil, jugador.id)
+    // El preparador físico no ve las lesiones: lee el estado del resumen de disponibilidad
+    (perfil.rol === "preparador"
+      ? leerDisponibilidadDeJugador(jugador.id, jugador.divisionActual)
+      : leerLesionesDeJugador(perfil, jugador.id)
+    )
       .then((ls) => vigente && setLesiones(ls.filter((l) => l.estado !== "alta")))
       .catch(() => vigente && setLesiones([]));
     return () => {
       vigente = false;
     };
-  }, [perfil, jugador.id]);
+  }, [perfil, jugador.id, jugador.divisionActual]);
 
   if (!lesiones) return <p className="mt-4 text-sm text-tenue">Cargando disponibilidad…</p>;
   const d = disponibilidad(lesiones, apto, hoy);
@@ -69,7 +73,7 @@ export function EstadoDelJugador({
         <Semaforo estado={d.estado} conTexto />
         <span className="text-xs text-suave">{ESTADOS_DISPONIBILIDAD[d.estado].ayuda}</span>
       </div>
-      {d.lesion && (
+      {d.lesion && d.lesion.zona && (
         <p className="mt-1 text-xs text-tenue">
           {d.lesion.estado === "avisada" ? "Aviso" : "Lesión"}: {textoZona(d.lesion)} desde el {fechaCorta(d.lesion.fecha)}
         </p>

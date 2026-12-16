@@ -193,7 +193,7 @@ export async function borrarDemo(uid: string, progreso: Progreso) {
   progreso("Lesiones");
   for (const jid of IDS_DEMO) {
     const s = await getDocs(query(collection(db, "lesiones"), where("jugadorId", "==", jid)));
-    for (const d of s.docs) await borrarLesion(d.id);
+    for (const d of s.docs) await borrarLesion({ id: d.id, jugadorId: jid, divisionId: String(d.data().divisionId) });
   }
 
   progreso("Peso y altura");

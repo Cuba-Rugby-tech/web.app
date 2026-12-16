@@ -2,7 +2,10 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { disponibilidad, disponibilidadDe, estadoApto, puedeCompetir, resumenDisponibilidad, validarApto } from "../src/lib/disponibilidad.ts";
+import {
+  disponibilidad, disponibilidadDe, estadoApto, estadoPorLesiones, lesionesDeResumen, mismoResumen, puedeCompetir, resumenDeLesiones,
+  resumenDisponibilidad, validarApto,
+} from "../src/lib/disponibilidad.ts";
 
 const HOY = "2026-12-03";
 const l = (jugadorId, estado, etapa) => ({ id: `${jugadorId}-${estado}-${etapa}`, jugadorId, divisionId: "plantel", estado, etapa, fecha: "2026-11-20", zona: "Rodilla" });
@@ -50,5 +53,32 @@ describe("disponibilidad", () => {
     assert.equal(validarApto("2027-12-01", HOY), null);
     assert.match(validarApto("", HOY), /fecha/);
     assert.match(validarApto("2030-01-01", HOY), /lejana/);
+  });
+});
+
+describe("resumen de disponibilidad (para el PF)", () => {
+  test("estado por lesiones abiertas: lesionado > recuperación > a revisar", () => {
+    assert.equal(estadoPorLesiones([]), null);
+    assert.equal(estadoPorLesiones([l("a", "alta")]), null);
+    assert.equal(estadoPorLesiones([l("a", "avisada"), l("a", "activa", "recuperacion")]), "recuperacion");
+    assert.equal(estadoPorLesiones([l("a", "activa", "recuperacion"), l("a", "activa")]), "lesionado");
+    assert.equal(estadoPorLesiones([l("a", "avisada")]), "revisar");
+  });
+
+  test("el resumen da la misma disponibilidad que las lesiones, sin datos de salud", () => {
+    const ls = [l("a", "activa", "baja"), l("b", "activa", "recuperacion"), l("c", "avisada"), l("d", "alta")];
+    const r = resumenDeLesiones(ls);
+    assert.deepEqual(r, { a: "lesionado", b: "recuperacion", c: "revisar" });
+    const js = ["a", "b", "c", "d"].map((id) => ({ id, divisionActual: "plantel", aptoHasta: "2027-06-01" }));
+    const desdeResumen = disponibilidadDe(js, lesionesDeResumen("plantel", r), HOY).map((f) => [f.jugadorId, f.estado]);
+    const desdeLesiones = disponibilidadDe(js, ls, HOY).map((f) => [f.jugadorId, f.estado]);
+    assert.deepEqual(desdeResumen, desdeLesiones);
+    assert.ok(lesionesDeResumen("plantel", r).every((x) => x.zona === "" && x.fecha === ""));
+  });
+
+  test("mismoResumen compara claves y valores", () => {
+    assert.ok(mismoResumen({ a: "lesionado" }, { a: "lesionado" }));
+    assert.ok(!mismoResumen({ a: "lesionado" }, { a: "revisar" }));
+    assert.ok(!mismoResumen({}, { a: "revisar" }));
   });
 });

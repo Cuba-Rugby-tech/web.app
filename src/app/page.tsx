@@ -133,7 +133,7 @@ export default function Inicio() {
             {perfil.rol === "medico" ? (
               <>
                 <h2 className="etiqueta mt-8 text-tenue">Disponibilidad</h2>
-                <PanelDisponibilidad divisiones={DIVISIONES.map((d) => d.id)} />
+                <PanelDisponibilidad perfil={perfil} divisiones={DIVISIONES.map((d) => d.id)} />
                 <h2 className="etiqueta mt-8 text-tenue">Lesiones</h2>
                 <PanelLesiones perfil={perfil} divisiones={DIVISIONES.map((d) => d.id)} />
                 <h2 className="etiqueta mt-8 text-tenue">Tests físicos</h2>
@@ -146,7 +146,7 @@ export default function Inicio() {
             ) : (
               <>
                 <h2 className="etiqueta mt-8 text-tenue">Disponibilidad</h2>
-                <PanelDisponibilidad divisiones={DIVISIONES.map((d) => d.id)} />
+                <PanelDisponibilidad perfil={perfil} divisiones={DIVISIONES.map((d) => d.id)} />
                 <h2 className="etiqueta mt-8 text-tenue">Tests físicos</h2>
                 <PanelTests divisiones={DIVISIONES.map((d) => d.id)} />
                 <h2 className="etiqueta mt-8 text-tenue">Gimnasio</h2>

@@ -16,7 +16,7 @@ export const ESTADOS_DISPONIBILIDAD: Record<EstadoDisponibilidad, { texto: strin
   disponible: { texto: "Disponible", emoji: "🟢", ayuda: "Apto para entrenar y competir" },
   recuperacion: { texto: "En recuperación", emoji: "🟡", ayuda: "Entrena diferenciado, no compite" },
   lesionado: { texto: "Lesionado", emoji: "🔴", ayuda: "No entrena ni compite" },
-  revisar: { texto: "A revisar", emoji: "⚪", ayuda: "Avisó una lesión que falta revisar" },
+  revisar: { texto: "A revisar", emoji: "🟢", ayuda: "Avisó una lesión que falta revisar" },
   noApto: { texto: "No apto", emoji: "⛔", ayuda: "Apto médico vencido" },
 };
 
@@ -106,4 +106,50 @@ export function validarApto(f: string, hoy: string): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(f)) return "Elegí la fecha de vencimiento.";
   if (diasHasta(hoy, f) > 731) return "La fecha es demasiado lejana (el apto vale un año).";
   return null;
+}
+
+// ---------- Resumen de disponibilidad (disponibilidad/{división}) ----------
+// Solo el estado de cada jugador con lesión abierta, sin zona, tipo ni comentario: lo lee el preparador físico,
+// que no ve las lesiones (decisión 12/2026). Se actualiza al cargar, editar o borrar una lesión.
+
+export type EstadoResumen = "lesionado" | "recuperacion" | "revisar";
+
+// Estado por las lesiones abiertas del jugador (sin el apto, que sale de la ficha). null = sin lesiones abiertas.
+export function estadoPorLesiones(lesiones: Pick<Lesion, "estado" | "etapa">[]): EstadoResumen | null {
+  const activas = lesiones.filter((l) => l.estado === "activa");
+  if (activas.some((l) => (l.etapa ?? "baja") === "baja")) return "lesionado";
+  if (activas.some((l) => l.etapa === "recuperacion")) return "recuperacion";
+  if (lesiones.some((l) => l.estado === "avisada")) return "revisar";
+  return null;
+}
+
+// { jugadorId: estado } a partir de las lesiones de una división
+export function resumenDeLesiones(lesiones: Lesion[]): Record<string, EstadoResumen> {
+  const por = new Map<string, Lesion[]>();
+  for (const l of lesiones) if (l.estado !== "alta") por.set(l.jugadorId, [...(por.get(l.jugadorId) ?? []), l]);
+  const r: Record<string, EstadoResumen> = {};
+  for (const [jid, ls] of por) {
+    const e = estadoPorLesiones(ls);
+    if (e) r[jid] = e;
+  }
+  return r;
+}
+
+export const mismoResumen = (a: Record<string, string>, b: Record<string, string>) =>
+  Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([k, v]) => b[k] === v);
+
+// Lesiones mínimas (sin datos de salud) armadas desde el resumen, para usar disponibilidadDe igual que con las reales
+export function lesionesDeResumen(divisionId: string, jugadores: Record<string, string>): Lesion[] {
+  return Object.entries(jugadores).map(([jugadorId, e]): Lesion => ({
+    id: `resumen-${jugadorId}`,
+    jugadorId,
+    divisionId,
+    temporada: "",
+    fecha: "",
+    contexto: "fuera",
+    zona: "",
+    estado: e === "revisar" ? "avisada" : "activa",
+    etapa: e === "recuperacion" ? "recuperacion" : "baja",
+    origen: "staff",
+  }));
 }

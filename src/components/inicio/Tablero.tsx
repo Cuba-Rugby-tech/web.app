@@ -378,7 +378,7 @@ export function Tablero({ perfil, divisiones }: { perfil: Perfil; divisiones: st
 
           {/* Disponibilidad y aptitud */}
           <h2 className="etiqueta mt-8 text-tenue">Disponibilidad</h2>
-          <PanelDisponibilidad divisiones={divisiones} />
+          <PanelDisponibilidad perfil={perfil} divisiones={divisiones} />
 
           {/* Lesiones (el AT las consulta sin notas) */}
           <h2 className="etiqueta mt-8 text-tenue">Lesiones</h2>

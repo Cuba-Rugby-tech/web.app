@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import { useAuth } from "@/components/auth/AuthProvider";
-import { avisarLesion, borrarLesion, leerLesiones } from "@/components/lesiones/datos";
+import { avisarLesion, borrarAviso, leerLesiones } from "@/components/lesiones/datos";
 import { FormLesion } from "@/components/lesiones/FormLesion";
 import { ItemLesion } from "@/components/lesiones/ItemLesion";
 import { BarraApp } from "@/components/navegacion/BarraApp";
@@ -57,7 +57,7 @@ export default function MisLesionesPage() {
     });
     if (!ok) return;
     try {
-      await borrarLesion(l.id);
+      await borrarAviso(l, (lesiones ?? []).some((o) => o.id !== l.id && o.estado === "avisada" && o.divisionId === l.divisionId));
       cargar();
     } catch (e) {
       setError((e as Error).message);
