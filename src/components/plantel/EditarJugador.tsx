@@ -19,6 +19,10 @@ export interface PrivadoEditable {
 const TELEFONO = /^[+0-9 ()-]{0,25}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// "juan PABLO" → "Juan Pablo": primera letra de cada palabra en mayúscula, el resto en minúscula
+export const capitalizar = (t: string) =>
+  t.trim().toLocaleLowerCase("es").replace(/(^|[\s'-])(\p{L})/gu, (_, sep: string, l: string) => sep + l.toLocaleUpperCase("es"));
+
 const claseInput = "mt-1 w-full rounded-xl border border-borde bg-superficie px-3 py-2 text-sm text-texto";
 
 function Campo({
@@ -27,12 +31,14 @@ function Campo({
   onCambio,
   tipo = "text",
   max = 60,
+  placeholder,
 }: {
   etiqueta: string;
   valor: string;
   onCambio: (v: string) => void;
   tipo?: "text" | "tel" | "email" | "date" | "number";
   max?: number;
+  placeholder?: string;
 }) {
   return (
     <label className="block min-w-0 text-sm">
@@ -42,6 +48,7 @@ function Campo({
         inputMode={tipo === "tel" ? "tel" : tipo === "number" ? "numeric" : undefined}
         value={valor}
         maxLength={max}
+        placeholder={placeholder}
         onChange={(e) => onCambio(e.target.value)}
         className={claseInput}
       />
@@ -108,11 +115,11 @@ export function EditarJugador({
     const cambioDivision = f.divisionActual !== jugador.divisionActual;
     const nuevoJugador: Jugador = {
       ...jugador,
-      apellido: t(f.apellido),
-      nombre: t(f.nombre),
+      apellido: capitalizar(f.apellido),
+      nombre: capitalizar(f.nombre),
       fechaNac: f.fechaNac,
       puestoNumero: numero ? Number(numero) : null,
-      puestoNombre: t(f.puestoNombre),
+      puestoNombre: capitalizar(f.puestoNombre),
       divisionActual: f.divisionActual,
       categoriaUAR: t(f.categoriaUAR),
       esReferee: f.esReferee,
@@ -124,8 +131,8 @@ export function EditarJugador({
     const nuevoPrivado: PrivadoEditable = {
       email: t(f.email).toLowerCase(),
       celular,
-      obraSocial: { nombre: t(f.obraSocialNombre), numero: t(f.obraSocialNumero) },
-      contactoEmergencia: { nombre: t(f.contactoNombre), vinculo: t(f.contactoVinculo), telefono: t(f.contactoTelefono) },
+      obraSocial: { nombre: capitalizar(f.obraSocialNombre), numero: t(f.obraSocialNumero) },
+      contactoEmergencia: { nombre: capitalizar(f.contactoNombre), vinculo: capitalizar(f.contactoVinculo), telefono: t(f.contactoTelefono) },
       ultimoFichajeUAR: t(f.ultimoFichajeUAR),
       // Si el admin cambió el celular, la importación de BD.UAR no lo pisa (igual que cuando lo edita el jugador)
       ...(celular !== (privado?.celular ?? "") ? { celularPropio: true } : {}),
@@ -171,12 +178,12 @@ export function EditarJugador({
       <h3 className="titulo text-lg text-acento">Editar ficha</h3>
 
       <Grupo titulo="Datos básicos">
-        <Campo etiqueta="Apellido" valor={f.apellido} onCambio={cambiar("apellido")} />
-        <Campo etiqueta="Nombre" valor={f.nombre} onCambio={cambiar("nombre")} />
+        <Campo etiqueta="Apellido" valor={f.apellido} onCambio={cambiar("apellido")} placeholder="Pérez" />
+        <Campo etiqueta="Nombre" valor={f.nombre} onCambio={cambiar("nombre")} placeholder="Juan Pablo" />
         <Campo etiqueta="Fecha de nacimiento" tipo="date" valor={f.fechaNac} onCambio={cambiar("fechaNac")} />
-        <Campo etiqueta="Categoría UAR" valor={f.categoriaUAR} onCambio={cambiar("categoriaUAR")} max={20} />
-        <Campo etiqueta="N° de puesto" tipo="number" valor={f.puestoNumero} onCambio={cambiar("puestoNumero")} max={2} />
-        <Campo etiqueta="Puesto" valor={f.puestoNombre} onCambio={cambiar("puestoNombre")} max={40} />
+        <Campo etiqueta="Categoría UAR" valor={f.categoriaUAR} onCambio={cambiar("categoriaUAR")} max={20} placeholder="M19" />
+        <Campo etiqueta="N° de puesto" tipo="number" valor={f.puestoNumero} onCambio={cambiar("puestoNumero")} max={2} placeholder="9" />
+        <Campo etiqueta="Puesto" valor={f.puestoNombre} onCambio={cambiar("puestoNombre")} max={40} placeholder="Medio scrum" />
         <label className="col-span-2 block text-sm">
           <span className="text-xs uppercase tracking-wide text-tenue">División</span>
           <select value={f.divisionActual} onChange={(e) => cambiar("divisionActual")(e.target.value)} className={claseInput}>
@@ -202,20 +209,20 @@ export function EditarJugador({
 
       <Grupo titulo="Contacto y salud">
         <div className="col-span-2">
-          <Campo etiqueta="Email" tipo="email" valor={f.email} onCambio={cambiar("email")} max={100} />
+          <Campo etiqueta="Email" tipo="email" valor={f.email} onCambio={cambiar("email")} max={100} placeholder="nombre@mail.com" />
         </div>
-        <Campo etiqueta="Celular / WhatsApp" tipo="tel" valor={f.celular} onCambio={cambiar("celular")} max={25} />
+        <Campo etiqueta="Celular / WhatsApp" tipo="tel" valor={f.celular} onCambio={cambiar("celular")} max={25} placeholder="1155555555 (sin +54, 0 ni 15)" />
         <div />
-        <Campo etiqueta="Contacto de emergencia" valor={f.contactoNombre} onCambio={cambiar("contactoNombre")} />
-        <Campo etiqueta="Vínculo" valor={f.contactoVinculo} onCambio={cambiar("contactoVinculo")} max={30} />
-        <Campo etiqueta="Celular de emergencia / WhatsApp" tipo="tel" valor={f.contactoTelefono} onCambio={cambiar("contactoTelefono")} max={25} />
+        <Campo etiqueta="Contacto de emergencia" valor={f.contactoNombre} onCambio={cambiar("contactoNombre")} placeholder="María Pérez" />
+        <Campo etiqueta="Vínculo" valor={f.contactoVinculo} onCambio={cambiar("contactoVinculo")} max={30} placeholder="Madre, padre, pareja…" />
+        <Campo etiqueta="Celular de emergencia / WhatsApp" tipo="tel" valor={f.contactoTelefono} onCambio={cambiar("contactoTelefono")} max={25} placeholder="1155555555 (sin +54, 0 ni 15)" />
         <div />
-        <Campo etiqueta="Obra social" valor={f.obraSocialNombre} onCambio={cambiar("obraSocialNombre")} />
-        <Campo etiqueta="N° de afiliado" valor={f.obraSocialNumero} onCambio={cambiar("obraSocialNumero")} max={30} />
+        <Campo etiqueta="Obra social" valor={f.obraSocialNombre} onCambio={cambiar("obraSocialNombre")} placeholder="Osde" />
+        <Campo etiqueta="N° de afiliado" valor={f.obraSocialNumero} onCambio={cambiar("obraSocialNumero")} max={30} placeholder="Número de afiliado" />
       </Grupo>
 
       <Grupo titulo="Historial">
-        <Campo etiqueta="Último fichaje UAR" valor={f.ultimoFichajeUAR} onCambio={cambiar("ultimoFichajeUAR")} max={30} />
+        <Campo etiqueta="Último fichaje UAR" valor={f.ultimoFichajeUAR} onCambio={cambiar("ultimoFichajeUAR")} max={30} placeholder="2026" />
       </Grupo>
 
       {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
