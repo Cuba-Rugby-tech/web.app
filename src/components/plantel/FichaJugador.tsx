@@ -58,11 +58,10 @@ function Dato({ etiqueta, valor }: { etiqueta: string; valor: React.ReactNode })
 }
 
 // Número + botón que abre WhatsApp (no envía nada: escribe una persona). Si el número no se puede armar, solo el texto.
-function ConWhatsApp({ telefono, prefijo = "", sufijo = "" }: { telefono: string; prefijo?: string; sufijo?: string }) {
+function ConWhatsApp({ telefono }: { telefono: string }) {
   const link = linkWhatsApp(telefono);
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
-      {prefijo}
       {telefono}
       {link && (
         <a
@@ -79,7 +78,6 @@ function ConWhatsApp({ telefono, prefijo = "", sufijo = "" }: { telefono: string
           </svg>
         </a>
       )}
-      {sufijo && <span className="text-tenue">{sufijo}</span>}
     </span>
   );
 }
@@ -156,6 +154,7 @@ export function FichaJugador({
   const esAT = perfil?.rol === "at"; // asistente táctico: datos básicos, asistencia, partidos, disponibilidad y lesiones (sin notas)
   const anios = edad(jugador.fechaNac);
   const p = detalle?.privado;
+  const ce = p?.contactoEmergencia;
 
   return (
     <div className="fixed inset-0 z-40 flex justify-end" role="dialog" aria-modal="true" aria-label="Ficha del jugador">
@@ -274,17 +273,11 @@ export function FichaJugador({
               <Dato etiqueta="Celular" valor={p?.celular && <ConWhatsApp telefono={p.celular} />} />
               <Dato
                 etiqueta="Contacto de emergencia"
-                valor={
-                  p?.contactoEmergencia?.telefono ? (
-                    <ConWhatsApp
-                      telefono={p.contactoEmergencia.telefono}
-                      prefijo={p.contactoEmergencia.nombre ?? ""}
-                      sufijo={p.contactoEmergencia.vinculo ? `(${p.contactoEmergencia.vinculo})` : ""}
-                    />
-                  ) : (
-                    <span className="text-amber-300">Sin cargar</span>
-                  )
-                }
+                valor={ce?.nombre ? `${ce.nombre}${ce.vinculo ? ` (${ce.vinculo})` : ""}` : <span className="text-amber-300">Sin cargar</span>}
+              />
+              <Dato
+                etiqueta="Celular de emergencia"
+                valor={ce?.telefono ? <ConWhatsApp telefono={ce.telefono} /> : <span className="text-amber-300">Sin cargar</span>}
               />
               <Dato etiqueta="Obra social" valor={[p?.obraSocial?.nombre, p?.obraSocial?.numero].filter(Boolean).join(" · ")} />
             </Seccion>
