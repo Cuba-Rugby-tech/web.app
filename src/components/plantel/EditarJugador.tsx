@@ -131,7 +131,7 @@ export function EditarJugador({
     const nuevoPrivado: PrivadoEditable = {
       email: t(f.email).toLowerCase(),
       celular,
-      obraSocial: { nombre: capitalizar(f.obraSocialNombre), numero: t(f.obraSocialNumero) },
+      obraSocial: { nombre: t(f.obraSocialNombre), numero: t(f.obraSocialNumero) },
       contactoEmergencia: { nombre: capitalizar(f.contactoNombre), vinculo: capitalizar(f.contactoVinculo), telefono: t(f.contactoTelefono) },
       ultimoFichajeUAR: t(f.ultimoFichajeUAR),
       // Si el admin cambió el celular, la importación de BD.UAR no lo pisa (igual que cuando lo edita el jugador)
@@ -217,7 +217,7 @@ export function EditarJugador({
         <Campo etiqueta="Vínculo" valor={f.contactoVinculo} onCambio={cambiar("contactoVinculo")} max={30} placeholder="Madre, padre, pareja…" />
         <Campo etiqueta="Celular de emergencia / WhatsApp" tipo="tel" valor={f.contactoTelefono} onCambio={cambiar("contactoTelefono")} max={25} placeholder="1155555555 (sin +54, 0 ni 15)" />
         <div />
-        <Campo etiqueta="Obra social" valor={f.obraSocialNombre} onCambio={cambiar("obraSocialNombre")} placeholder="Osde" />
+        <Campo etiqueta="Obra social" valor={f.obraSocialNombre} onCambio={cambiar("obraSocialNombre")} placeholder="OSDE" />
         <Campo etiqueta="N° de afiliado" valor={f.obraSocialNumero} onCambio={cambiar("obraSocialNumero")} max={30} placeholder="Número de afiliado" />
       </Grupo>
 
