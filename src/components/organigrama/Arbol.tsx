@@ -158,10 +158,15 @@ type Arrastrable = (id: string) => Partial<React.HTMLAttributes<HTMLElement>>;
 const ArrastreCtx = createContext<Arrastrable>(() => ({}));
 
 // ---- Acciones ✎ 🗑 ----
-function Acciones({ id, claro }: { id: string; claro?: boolean }) {
+// tono: "claro" sobre fondo azul (raíz, áreas con acento); "oscuro" sobre los encabezados blancos
+type Tono = "claro" | "oscuro";
+
+function Acciones({ id, tono }: { id: string; tono?: Tono }) {
   const { editando, setForm } = useCtx();
   if (!editando) return null;
-  const b = `rounded-lg p-1.5 text-xs leading-none hover:bg-superficie-alta ${claro ? "text-texto/85" : "text-tenue hover:text-acento"}`;
+  const color =
+    tono === "claro" ? "text-texto/85 hover:bg-superficie-alta" : tono === "oscuro" ? "text-fondo/75 hover:bg-fondo/10" : "text-tenue hover:bg-superficie-alta hover:text-acento";
+  const b = `rounded-lg p-1.5 text-xs leading-none ${color}`;
   return (
     <span className="absolute right-1 top-1 flex gap-0.5 not-italic">
       <button type="button" aria-label="Editar" onClick={() => setForm({ tipo: "editar", id })} className={b}>
@@ -305,7 +310,7 @@ function Persona({ id, estilo, sangria }: { id: string; estilo: "raiz" | "tarjet
             {nombre || "A definir"}
           </b>
           <span className={`block ${estilo === "raiz" ? "text-sm text-texto/85" : estilo === "fila" ? "text-xs text-tenue" : "text-[13px] text-tenue"} ${editando ? "pr-14" : ""}`}>{d.r}</span>
-          <Acciones id={id} claro={estilo === "raiz"} />
+          <Acciones id={id} tono={estilo === "raiz" ? "claro" : undefined} />
         </>
       )}
     </div>
@@ -328,14 +333,14 @@ function ListaPersonas({ ids }: { ids: string[] }) {
 }
 
 // Encabezado de un grupo (título + acciones); al editarlo, se reemplaza por el formulario
-function Cabecera({ id, className, claro }: { id: string; className: string; claro?: boolean }) {
+function Cabecera({ id, className, tono }: { id: string; className: string; tono?: Tono }) {
   const { nodos, editando, form } = useCtx();
   const arrastrable = useContext(ArrastreCtx);
   if (form && form.tipo !== "nuevo" && form.id === id) return <div className="p-2"><FormDe id={id} /></div>;
   return (
     <div data-cab={id} {...arrastrable(id)} className={`relative ${className} ${SOBRE} ${editando ? "cursor-grab px-14" : ""}`}>
       <span>{nodos[id].t || "Sin nombre"}</span>
-      <Acciones id={id} claro={claro} />
+      <Acciones id={id} tono={tono} />
     </div>
   );
 }
@@ -379,7 +384,7 @@ function Grupo({ id, nivel }: { id: string; nivel: number }) {
       <section data-gid={id} className={`flex flex-col rounded-2xl border border-borde bg-superficie ${ancho} ${SOBRE}`}>
         <Cabecera
           id={id}
-          claro
+          tono={d.acento === true ? "claro" : "oscuro"}
           className={`titulo rounded-t-2xl px-3 py-2.5 text-center text-xl ${d.acento === true ? "bg-acento text-fondo" : "bg-texto text-fondo"}`}
         />
         {cuerpo}
