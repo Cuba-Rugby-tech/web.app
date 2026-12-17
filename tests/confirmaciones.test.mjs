@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { abierto, chicosDelLink, cierreDe, esperadoDelLink, limpiarMotivo, linkDesactualizado, LARGO_TOKEN, nombreEnLink, nuevoToken, resumenConfirmaciones } from "../src/lib/confirmaciones.ts";
+import { abierto, chicosDelLink, cierreDe, citacionInicial, esperadoDelLink, idConvocatoria, limpiarMotivo, linkDesactualizado, LARGO_TOKEN, nombreEnLink, nuevoToken, resumenConfirmaciones } from "../src/lib/confirmaciones.ts";
 
 describe("confirmaciones", () => {
   test("nombre en el link: nombre y apellido completos", () => {
@@ -10,15 +10,23 @@ describe("confirmaciones", () => {
     assert.equal(nombreEnLink("Tomás", ""), "Tomás");
   });
 
-  test("esperado: toda la división, sin documento en los nombres visibles", () => {
-    const e = esperadoDelLink(
-      { fecha: "2026-12-20", hora: "08:30", rival: "CASI", condicion: "local", lugar: "VDM" },
-      [{ id: "40111222", nombre: "Ana", apellido: "Bravo" }],
-      "M15",
-    );
+  const delDia = [
+    { equipoId: "m15-b", fecha: "2026-12-20", hora: "10:00", rival: "SIC", rivalId: "sic", condicion: "visitante", lugar: "Boulogne", mapa: null },
+    { equipoId: "m15-a", fecha: "2026-12-20", hora: "08:30", rival: "CASI", rivalId: "casi", condicion: "local", lugar: "VDM", mapa: "https://maps.app.goo.gl/x" },
+  ];
+  const nombreEquipo = (id) => ({ "m15-a": "M15-A", "m15-b": "M15-B" })[id];
+
+  test("convocatoria: una por división y día; citación inicial del primer partido", () => {
+    assert.equal(idConvocatoria("m15", "2026-12-20"), "m15_2026-12-20");
+    assert.deepEqual(citacionInicial(delDia, "2026-12-20"), { fecha: "2026-12-20", hora: "08:30", lugar: "VDM", mapa: "https://maps.app.goo.gl/x" });
+    assert.equal(citacionInicial([], "2026-12-20").fecha, "2026-12-20");
+  });
+
+  test("esperado: partidos del día por hora y toda la división, sin documento en los nombres visibles", () => {
+    const e = esperadoDelLink(delDia, nombreEquipo, [{ id: "40111222", nombre: "Ana", apellido: "Bravo" }], "M15");
+    assert.deepEqual(e.partidos.map((p) => `${p.hora} ${p.equipo} ${p.rival}`), ["08:30 M15-A CASI", "10:00 M15-B SIC"]);
     assert.deepEqual(e.nombres, { "40111222": "Ana Bravo" });
-    assert.equal(e.partido.torneo, null);
-    assert.equal(e.cierre.toISOString(), "2026-12-19T11:30:00.000Z");
+    assert.equal(e.division, "M15");
   });
 
   test("cierre: 24 h antes, hora de Argentina", () => {
@@ -64,15 +72,15 @@ describe("confirmaciones", () => {
     assert.deepEqual(r2.mapa, { A1: "40111222", A2: "40333444", A3: "40555666" }); // Ana se conserva en el mapa
   });
 
-  test("desactualizado si cambia el partido o la lista", () => {
-    const partido = { fecha: "2026-05-10", hora: "10:30", rival: "SIC", condicion: "local", lugar: null, torneo: null };
-    const actual = { equipo: "M12", cierre: new Date("2026-05-09T13:30:00Z"), chicos: { A1: "Ana B.", A2: "Beto C." }, partido };
+  test("desactualizado si cambian los partidos del día o la lista", () => {
+    const esp = esperadoDelLink(delDia, nombreEquipo, [{ id: "1", nombre: "Ana", apellido: "B." }, { id: "2", nombre: "Beto", apellido: "C." }], "M15");
+    const actual = { division: "M15", partidos: esp.partidos, chicos: { A2: "Beto C.", A1: "Ana B." } };
     const mapa = { A1: "1", A2: "2" };
-    const esp = { equipo: "M12", cierre: actual.cierre, partido: { ...partido }, nombres: { 2: "Beto C.", 1: "Ana B." } };
     assert.equal(linkDesactualizado(actual, mapa, esp), false);
     assert.equal(linkDesactualizado(actual, mapa, { ...esp, nombres: { 1: "Ana B." } }), true);
-    assert.equal(linkDesactualizado(actual, mapa, { ...esp, partido: { ...partido, hora: "11:00" } }), true);
+    assert.equal(linkDesactualizado(actual, mapa, { ...esp, partidos: esp.partidos.slice(1) }), true);
   });
+
 });
 
 describe("quién vino y KPIs", async () => {

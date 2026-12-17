@@ -1,11 +1,12 @@
-// Confirmación de partido por las familias (rugby infantil; sirve para cualquier división).
-// El staff genera un link secreto por partido y lo pasa A MANO (la app no envía nada: regla de oro).
-// Los padres entran sin login, eligen a su hijo y responden Sí / No / En duda hasta 24 h antes.
+// Convocatoria y confirmación de las familias (rugby infantil; sirve para cualquier división).
+// Convocatoria = división + día: se cita a toda la camada a la misma hora, aunque jueguen varios partidos (uno por equipo).
+// El staff genera UN link secreto por convocatoria y lo pasa A MANO (la app no envía nada: regla de oro).
+// Los padres entran sin login, eligen a su hijo y responden Sí / No / En duda hasta 24 h antes de la citación.
 
 export type EstadoConfirmacion = "si" | "no" | "duda";
 
 export const ESTADOS_CONFIRMACION: Record<EstadoConfirmacion, { texto: string; icono: string }> = {
-  si: { texto: "Sí, juega", icono: "✅" },
+  si: { texto: "Sí, va", icono: "✅" },
   duda: { texto: "En duda", icono: "❔" },
   no: { texto: "No puede", icono: "❌" },
 };
@@ -14,27 +15,55 @@ export const MOTIVO_MAX = 100;
 export const HORAS_CIERRE = 24;
 export const LARGO_TOKEN = 24;
 
-export interface DatosLink {
+// Citación de la convocatoria (editable por el staff; arranca con los datos del primer partido del día)
+export interface Citacion {
   fecha: string; // AAAA-MM-DD
   hora: string; // HH:MM
-  rival: string;
-  rivalId?: string | null; // club de la URBA (para el escudo)
-  condicion: "local" | "visitante";
   lugar: string | null;
-  mapa?: string | null; // link de Google Maps
-  torneo: string | null;
+  mapa: string | null; // link de Google Maps
 }
 
-// Documento confirmaciones/{token}
+// Partido del día, para mostrar en el link (uno por equipo)
+export interface PartidoDelLink {
+  equipo: string | null; // nombre del equipo (M15-A…)
+  hora: string;
+  rival: string;
+  rivalId: string | null;
+  condicion: "local" | "visitante";
+}
+
+// Documento confirmaciones/{token}: la convocatoria con su link
 export interface LinkConfirmacion {
-  partidoId: string;
+  convocatoriaId: string; // {division}_{fecha}
   divisionId: string;
   temporada: string;
-  equipo: string; // nombre para mostrar (equipo o división)
-  partido: DatosLink;
+  division: string; // nombre para mostrar
+  citacion: Citacion;
+  partidos: PartidoDelLink[];
   cierre: Date;
   cerrado: boolean; // el staff lo cierra a mano (por ejemplo, si el link se filtró)
   chicos: Record<string, string>; // alias al azar → "Nombre Apellido" (nunca el documento)
+}
+
+export const idConvocatoria = (divisionId: string, fecha: string) => `${divisionId}_${fecha}`;
+
+type PartidoBase = {
+  equipoId?: string | null;
+  fecha: string;
+  hora: string;
+  rival: string;
+  rivalId?: string | null;
+  condicion: "local" | "visitante";
+  lugar?: string | null;
+  mapa?: string | null;
+};
+
+const porHora = <T extends { hora: string }>(ps: T[]) => [...ps].sort((a, b) => a.hora.localeCompare(b.hora));
+
+// Citación inicial: hora, lugar y Maps del primer partido del día
+export function citacionInicial(partidosDelDia: PartidoBase[], fecha: string): Citacion {
+  const p = porHora(partidosDelDia)[0];
+  return { fecha, hora: p?.hora ?? "10:00", lugar: p?.lugar ?? null, mapa: p?.mapa ?? null };
 }
 
 // Documento confirmaciones/{token}/respuestas/{alias}
@@ -50,22 +79,29 @@ export function nombreEnLink(nombre: string, apellido: string): string {
   return `${nombre.trim()} ${apellido.trim()}`.trim().replace(/\s+/g, " ");
 }
 
-// Lo que el link debería mostrar hoy: datos del partido y chicos activos de TODA la división
+// Lo que el link debería mostrar hoy (se actualiza solo): los partidos del día y los chicos activos de TODA la división.
+// La citación no: la edita el staff.
 export function esperadoDelLink(
-  p: { fecha: string; hora: string; rival: string; rivalId?: string | null; condicion: "local" | "visitante"; lugar?: string | null; mapa?: string | null; torneo?: string | null },
+  partidosDelDia: PartidoBase[],
+  nombreEquipo: (id: string | null | undefined) => string | undefined,
   jugadores: { id: string; nombre: string; apellido: string }[],
-  equipo: string,
+  division: string,
 ) {
   return {
-    equipo,
-    partido: { fecha: p.fecha, hora: p.hora, rival: p.rival, rivalId: p.rivalId ?? null, condicion: p.condicion, lugar: p.lugar ?? null, mapa: p.mapa ?? null, torneo: p.torneo ?? null },
-    cierre: cierreDe(p.fecha, p.hora),
+    division,
+    partidos: porHora(partidosDelDia).map((p) => ({
+      equipo: nombreEquipo(p.equipoId) ?? null,
+      hora: p.hora,
+      rival: p.rival,
+      rivalId: p.rivalId ?? null,
+      condicion: p.condicion,
+    })),
     nombres: Object.fromEntries(jugadores.map((j) => [j.id, nombreEnLink(j.nombre, j.apellido)])),
   };
 }
 export type EsperadoLink = ReturnType<typeof esperadoDelLink>;
 
-// Cierre: 24 h antes del partido (hora de Argentina, UTC-3, sin horario de verano)
+// Cierre: 24 h antes de la citación (hora de Argentina, UTC-3, sin horario de verano)
 export function cierreDe(fecha: string, hora: string): Date {
   const inicio = new Date(`${fecha}T${hora}:00-03:00`);
   return new Date(inicio.getTime() - HORAS_CIERRE * 3600 * 1000);
@@ -135,18 +171,17 @@ export function resumenConfirmaciones(chicos: Record<string, string>, respuestas
   return r;
 }
 
-// ¿Hay que actualizar el link? (cambió el partido o la lista de chicos)
+// ¿Hay que actualizar el link? (cambiaron los partidos del día o la lista de chicos)
 export function linkDesactualizado(
-  actual: Pick<LinkConfirmacion, "partido" | "chicos" | "equipo" | "cierre">,
+  actual: Pick<LinkConfirmacion, "partidos" | "chicos" | "division">,
   mapa: MapaConfirmacion,
-  esperado: Pick<LinkConfirmacion, "partido" | "equipo" | "cierre"> & { nombres: Record<string, string> },
+  esperado: EsperadoLink,
 ): boolean {
   const ordenar = (o: object) => JSON.stringify(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)));
   return (
-    ordenar(actual.partido) !== ordenar(esperado.partido) ||
+    JSON.stringify(actual.partidos) !== JSON.stringify(esperado.partidos) ||
     ordenar(chicosPorJugador(actual.chicos, mapa)) !== ordenar(esperado.nombres) ||
-    actual.equipo !== esperado.equipo ||
-    actual.cierre.getTime() !== esperado.cierre.getTime()
+    actual.division !== esperado.division
   );
 }
 
@@ -207,5 +242,5 @@ export const kpisConfirmacion = (r: ResumenConfirmacion) => ({
   pctBajas: pct(r.bajas, r.si),
 });
 
-// Documento de totales precalculados: confirmacionesMes/{division}_{AAAA-MM}
+// Documento de totales precalculados: confirmacionesMes/{division}_{AAAA-MM} (convocatorias = { convocatoriaId: resumen })
 export const idConfirmacionesMes = (divisionId: string, fecha: string) => `${divisionId}_${fecha.slice(0, 7)}`;

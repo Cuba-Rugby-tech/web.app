@@ -1627,8 +1627,9 @@ describe("confirmación de partido (familias sin login)", () => {
   const futuro = new Date(Date.now() + 7 * 24 * 3600 * 1000);
   const pasado = new Date(Date.now() - 3600 * 1000);
   const link = (extra = {}) => ({
-    partidoId: "p1", divisionId: "plantel", temporada: "2026", equipo: "Primera",
-    partido: { fecha: "2026-12-20", hora: "10:30", rival: "Rival", rivalId: "casi", condicion: "local", lugar: null, torneo: null },
+    convocatoriaId: "plantel_2026-12-20", divisionId: "plantel", temporada: "2026", division: "Plantel",
+    citacion: { fecha: "2026-12-20", hora: "10:30", lugar: null, mapa: "https://maps.app.goo.gl/x" },
+    partidos: [{ equipo: "Primera", hora: "11:00", rival: "CASI", rivalId: "casi", condicion: "local" }],
     cierre: futuro, cerrado: false, chicos: { Alias00001: "Jug U." },
     creadoPor: STAFF.uid, creado: serverTimestamp(), ...extra,
   });
@@ -1638,7 +1639,8 @@ describe("confirmación de partido (familias sin login)", () => {
   test("el staff de la división crea el link; otros no; el token es largo", async () => {
     await assertSucceeds(setDoc(doc(db(STAFF), "confirmaciones", TOKEN), link()));
     await assertFails(setDoc(doc(db(STAFF), "confirmaciones", "corto"), link()));
-    await assertFails(setDoc(doc(db(STAFF), "confirmaciones", TOKEN + "x"), link({ divisionId: "m19" })));
+    await assertFails(setDoc(doc(db(STAFF), "confirmaciones", TOKEN + "x"), link({ divisionId: "m19", convocatoriaId: "m19_2026-12-20" })));
+    await assertFails(setDoc(doc(db(STAFF), "confirmaciones", TOKEN + "w"), link({ convocatoriaId: "plantel_2026-12-21" }))); // id ≠ división + fecha
     await assertFails(setDoc(doc(db(JUG), "confirmaciones", TOKEN + "y"), link({ creadoPor: JUG.uid })));
     await assertFails(setDoc(doc(anon(), "confirmaciones", TOKEN + "z"), link({ creadoPor: "x" })));
   });
@@ -1704,7 +1706,7 @@ describe("confirmación de partido (familias sin login)", () => {
 
   test("KPIs por mes: los escribe el staff de la división; los leen staff, AT y Capitanía", async () => {
     const r = { total: 2, si: 1, no: 1, duda: 0, sinRespuesta: 0, vinieron: 1, bajas: 0, sinConfirmar: 0 };
-    const k = { divisionId: "plantel", temporada: "2026", mes: "2026-12", partidos: { p1: r }, actualizado: serverTimestamp() };
+    const k = { divisionId: "plantel", temporada: "2026", mes: "2026-12", convocatorias: { "plantel_2026-12-20": r }, actualizado: serverTimestamp() };
     await assertSucceeds(setDoc(doc(db(STAFF), "confirmacionesMes", "plantel_2026-12"), k));
     await assertFails(setDoc(doc(db(STAFF), "confirmacionesMes", "m19_2026-12"), { ...k, divisionId: "m19" }));
     await assertFails(setDoc(doc(db(STAFF), "confirmacionesMes", "plantel_2026-11"), k)); // id no coincide
@@ -1720,6 +1722,8 @@ describe("confirmación de partido (familias sin login)", () => {
     const ref = doc(db(STAFF), "confirmaciones", TOKEN);
     await assertSucceeds(updateDoc(ref, { chicos: { Alias00001: "Jug U.", Alias00002: "Ana B." }, cerrado: true, actualizado: serverTimestamp() }));
     await assertFails(updateDoc(ref, { divisionId: "m19" }));
+    await assertSucceeds(updateDoc(ref, { citacion: { fecha: "2026-12-20", hora: "09:00", lugar: "VDM", mapa: null } }));
+    await assertFails(updateDoc(ref, { citacion: { fecha: "2026-12-21", hora: "09:00", lugar: "VDM", mapa: null } })); // otro día = otra convocatoria
     await assertFails(updateDoc(doc(db(JUG), "confirmaciones", TOKEN), { cerrado: true }));
   });
 });

@@ -18,10 +18,14 @@ import {
 
 import {
   chicosDelLink,
+  cierreDe,
+  citacionInicial,
   idConfirmacionesMes,
+  idConvocatoria,
   limpiarMotivo,
   linkDesactualizado,
   nuevoToken,
+  type Citacion,
   type EsperadoLink,
   type EstadoConfirmacion,
   type LinkConfirmacion,
@@ -32,16 +36,17 @@ import {
 import { TEMPORADA_ACTUAL } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 
-// Confirmación de partido: confirmaciones/{token}, …/privado/mapa (alias → jugadorId, solo staff)
+// Convocatoria (división + día) con su link: confirmaciones/{token}, …/privado/mapa (alias → jugadorId, solo staff)
 // y …/respuestas/{alias}. El documento (DNI) nunca va en el link público.
 // ⚠️ Regla de oro: la app no envía nada; el staff pasa el link a mano.
 
 const aLink = (d: DocumentData): LinkConfirmacion => ({
-  partidoId: d.partidoId,
+  convocatoriaId: d.convocatoriaId,
   divisionId: d.divisionId,
   temporada: d.temporada,
-  equipo: d.equipo,
-  partido: d.partido,
+  division: d.division,
+  citacion: d.citacion,
+  partidos: d.partidos ?? [],
   cierre: (d.cierre as Timestamp).toDate(),
   cerrado: d.cerrado === true,
   chicos: d.chicos ?? {},
@@ -64,9 +69,13 @@ export interface LinkDelStaff {
 
 const refMapa = (token: string) => doc(getDb(), "confirmaciones", token, "privado", "mapa");
 
-export async function buscarLink(partidoId: string, divisionId: string): Promise<LinkDelStaff | null> {
+export async function buscarLink(divisionId: string, fecha: string): Promise<LinkDelStaff | null> {
   const s = await getDocs(
-    query(collection(getDb(), "confirmaciones"), where("divisionId", "==", divisionId), where("partidoId", "==", partidoId)),
+    query(
+      collection(getDb(), "confirmaciones"),
+      where("divisionId", "==", divisionId),
+      where("convocatoriaId", "==", idConvocatoria(divisionId, fecha)),
+    ),
   );
   const d = s.docs[0];
   if (!d) return null;
@@ -92,21 +101,25 @@ export async function guardarMapa(token: string, mapa: MapaConfirmacion) {
 
 export const urlDelLink = (token: string) => `${window.location.origin}/confirmar/?t=${token}`;
 
-// Genera el link de un partido (toda la división)
-export async function generarLink(
-  partido: { id: string; divisionId: string; temporada: string },
-  esperado: EsperadoLink,
-  uid: string,
-): Promise<LinkDelStaff> {
+// Genera el link de la convocatoria (toda la división, todos los partidos del día)
+export async function generarLink(divisionId: string, citacion: Citacion, esperado: EsperadoLink, uid: string): Promise<LinkDelStaff> {
   const t = nuevoToken();
   const { nombres, ...datos } = esperado;
   const { chicos, mapa } = chicosDelLink(nombres, {});
-  const link = { partidoId: partido.id, divisionId: partido.divisionId, temporada: partido.temporada, ...datos, chicos };
+  const link = {
+    convocatoriaId: idConvocatoria(divisionId, citacion.fecha),
+    divisionId,
+    temporada: String(TEMPORADA_ACTUAL),
+    citacion,
+    cierre: cierreDe(citacion.fecha, citacion.hora),
+    ...datos,
+    chicos,
+  };
   await crearLink(t, link, mapa, uid);
   return { token: t, link: { ...link, cerrado: false }, mapa };
 }
 
-// Si cambió el partido o la lista de chicos, actualiza el link (primero el mapa: el staff siempre ubica cada alias)
+// Si cambiaron los partidos del día o la lista de chicos, actualiza el link (primero el mapa: el staff siempre ubica cada alias)
 export async function sincronizarLink(actual: LinkDelStaff, esperado: EsperadoLink): Promise<LinkDelStaff> {
   if (!linkDesactualizado(actual.link, actual.mapa, esperado)) return actual;
   const { nombres, ...datos } = esperado;
@@ -117,20 +130,27 @@ export async function sincronizarLink(actual: LinkDelStaff, esperado: EsperadoLi
   return { token: actual.token, link: { ...actual.link, ...cambios }, mapa };
 }
 
-// Botón "Link familias": usa el link que ya existe (actualizado) o genera uno
+// Botón "Link familias": usa el link de la convocatoria de ese día (actualizado) o lo genera con la citación inicial
 export async function asegurarLink(
-  partido: { id: string; divisionId: string; temporada: string; estado: string },
+  divisionId: string,
+  fecha: string,
+  partidosDelDia: Parameters<typeof citacionInicial>[0],
   esperado: EsperadoLink,
   uid: string,
 ): Promise<LinkDelStaff> {
-  const actual = await buscarLink(partido.id, partido.divisionId);
-  if (!actual) return generarLink(partido, esperado, uid);
-  return partido.estado === "programado" ? sincronizarLink(actual, esperado) : actual;
+  const actual = await buscarLink(divisionId, fecha);
+  if (!actual) return generarLink(divisionId, citacionInicial(partidosDelDia, fecha), esperado, uid);
+  return sincronizarLink(actual, esperado);
+}
+
+// La citación la edita el staff; el cierre (24 h antes) se recalcula con ella
+export async function guardarCitacion(token: string, citacion: Citacion) {
+  await actualizarLink(token, { citacion, cierre: cierreDe(citacion.fecha, citacion.hora) });
 }
 
 export async function actualizarLink(
   token: string,
-  campos: Partial<Pick<LinkConfirmacion, "equipo" | "partido" | "cierre" | "cerrado" | "chicos">>,
+  campos: Partial<Pick<LinkConfirmacion, "division" | "citacion" | "partidos" | "cierre" | "cerrado" | "chicos">>,
 ) {
   const { cierre, ...resto } = campos;
   await updateDoc(doc(getDb(), "confirmaciones", token), {
@@ -201,19 +221,27 @@ export async function guardarAsistencia(token: string, a: Asistencia) {
   await setDoc(refAsistencia(token), { ...a, actualizado: serverTimestamp() });
 }
 
-// Totales precalculados del partido en confirmacionesMes/{division}_{AAAA-MM} (se pisa al volver a cerrar)
-export async function guardarKpisPartido(divisionId: string, fecha: string, partidoId: string, resumen: ResumenConfirmacion) {
+// Totales precalculados de la convocatoria en confirmacionesMes/{division}_{AAAA-MM} (se pisan al volver a cerrar)
+export async function guardarKpisConvocatoria(divisionId: string, fecha: string, resumen: ResumenConfirmacion) {
   await setDoc(
     doc(getDb(), "confirmacionesMes", idConfirmacionesMes(divisionId, fecha)),
-    { divisionId, temporada: String(TEMPORADA_ACTUAL), mes: fecha.slice(0, 7), partidos: { [partidoId]: resumen }, actualizado: serverTimestamp() },
+    {
+      divisionId,
+      temporada: String(TEMPORADA_ACTUAL),
+      mes: fecha.slice(0, 7),
+      convocatorias: { [idConvocatoria(divisionId, fecha)]: resumen },
+      actualizado: serverTimestamp(),
+    },
     { merge: true },
   );
 }
 
-// KPIs de la temporada de una división: { mes: [resúmenes de cada partido] }
+// KPIs de la temporada de una división: { mes: [resúmenes de cada convocatoria] }
 export async function leerKpisConfirmacion(divisionId: string): Promise<Record<string, ResumenConfirmacion[]>> {
   const s = await getDocs(
     query(collection(getDb(), "confirmacionesMes"), where("divisionId", "==", divisionId), where("temporada", "==", String(TEMPORADA_ACTUAL))),
   );
-  return Object.fromEntries(s.docs.map((d) => [d.data().mes as string, Object.values((d.data().partidos ?? {}) as Record<string, ResumenConfirmacion>)]));
+  return Object.fromEntries(
+    s.docs.map((d) => [d.data().mes as string, Object.values((d.data().convocatorias ?? {}) as Record<string, ResumenConfirmacion>)]),
+  );
 }

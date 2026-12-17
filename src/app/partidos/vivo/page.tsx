@@ -24,7 +24,7 @@ import {
   repetirFormacion,
   vaciarFormacion,
 } from "@/components/partidos/datos";
-import { PanelConfirmaciones } from "@/components/confirmaciones/PanelConfirmaciones";
+import { PanelConvocatoria } from "@/components/confirmaciones/PanelConvocatoria";
 import { EnVivo } from "@/components/partidos/EnVivo";
 import { TituloConEscudos } from "@/components/partidos/EscudoRival";
 import { fechaPartido } from "@/components/partidos/ItemPartido";
@@ -313,19 +313,21 @@ export default function DiaDePartidoPage() {
                   onClick={() => setPestana(t)}
                   className={`rounded-full px-3 py-1.5 ${pestana === t ? "bg-acento text-fondo" : "border border-borde text-suave hover:bg-superficie-alta"}`}
                 >
-                  {t === "formacion" ? "Formación" : t === "vivo" ? "En vivo" : "Familias"}
+                  {t === "formacion" ? "Formación" : t === "vivo" ? "En vivo" : "Convocatoria"}
                 </button>
               ))}
             </div>
 
             {pestana === "familias" ? (
-              <PanelConfirmaciones
-                partido={partido}
+              <PanelConvocatoria
+                divisionId={partido.divisionId}
+                division={nombreDivision(partido.divisionId)}
+                fecha={partido.fecha}
+                partidosDelDia={(partidosDiv ?? [partido]).filter(
+                  (p) => p.fecha === partido.fecha && p.estado !== "suspendido",
+                )}
                 jugadores={jugadores}
-                equipo={
-                  nombreEquipo(partido.equipoId) ??
-                  nombreDivision(partido.divisionId)
-                }
+                nombreEquipo={nombreEquipo}
                 uid={uid}
               />
             ) : pestana === "vivo" ? (
