@@ -4,7 +4,7 @@
 export const DOMINIO_CLUB = "cuba.org.ar";
 
 // ⚠️ Cambio de temporada: actualizar también temporadaActual() en firestore.rules
-export const TEMPORADA_ACTUAL = 2026;
+export const TEMPORADA_ACTUAL = 2027;
 
 // Divisiones del CLUB (no las categorías UAR)
 export const DIVISIONES = [

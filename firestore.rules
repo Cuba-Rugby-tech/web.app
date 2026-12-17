@@ -103,7 +103,7 @@ service cloud.firestore {
 
     // Temporada en curso: actualizar cada año (debe coincidir con TEMPORADA_ACTUAL en src/lib/estructura.ts)
     function temporadaActual() {
-      return '2026';
+      return '2027';
     }
 
     // Asignan equipos de una división: admin, coordinación y el staff de esa división
