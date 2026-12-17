@@ -7,7 +7,7 @@ import { useEquipos } from "@/components/equipos/useEquipos";
 import { leerPartidos } from "@/components/partidos/datos";
 import { fechaPartido, PastillaResultado } from "@/components/partidos/ItemPartido";
 import { nombreDivision } from "@/lib/estructura";
-import { resumenPorEquipo, type Partido } from "@/lib/partidos";
+import { resumenPorEquipo, tituloPartido, type Partido } from "@/lib/partidos";
 import { fechaLocal } from "@/lib/presentismo";
 
 // Partidos en el Inicio: G-E-P, puntos, racha y próximo partido de cada equipo.
@@ -85,7 +85,7 @@ export function PanelPartidos({ divisiones }: { divisiones: string[] }) {
                 <td className="py-2 text-suave">
                   {r.proximo ? (
                     <Link href={`${link}&partido=${r.proximo.id}`} className="hover:underline">
-                      {fechaPartido(r.proximo.fecha)} · {r.proximo.condicion === "local" ? "vs." : "en"} {r.proximo.rival}
+                      {fechaPartido(r.proximo.fecha)} · {tituloPartido(r.proximo)}
                     </Link>
                   ) : (
                     "—"

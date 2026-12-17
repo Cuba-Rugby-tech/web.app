@@ -62,6 +62,7 @@ const aPlanilla = (filas: Fila[]): Planilla =>
     }),
   );
 
+const TODOS = "__todos__";
 export function FormPartido({
   partido,
   divisionId,
@@ -83,7 +84,8 @@ export function FormPartido({
   onCancelar: () => void;
   onBorrar?: () => Promise<void>;
 }) {
-  const [equipoId, setEquipoId] = useState(partido?.equipoId ?? (equipos.length === 1 ? equipos[0].id : ""));
+  // TODOS = partido de toda la división (se citan todos los equipos y juegan en simultáneo): se guarda sin equipo
+  const [equipoId, setEquipoId] = useState(partido ? (partido.equipoId ?? TODOS) : equipos.length === 1 ? equipos[0].id : "");
   const [fecha, setFecha] = useState(partido?.fecha ?? fechaLocal());
   const [hora, setHora] = useState(partido?.hora ?? "15:30");
   const [rival, setRival] = useState(partido?.rival ?? "");
@@ -97,7 +99,7 @@ export function FormPartido({
   const activos = useMemo(() => new Set(jugadores.map((j) => j.id)), [jugadores]);
   const sinPlanilla = !partido || (partido.estado === "programado" && Object.keys(partido.planilla ?? {}).length === 0 && partido.formacionDe === undefined);
   const previaDe = (eq: string, f: string, h: string) =>
-    sinPlanilla ? formacionAnterior(partidos, { id: partido?.id, divisionId, equipoId: equipos.length ? eq || null : null, fecha: f, hora: h }, activos) : null;
+    sinPlanilla ? formacionAnterior(partidos, { id: partido?.id, divisionId, equipoId: equipos.length && eq !== TODOS ? eq || null : null, fecha: f, hora: h }, activos) : null;
   const [precarga, setPrecarga] = useState(() => previaDe(equipoId, fecha, hora));
   const [formacionDe, setFormacionDe] = useState<string | null | undefined>(precarga?.desde.id);
   const [tocada, setTocada] = useState(false); // ya la cambiaron a mano: no se vuelve a precargar
@@ -150,7 +152,7 @@ export function FormPartido({
     setError(null);
     setGuardando(true);
     try {
-      await onGuardar(equipos.length ? equipoId : null, datos, planilla, formacionDe);
+      await onGuardar(equipos.length && equipoId !== TODOS ? equipoId : null, datos, planilla, formacionDe);
     } catch (err) {
       setError(`No se pudo guardar: ${(err as Error).message}`);
       setGuardando(false);
@@ -170,6 +172,12 @@ export function FormPartido({
                 {e.nombreCompleto}
               </Opcion>
             ))}
+            <Opcion activo={equipoId === TODOS} onClick={() => {
+              setEquipoId(TODOS);
+              recalcular(TODOS, fecha, hora);
+            }}>
+              Todos
+            </Opcion>
           </div>
         </Campo>
       )}

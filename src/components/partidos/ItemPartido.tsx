@@ -1,4 +1,4 @@
-import { resultado, type Partido, type Resultado } from "@/lib/partidos";
+import { resultado, tituloPartido, type Partido, type Resultado } from "@/lib/partidos";
 
 // Fila de un partido (fixture o resultado) y pastilla G/E/P.
 
@@ -23,7 +23,7 @@ export function ItemPartido({ p, equipo, onClick }: { p: Partido; equipo?: strin
     <>
       <span className="min-w-0">
         <span className="block truncate text-texto">
-          {p.condicion === "local" ? "vs." : "en"} {p.rival}
+          {tituloPartido(p)}
         </span>
         <span className="block truncate text-xs text-tenue">
           {fechaPartido(p.fecha)} · {p.hora}

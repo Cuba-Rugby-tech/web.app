@@ -2,12 +2,23 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { abierto, chicosDelLink, cierreDe, limpiarMotivo, linkDesactualizado, LARGO_TOKEN, nombreCorto, nuevoToken, resumenConfirmaciones } from "../src/lib/confirmaciones.ts";
+import { abierto, chicosDelLink, cierreDe, esperadoDelLink, limpiarMotivo, linkDesactualizado, LARGO_TOKEN, nombreEnLink, nuevoToken, resumenConfirmaciones } from "../src/lib/confirmaciones.ts";
 
 describe("confirmaciones", () => {
-  test("nombre corto: primer nombre + inicial del apellido", () => {
-    assert.equal(nombreCorto("Juan Ignacio", "pérez"), "Juan P.");
-    assert.equal(nombreCorto("Tomás", ""), "Tomás");
+  test("nombre en el link: nombre y apellido completos", () => {
+    assert.equal(nombreEnLink(" Juan  Ignacio", "Pérez "), "Juan Ignacio Pérez");
+    assert.equal(nombreEnLink("Tomás", ""), "Tomás");
+  });
+
+  test("esperado: toda la división, sin documento en los nombres visibles", () => {
+    const e = esperadoDelLink(
+      { fecha: "2026-12-20", hora: "08:30", rival: "CASI", condicion: "local", lugar: "VDM" },
+      [{ id: "40111222", nombre: "Ana", apellido: "Bravo" }],
+      "M15",
+    );
+    assert.deepEqual(e.nombres, { "40111222": "Ana Bravo" });
+    assert.equal(e.partido.torneo, null);
+    assert.equal(e.cierre.toISOString(), "2026-12-19T11:30:00.000Z");
   });
 
   test("cierre: 24 h antes, hora de Argentina", () => {

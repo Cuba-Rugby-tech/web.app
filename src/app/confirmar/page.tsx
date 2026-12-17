@@ -13,6 +13,7 @@ import {
   type LinkConfirmacion,
   type RespuestaConfirmacion,
 } from "@/lib/confirmaciones";
+import { tituloPartido } from "@/lib/partidos";
 import { normalizarBusqueda } from "@/lib/plantel";
 
 // Confirmación de partido para las familias: entran SIN login con el link que el staff pasó a mano.
@@ -115,7 +116,7 @@ export default function ConfirmarPage() {
         <section className="mt-6 rounded-2xl border border-borde bg-superficie p-4">
           <p className="etiqueta text-acento">{link.equipo}</p>
           <p className="titulo mt-1 text-2xl text-texto">
-            {p.condicion === "local" ? "vs." : "en"} {p.rival}
+            {tituloPartido(p)}
           </p>
           <p className="mt-1 text-sm text-suave">
             {fechaPartido(p.fecha)} · {p.hora}

@@ -32,7 +32,7 @@ export interface LinkConfirmacion {
   partido: DatosLink;
   cierre: Date;
   cerrado: boolean; // el staff lo cierra a mano (por ejemplo, si el link se filtró)
-  chicos: Record<string, string>; // alias al azar → "Nombre A." (nunca el documento)
+  chicos: Record<string, string>; // alias al azar → "Nombre Apellido" (nunca el documento)
 }
 
 // Documento confirmaciones/{token}/respuestas/{alias}
@@ -43,12 +43,25 @@ export interface RespuestaConfirmacion {
   en: Date | null;
 }
 
-// Solo nombre + inicial del apellido (son menores y el link no tiene login)
-export function nombreCorto(nombre: string, apellido: string): string {
-  const n = nombre.trim().split(/\s+/)[0] ?? "";
-  const a = apellido.trim().charAt(0).toUpperCase();
-  return a ? `${n} ${a}.` : n;
+// Nombre y apellido completos (con solo la inicial se confundían). Nunca el documento.
+export function nombreEnLink(nombre: string, apellido: string): string {
+  return `${nombre.trim()} ${apellido.trim()}`.trim().replace(/\s+/g, " ");
 }
+
+// Lo que el link debería mostrar hoy: datos del partido y chicos activos de TODA la división
+export function esperadoDelLink(
+  p: { fecha: string; hora: string; rival: string; condicion: "local" | "visitante"; lugar?: string | null; torneo?: string | null },
+  jugadores: { id: string; nombre: string; apellido: string }[],
+  equipo: string,
+) {
+  return {
+    equipo,
+    partido: { fecha: p.fecha, hora: p.hora, rival: p.rival, condicion: p.condicion, lugar: p.lugar ?? null, torneo: p.torneo ?? null },
+    cierre: cierreDe(p.fecha, p.hora),
+    nombres: Object.fromEntries(jugadores.map((j) => [j.id, nombreEnLink(j.nombre, j.apellido)])),
+  };
+}
+export type EsperadoLink = ReturnType<typeof esperadoDelLink>;
 
 // Cierre: 24 h antes del partido (hora de Argentina, UTC-3, sin horario de verano)
 export function cierreDe(fecha: string, hora: string): Date {

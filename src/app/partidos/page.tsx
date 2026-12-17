@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useAuth } from "@/components/auth/AuthProvider";
+import { BotonLinkFamilias } from "@/components/confirmaciones/BotonLinkFamilias";
 import { useEquipos } from "@/components/equipos/useEquipos";
 import { Opcion } from "@/components/lesiones/FormLesion";
 import { BarraApp } from "@/components/navegacion/BarraApp";
@@ -16,7 +17,7 @@ import { useConfirmar } from "@/components/ui/Confirmacion";
 import { DIVISIONES, nombreDivision, TEMPORADA_ACTUAL } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { disponibilidadDe, type EstadoDisponibilidad } from "@/lib/disponibilidad";
-import { cargaPartidos, claveEquipo, resumenPorEquipo, type Partido } from "@/lib/partidos";
+import { cargaPartidos, claveEquipo, resumenPorEquipo, tituloPartido, type Partido } from "@/lib/partidos";
 import { fechaLocal } from "@/lib/presentismo";
 import { porDivision, type Jugador } from "@/lib/types";
 
@@ -198,7 +199,7 @@ export default function PartidosPage() {
                   <ul className="mt-2 rounded-2xl border border-borde bg-superficie px-4">
                     {proximos.map((p) => (
                       <li key={p.id} className="border-t border-borde first:border-t-0">
-                        <ItemPartido p={p} equipo={!equipo && equipos.length ? nombreEquipo(p.equipoId) : undefined} onClick={carga ? () => setAbierto(p) : undefined} />
+                        <ItemPartido p={p} equipo={!equipo && equipos.length ? (nombreEquipo(p.equipoId) ?? "Todos") : undefined} onClick={carga ? () => setAbierto(p) : undefined} />
                       </li>
                     ))}
                   </ul>
@@ -211,7 +212,7 @@ export default function PartidosPage() {
                   <ul className="mt-2 rounded-2xl border border-borde bg-superficie px-4">
                     {pasados.map((p) => (
                       <li key={p.id} className="border-t border-borde first:border-t-0">
-                        <ItemPartido p={p} equipo={!equipo && equipos.length ? nombreEquipo(p.equipoId) : undefined} onClick={carga ? () => setAbierto(p) : undefined} />
+                        <ItemPartido p={p} equipo={!equipo && equipos.length ? (nombreEquipo(p.equipoId) ?? "Todos") : undefined} onClick={carga ? () => setAbierto(p) : undefined} />
                       </li>
                     ))}
                   </ul>
@@ -228,12 +229,22 @@ export default function PartidosPage() {
           <aside className="relative h-full w-full max-w-2xl overflow-y-auto bg-panel px-6 pt-6 shadow-xl">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 className="titulo text-2xl text-texto">{abierto === "nuevo" ? "Nuevo partido" : `vs. ${abierto.rival}`}</h2>
+                <h2 className="titulo text-2xl text-texto">{abierto === "nuevo" ? "Nuevo partido" : tituloPartido(abierto)}</h2>
                 <p className="text-sm text-acento">{nombreDivision(div)}</p>
                 {abierto !== "nuevo" && (
-                  <Link href={`/partidos/vivo/?id=${abierto.id}`} className="etiqueta corte-angulo mt-3 inline-block bg-acento px-4 py-2 text-fondo hover:bg-acento/90">
-                    Día de partido →
-                  </Link>
+                  <div className="flex flex-wrap items-start gap-x-3">
+                    <Link href={`/partidos/vivo/?id=${abierto.id}`} className="etiqueta corte-angulo mt-3 inline-block bg-acento px-4 py-2 text-fondo hover:bg-acento/90">
+                      Día de partido →
+                    </Link>
+                    {abierto.estado === "programado" && (
+                      <BotonLinkFamilias
+                        partido={abierto}
+                        jugadores={datos.jugadores}
+                        equipo={nombreEquipo(abierto.equipoId) ?? nombreDivision(div)}
+                        uid={uid}
+                      />
+                    )}
+                  </div>
                 )}
               </div>
               <button onClick={() => setAbierto(null)} className="rounded-xl px-2 py-1 text-xl text-tenue hover:bg-superficie-alta" aria-label="Cerrar">

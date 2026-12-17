@@ -45,6 +45,7 @@ import {
   NOMBRES_POSICION,
   quitarDePlanilla,
   TITULARES,
+  tituloPartido,
   type Partido,
   type Planilla,
 } from "@/lib/partidos";
@@ -267,7 +268,7 @@ export default function DiaDePartidoPage() {
         ) : (
           <>
             <h1 className="titulo mt-2 text-3xl text-texto">
-              {partido.condicion === "local" ? "vs." : "en"} {partido.rival}
+              {tituloPartido(partido)}
             </h1>
             <p className="etiqueta mt-1 text-acento">
               {nombreEquipo(partido.equipoId) ??
@@ -586,7 +587,7 @@ function ElegirPartido({
               >
                 <span className="min-w-0">
                   <span className="block truncate text-texto">
-                    {p.condicion === "local" ? "vs." : "en"} {p.rival}
+                    {tituloPartido(p)}
                   </span>
                   <span className="block text-xs text-tenue">
                     {nombreEquipo(p.equipoId) ?? nombreDivision(p.divisionId)} ·{" "}

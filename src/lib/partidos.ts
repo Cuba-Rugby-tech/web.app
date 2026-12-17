@@ -6,6 +6,10 @@ export type EstadoPartido = "programado" | "jugado" | "suspendido";
 export type Resultado = "G" | "E" | "P";
 
 // Cargan partidos (igual que tomaLista() en firestore.rules)
+// Título del partido: el local va primero ("CUBA vs. CASI" / "CASI vs. CUBA")
+export const tituloPartido = (p: { condicion: "local" | "visitante"; rival: string }) =>
+  p.condicion === "local" ? `CUBA vs. ${p.rival}` : `${p.rival} vs. CUBA`;
+
 export const cargaPartidos = (p: { rol: string } | null | undefined) => !!p && ["admin", "coordinacion", "staff", "manager"].includes(p.rol);
 
 export const ESTADOS_PARTIDO: Record<EstadoPartido, string> = {

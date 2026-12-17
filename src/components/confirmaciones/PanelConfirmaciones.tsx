@@ -6,21 +6,19 @@ import {
   actualizarLink,
   borrarRespuesta,
   buscarLink,
-  crearLink,
   escucharRespuestas,
-  guardarMapa,
+  generarLink,
   responder,
+  sincronizarLink,
+  urlDelLink,
   type LinkDelStaff,
 } from "@/components/confirmaciones/datos";
 import { useConfirmar } from "@/components/ui/Confirmacion";
 import {
   abierto,
-  chicosDelLink,
-  cierreDe,
   ESTADOS_CONFIRMACION,
+  esperadoDelLink,
   linkDesactualizado,
-  nombreCorto,
-  nuevoToken,
   resumenConfirmaciones,
   type EstadoConfirmacion,
   type RespuestaConfirmacion,
@@ -55,22 +53,7 @@ export function PanelConfirmaciones({
   const confirmar = useConfirmar();
 
   // Lo que el link debería mostrar hoy (datos del partido y chicos activos de la división)
-  const esperado = useMemo(
-    () => ({
-      equipo,
-      partido: {
-        fecha: partido.fecha,
-        hora: partido.hora,
-        rival: partido.rival,
-        condicion: partido.condicion,
-        lugar: partido.lugar ?? null,
-        torneo: partido.torneo ?? null,
-      },
-      cierre: cierreDe(partido.fecha, partido.hora),
-      nombres: Object.fromEntries(jugadores.map((j) => [j.id, nombreCorto(j.nombre, j.apellido)])),
-    }),
-    [partido, jugadores, equipo],
-  );
+  const esperado = useMemo(() => esperadoDelLink(partido, jugadores, equipo), [partido, jugadores, equipo]);
 
   useEffect(() => {
     let vigente = true;
@@ -85,13 +68,8 @@ export function PanelConfirmaciones({
   // Si cambió el partido o la lista de chicos, se actualiza el link solo (mientras está por jugarse)
   useEffect(() => {
     if (!actual || partido.estado !== "programado" || !linkDesactualizado(actual.link, actual.mapa, esperado)) return;
-    const { nombres, ...datos } = esperado;
-    const { chicos, mapa } = chicosDelLink(nombres, actual.mapa);
-    const cambios = { ...datos, chicos };
-    // Primero el mapa: así el staff siempre puede ubicar a cada alias
-    guardarMapa(actual.token, mapa)
-      .then(() => actualizarLink(actual.token, cambios))
-      .then(() => setActual({ token: actual.token, link: { ...actual.link, ...cambios }, mapa }))
+    sincronizarLink(actual, esperado)
+      .then(setActual)
       .catch((e) => setError(`No se pudo actualizar el link: ${(e as Error).message}`));
   }, [actual, esperado, partido.estado]);
 
@@ -101,18 +79,13 @@ export function PanelConfirmaciones({
     return escucharRespuestas(token, setRespuestas, (e) => setError(e.message));
   }, [token]);
 
-  const url = token && typeof window !== "undefined" ? `${window.location.origin}/confirmar/?t=${token}` : "";
+  const url = token && typeof window !== "undefined" ? urlDelLink(token) : "";
 
   async function generar() {
     setOcupado(true);
     setError(null);
     try {
-      const t = nuevoToken();
-      const { nombres, ...datos } = esperado;
-      const { chicos, mapa } = chicosDelLink(nombres, {});
-      const link = { partidoId: partido.id, divisionId: partido.divisionId, temporada: partido.temporada, ...datos, chicos };
-      await crearLink(t, link, mapa, uid);
-      setActual({ token: t, link: { ...link, cerrado: false }, mapa });
+      setActual(await generarLink(partido, esperado, uid));
     } catch (e) {
       setError((e as Error).message);
     } finally {

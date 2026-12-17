@@ -17,7 +17,11 @@ import {
 } from "firebase/firestore";
 
 import {
+  chicosDelLink,
   limpiarMotivo,
+  linkDesactualizado,
+  nuevoToken,
+  type EsperadoLink,
   type EstadoConfirmacion,
   type LinkConfirmacion,
   type MapaConfirmacion,
@@ -81,6 +85,44 @@ export async function crearLink(token: string, link: Omit<LinkConfirmacion, "cer
 
 export async function guardarMapa(token: string, mapa: MapaConfirmacion) {
   await setDoc(refMapa(token), { jugadores: mapa });
+}
+
+export const urlDelLink = (token: string) => `${window.location.origin}/confirmar/?t=${token}`;
+
+// Genera el link de un partido (toda la división)
+export async function generarLink(
+  partido: { id: string; divisionId: string; temporada: string },
+  esperado: EsperadoLink,
+  uid: string,
+): Promise<LinkDelStaff> {
+  const t = nuevoToken();
+  const { nombres, ...datos } = esperado;
+  const { chicos, mapa } = chicosDelLink(nombres, {});
+  const link = { partidoId: partido.id, divisionId: partido.divisionId, temporada: partido.temporada, ...datos, chicos };
+  await crearLink(t, link, mapa, uid);
+  return { token: t, link: { ...link, cerrado: false }, mapa };
+}
+
+// Si cambió el partido o la lista de chicos, actualiza el link (primero el mapa: el staff siempre ubica cada alias)
+export async function sincronizarLink(actual: LinkDelStaff, esperado: EsperadoLink): Promise<LinkDelStaff> {
+  if (!linkDesactualizado(actual.link, actual.mapa, esperado)) return actual;
+  const { nombres, ...datos } = esperado;
+  const { chicos, mapa } = chicosDelLink(nombres, actual.mapa);
+  const cambios = { ...datos, chicos };
+  await guardarMapa(actual.token, mapa);
+  await actualizarLink(actual.token, cambios);
+  return { token: actual.token, link: { ...actual.link, ...cambios }, mapa };
+}
+
+// Botón "Link familias": usa el link que ya existe (actualizado) o genera uno
+export async function asegurarLink(
+  partido: { id: string; divisionId: string; temporada: string; estado: string },
+  esperado: EsperadoLink,
+  uid: string,
+): Promise<LinkDelStaff> {
+  const actual = await buscarLink(partido.id, partido.divisionId);
+  if (!actual) return generarLink(partido, esperado, uid);
+  return partido.estado === "programado" ? sincronizarLink(actual, esperado) : actual;
 }
 
 export async function actualizarLink(
