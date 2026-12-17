@@ -144,3 +144,28 @@ export function resumenTestInicio(
     promedio: alDiaXs.length ? alDiaXs.reduce((s, f) => s + f.ultimo!.valor, 0) / alDiaXs.length : null,
   };
 }
+
+// ---------- Filtro por puesto ----------
+// Forwards / Backs y grupos por línea. "Primera línea" sin número entra en Pilares y Hooker.
+// Sin puesto: solo aparece en "Todos".
+
+export type GrupoPuesto = "forwards" | "backs" | "pilares" | "hooker" | "segunda" | "tercera" | "medio" | "apertura" | "centros" | "back3";
+
+export const GRUPOS_PUESTO: { id: GrupoPuesto; nombre: string; numeros: number[] }[] = [
+  { id: "forwards", nombre: "Forwards", numeros: [1, 2, 3, 4, 5, 6, 7, 8] },
+  { id: "backs", nombre: "Backs", numeros: [9, 10, 11, 12, 13, 14, 15] },
+  { id: "pilares", nombre: "Pilares", numeros: [1, 3] },
+  { id: "hooker", nombre: "Hooker", numeros: [2] },
+  { id: "segunda", nombre: "2ª línea", numeros: [4, 5] },
+  { id: "tercera", nombre: "3ª línea", numeros: [6, 7, 8] },
+  { id: "medio", nombre: "Medio scrum", numeros: [9] },
+  { id: "apertura", nombre: "Apertura", numeros: [10] },
+  { id: "centros", nombre: "Centros", numeros: [12, 13] },
+  { id: "back3", nombre: "Back 3", numeros: [11, 14, 15] },
+];
+
+export function enGrupoPuesto(j: { puestoNumero: number | null; puestoNombre: string }, grupo: GrupoPuesto | ""): boolean {
+  if (!grupo) return true;
+  if (j.puestoNumero !== null) return GRUPOS_PUESTO.find((g) => g.id === grupo)!.numeros.includes(j.puestoNumero);
+  return /primera l[ií]nea/i.test(j.puestoNombre ?? "") && ["forwards", "pilares", "hooker"].includes(grupo);
+}

@@ -29,12 +29,15 @@ import {
   veTests,
   conUnidad,
   cumpleEstandar,
+  enGrupoPuesto,
   formatoValor,
+  GRUPOS_PUESTO,
   leerValor,
   mejora,
   MESES_AL_DIA,
   resumenTest,
   TESTS,
+  type GrupoPuesto,
   type TestId,
 } from "@/lib/tests";
 import { esStaff, type Jugador } from "@/lib/types";
@@ -102,6 +105,7 @@ export default function TestsPage() {
 
   const [division, setDivision] = useState("");
   const [testId, setTestId] = useState<TestId>("bronco");
+  const [puesto, setPuesto] = useState<GrupoPuesto | "">("");
   const [datos, setDatos] = useState<Datos | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [planilla, setPlanilla] = useState<Jornada | "nueva" | null>(null);
@@ -137,15 +141,17 @@ export default function TestsPage() {
   }, [puedeVer, cargar]);
 
   const hoy = fechaLocal();
+  // Filtro por puesto: afecta la tabla y las tarjetas (no la planilla de carga)
+  const jugadores = useMemo(() => (datos?.jugadores ?? []).filter((j) => enGrupoPuesto(j, puesto)), [datos, puesto]);
   const filas = useMemo(
     () =>
-      (datos?.jugadores ?? [])
+      jugadores
         .map((j) => ({ j, r: resumenTest(test, datos?.resultados[j.id]?.[test.id]) }))
         .sort((a, b) => {
           if (!a.r || !b.r) return a.r ? -1 : b.r ? 1 : 0;
           return test.mejor === "menos" ? a.r.ultimo.valor - b.r.ultimo.valor : b.r.ultimo.valor - a.r.ultimo.valor;
         }),
-    [datos, test],
+    [jugadores, datos, test],
   );
   const estandar = datos?.estandares[test.id];
   const conTest = filas.filter((f) => f.r && alDia(f.r.ultimo.fecha, hoy));
@@ -200,6 +206,19 @@ export default function TestsPage() {
                 </Opcion>
               ))}
             </div>
+            <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Puesto">
+              {[{ id: "" as const, nombre: "Todos" }, ...GRUPOS_PUESTO].map((g) => (
+                <button
+                  key={g.id || "todos"}
+                  type="button"
+                  onClick={() => setPuesto(g.id)}
+                  aria-pressed={puesto === g.id}
+                  className={`rounded-full border px-3 py-1 text-xs ${puesto === g.id ? "border-acento bg-acento text-fondo" : "border-borde text-suave hover:bg-superficie-alta"}`}
+                >
+                  {g.nombre}
+                </button>
+              ))}
+            </div>
 
             {error ? (
               <p className="mt-6 rounded-xl bg-red-500/15 p-4 text-sm text-red-300">No se pudo cargar ({error}).</p>
@@ -212,10 +231,10 @@ export default function TestsPage() {
                   <div className="rounded-2xl border border-borde bg-superficie p-4">
                     <p className="etiqueta text-tenue">Test al día</p>
                     <p className="titulo mt-1 text-3xl text-texto">
-                      {datos.jugadores.length ? Math.round((conTest.length / datos.jugadores.length) * 100) : 0}%
+                      {jugadores.length ? Math.round((conTest.length / jugadores.length) * 100) : 0}%
                     </p>
                     <p className="text-xs text-suave">
-                      {conTest.length} de {datos.jugadores.length}, últimos {MESES_AL_DIA} meses
+                      {conTest.length} de {jugadores.length}, últimos {MESES_AL_DIA} meses
                     </p>
                   </div>
                   <div className="rounded-2xl border border-borde bg-superficie p-4">
@@ -262,6 +281,13 @@ export default function TestsPage() {
                       </tr>
                     </thead>
                     <tbody>
+                      {filas.length === 0 && (
+                        <tr>
+                          <td colSpan={5} className="py-3 text-suave">
+                            No hay jugadores {puesto ? "con ese puesto " : ""}en {nombreDivision(div)}.
+                          </td>
+                        </tr>
+                      )}
                       {filas.map(({ j, r }) => {
                         const m = r ? mejora(test, r) : null;
                         const cumple = r ? cumpleEstandar(test, r.ultimo.valor, estandar) : null;
