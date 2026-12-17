@@ -10,7 +10,6 @@ import { Tablero } from "@/components/inicio/Tablero";
 import { PanelLesiones } from "@/components/lesiones/PanelLesiones";
 import { PanelTests } from "@/components/tests/PanelTests";
 import { PanelGimnasio } from "@/components/gimnasio/PanelGimnasio";
-import { PanelMediciones } from "@/components/mediciones/PanelMediciones";
 import { BarraApp } from "@/components/navegacion/BarraApp";
 import { PanelNutricion } from "@/components/nutricion/PanelNutricion";
 import { DIVISIONES } from "@/lib/estructura";
@@ -140,8 +139,6 @@ export default function Inicio() {
                 <PanelTests divisiones={DIVISIONES.map((d) => d.id)} />
                 <h2 className="etiqueta mt-8 text-tenue">Gimnasio</h2>
                 <PanelGimnasio divisiones={DIVISIONES.map((d) => d.id)} />
-                <h2 className="etiqueta mt-8 text-tenue">Peso y altura</h2>
-                <PanelMediciones divisiones={DIVISIONES.map((d) => d.id)} />
               </>
             ) : (
               <>
@@ -151,8 +148,6 @@ export default function Inicio() {
                 <PanelTests divisiones={DIVISIONES.map((d) => d.id)} />
                 <h2 className="etiqueta mt-8 text-tenue">Gimnasio</h2>
                 <PanelGimnasio divisiones={DIVISIONES.map((d) => d.id)} />
-                <h2 className="etiqueta mt-8 text-tenue">Peso y altura</h2>
-                <PanelMediciones divisiones={DIVISIONES.map((d) => d.id)} />
               </>
             )}
           </>

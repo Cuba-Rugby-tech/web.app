@@ -290,22 +290,25 @@ function Controles({
   const [peso, setPeso] = useState("");
   const [adiposa, setAdiposa] = useState("");
   const [muscular, setMuscular] = useState("");
+  const [estatura, setEstatura] = useState("");
   const [campo, setCampo] = useState<CampoGrafico>("pesoKg");
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const ord = [...ordenarControles(controles)].reverse();
 
   async function guardar() {
-    const c = { pesoKg: leerDecimal(peso), adiposaG: leerEntero(adiposa), muscularG: leerEntero(muscular), origen: "consultorio" as const };
-    if ((adiposa.trim() && c.adiposaG === null) || (muscular.trim() && c.muscularG === null)) return setError("Revisá los números.");
+    const cm = leerEntero(estatura);
+    const c = { pesoKg: leerDecimal(peso), adiposaG: leerEntero(adiposa), muscularG: leerEntero(muscular), estaturaM: cm === null ? null : cm / 100, origen: "consultorio" as const };
+    if ((adiposa.trim() && c.adiposaG === null) || (muscular.trim() && c.muscularG === null) || (estatura.trim() && cm === null)) return setError("Revisá los números.");
     const e = validarControl(c);
     if (e) return setError(e);
     if (!fecha || fecha > hoy) return setError("Elegí una fecha hasta hoy.");
     setError(null);
     setGuardando(true);
     try {
-      await guardarControl({ jugadorId: jugador.id, fecha, origen: "consultorio", pesoKg: Math.round(c.pesoKg! * 10) / 10, adiposaG: c.adiposaG, muscularG: c.muscularG, divisionId: jugador.divisionActual, uid });
+      await guardarControl({ jugadorId: jugador.id, fecha, origen: "consultorio", pesoKg: Math.round(c.pesoKg! * 10) / 10, adiposaG: c.adiposaG, muscularG: c.muscularG, estaturaM: c.estaturaM, divisionId: jugador.divisionActual, uid });
       setPeso("");
+      setEstatura("");
       setAdiposa("");
       setMuscular("");
       await onCambio();
@@ -332,6 +335,9 @@ function Controles({
         </Campo>
         <Campo etiqueta="Peso (kg)">
           <input inputMode="decimal" value={peso} onChange={(e) => setPeso(e.target.value)} className={`${campoCls} w-24`} />
+        </Campo>
+        <Campo etiqueta="Estatura (cm)">
+          <input inputMode="numeric" value={estatura} onChange={(e) => setEstatura(e.target.value)} placeholder="opcional" className={`${campoCls} w-24`} />
         </Campo>
         <Campo etiqueta="Masa adiposa (g)">
           <input inputMode="numeric" value={adiposa} onChange={(e) => setAdiposa(e.target.value)} className={`${campoCls} w-28`} />
@@ -366,6 +372,7 @@ function Controles({
                 <th className="pr-3 font-semibold">Peso</th>
                 <th className="pr-3 font-semibold">Δ anterior</th>
                 <th className="pr-3 font-semibold">Δ inicio</th>
+                <th className="pr-3 font-semibold">Estatura</th>
                 <th className="pr-3 font-semibold">M. adiposa</th>
                 <th className="pr-3 font-semibold">Δ anterior</th>
                 <th className="pr-3 font-semibold">M. muscular</th>
@@ -381,6 +388,7 @@ function Controles({
                   <td className="pr-3 font-semibold text-texto">{fmt1(c.pesoKg)} kg</td>
                   <td className="pr-3">{delta(c, "pesoKg", "anterior")}</td>
                   <td className="pr-3">{delta(c, "pesoKg", "inicio")}</td>
+                  <td className="pr-3 text-suave">{c.estaturaM != null ? `${Math.round(c.estaturaM * 100)} cm` : "—"}</td>
                   <td className="pr-3 text-suave">{c.adiposaG != null ? `${fmt0(c.adiposaG)} g` : "—"}</td>
                   <td className="pr-3">{c.adiposaG != null ? delta(c, "adiposaG", "anterior") : null}</td>
                   <td className="pr-3 text-suave">{c.muscularG != null ? `${fmt0(c.muscularG)} g` : "—"}</td>

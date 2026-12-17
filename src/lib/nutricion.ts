@@ -165,6 +165,7 @@ export interface ControlAntropometrico {
   pesoKg: number;
   adiposaG: number | null;
   muscularG: number | null;
+  estaturaM: number | null; // opcional (absorbe "Peso y altura", 12/2026)
   divisionId: string; // división del jugador en ese momento (para la línea de tiempo por división)
   temporada: number;
 }
@@ -172,9 +173,10 @@ export interface ControlAntropometrico {
 // id: consultorio = fecha; casa = "casa-" + fecha (uno por día de cada origen)
 export const idControl = (origen: OrigenControl, fecha: string) => (origen === "casa" ? `casa-${fecha}` : fecha);
 
-export function validarControl(c: { pesoKg: number | null; adiposaG: number | null; muscularG: number | null; origen: OrigenControl }): string | null {
+export function validarControl(c: { pesoKg: number | null; adiposaG: number | null; muscularG: number | null; estaturaM?: number | null; origen: OrigenControl }): string | null {
   if (c.pesoKg === null || !(c.pesoKg >= 30 && c.pesoKg <= 200)) return "Peso: de 30 a 200 kg.";
-  if (c.origen === "casa") return c.adiposaG === null && c.muscularG === null ? null : "Desde casa solo se carga el peso.";
+  if (c.estaturaM != null && !(c.estaturaM >= 1.2 && c.estaturaM <= 2.3)) return "Estatura: de 120 a 230 cm.";
+  if (c.origen === "casa") return c.adiposaG === null && c.muscularG === null ? null : "Desde casa solo se cargan el peso y la estatura.";
   if (c.adiposaG !== null && !(Number.isInteger(c.adiposaG) && c.adiposaG >= 1000 && c.adiposaG <= 80000)) return "Masa adiposa: de 1.000 a 80.000 g.";
   if (c.muscularG !== null && !(Number.isInteger(c.muscularG) && c.muscularG >= 5000 && c.muscularG <= 100000)) return "Masa muscular: de 5.000 a 100.000 g.";
   return null;
@@ -197,7 +199,7 @@ export function variaciones(cs: ControlAntropometrico[], c: ControlAntropometric
   return { anterior: ant === null ? null : r(v - ant), inicio: ini === null ? null : r(v - ini) };
 }
 
-export function ultimoCon(cs: ControlAntropometrico[], campo: Campo, origen?: OrigenControl) {
+export function ultimoCon(cs: ControlAntropometrico[], campo: Campo | "estaturaM", origen?: OrigenControl) {
   return [...ordenarControles(cs)].reverse().find((c) => c[campo] != null && (!origen || c.origen === origen)) ?? null;
 }
 

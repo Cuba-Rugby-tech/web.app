@@ -19,7 +19,7 @@ import {
 import { guardarApto } from "@/components/disponibilidad/datos";
 import { borrarIndividual, guardarDuracion, guardarIndividual, guardarRegistro, leerIndividuales, recalcularSemana } from "@/components/gimnasio/datos";
 import { borrarLesion, registrarLesion } from "@/components/lesiones/datos";
-import { borrarMedicion, guardarMedicion } from "@/components/mediciones/datos";
+import { borrarControl, guardarControl } from "@/components/nutricion/datos";
 import { borrarPartido, guardarPartido, leerPartidos } from "@/components/partidos/datos";
 import { abrirSesion, guardarCambios, type Sesion } from "@/components/presentismo/datos";
 import { borrarJornada, guardarJornada, leerTestsJugador, type Jornada } from "@/components/tests/datos";
@@ -86,12 +86,22 @@ export async function cargarDemo(uid: string, progreso: Progreso) {
   await guardarApto("DEMO0001", sumarDias(hoy, 240), uid);
   await guardarApto("DEMO0002", sumarDias(hoy, 10), uid);
 
-  // 3. Peso y altura: los últimos 4 meses
+  // 3. Peso y altura: un control de Nutrición por mes, los últimos 4 meses
   progreso("Peso y altura");
   const mes = hoy.slice(0, 7);
   for (const j of JUGADORES_DEMO)
     for (let i = 0; i < 4; i++)
-      await guardarMedicion({ jugadorId: j.id, divisionId: div, mes: sumarMeses(mes, i - 3), pesoKg: j.pesoKg[i], estaturaM: j.estaturaM, uid });
+      await guardarControl({
+        jugadorId: j.id,
+        fecha: `${sumarMeses(mes, i - 3)}-01`,
+        origen: "consultorio",
+        pesoKg: j.pesoKg[i],
+        adiposaG: null,
+        muscularG: null,
+        estaturaM: j.estaturaM,
+        divisionId: div,
+        uid,
+      });
 
   // 4. Lesiones (con notas médicas)
   progreso("Lesiones");
@@ -198,10 +208,10 @@ export async function borrarDemo(uid: string, progreso: Progreso) {
 
   progreso("Peso y altura");
   for (const jid of IDS_DEMO) {
+    const cs = await getDocs(collection(db, "jugadores", jid, "antropometria"));
+    for (const d of cs.docs) await borrarControl(jid, d.id);
     const s = await getDocs(collection(db, "jugadores", jid, "mediciones"));
-    for (const d of s.docs)
-      if (/^\d{4}-\d{2}$/.test(d.id)) await borrarMedicion({ jugadorId: jid, divisionId: div, mes: d.id });
-      else await deleteDoc(d.ref);
+    for (const d of s.docs) await deleteDoc(d.ref);
   }
 
   progreso("Jugadores");
