@@ -36,7 +36,7 @@ Contexto de marca para el diseño de la app. Fuente: [Wikipedia](https://es.wiki
 - Uso en código: `/brand/cuba-escudo.png` (por ejemplo con `next/image`).
 - Descripción: escudo blanco con borde negro, cruz formada por una franja vertical azul y una horizontal negra, y las letras **C U B A** en los cuatro cuarteles.
 - No deformar, recolorear ni recortar. Para tamaños grandes conviene conseguir una versión vectorial (SVG) del club.
-- En la app solo va en la Portada (junto al logo R-360) y en el cartel QR impreso.
+- En la app va en la Portada (junto al logo R-360), en el cartel QR impreso y en los partidos, junto al escudo del rival (lista, panel, Día de partido y link de familias; decisión 12/2026).
 
 ## Colores
 

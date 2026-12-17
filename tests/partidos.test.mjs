@@ -139,3 +139,17 @@ describe("título del partido", async () => {
     assert.equal(tituloPartido({ condicion: "visitante", rival: "SIC" }), "SIC vs. CUBA");
   });
 });
+
+describe("ubicación en Google Maps", async () => {
+  const { esLinkMapa, validarPartido } = await import("../src/lib/partidos.ts");
+  test("acepta links de Maps y rechaza otros", () => {
+    assert.ok(esLinkMapa("https://maps.app.goo.gl/AbC123"));
+    assert.ok(esLinkMapa("https://www.google.com/maps/place/Villa+de+Mayo"));
+    assert.ok(esLinkMapa("https://www.google.com.ar/maps/@-34.5,-58.6,15z"));
+    assert.ok(!esLinkMapa("http://maps.app.goo.gl/AbC123"));
+    assert.ok(!esLinkMapa("https://ejemplo.com/maps"));
+    const d = { fecha: "2026-12-20", hora: "08:30", rival: "CASI", condicion: "local", estado: "programado" };
+    assert.equal(validarPartido({ ...d, mapa: "" }), null);
+    assert.match(validarPartido({ ...d, mapa: "https://ejemplo.com" }), /Google Maps/);
+  });
+});

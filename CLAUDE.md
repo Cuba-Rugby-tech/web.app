@@ -29,7 +29,7 @@ Proyecto del departamento de Tecnología de la capitanía de Rugby del CUBA. Equ
 
 ### Marca
 
-La app se llama **R-360** (logo "RUGBY 360 · CUBA"). Identidad, logos, escudo y colores oficiales en `docs/marca.md`; archivos en `public/brand/`. Ícono R-360: `r360-icono.svg`. El escudo del club solo va en la Portada, en el cartel QR y en el ícono de la app en el celular (pelota + escudo chico).
+La app se llama **R-360** (logo "RUGBY 360 · CUBA"). Identidad, logos, escudo y colores oficiales en `docs/marca.md`; archivos en `public/brand/`. Ícono R-360: `r360-icono.svg`. El escudo del club va en la Portada, en el cartel QR, en el ícono de la app en el celular (pelota + escudo chico) y en los partidos, junto al escudo del rival (clubes de la URBA: `src/lib/clubes.ts`).
 
 **Tema visual "R-360 · Negro" (estilo deportivo, colores oficiales: Pantone 300 `#0091FE` + negro + blanco)**, definido en `src/app/globals.css`:
 

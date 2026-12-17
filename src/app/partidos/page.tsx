@@ -12,6 +12,7 @@ import { BarraApp } from "@/components/navegacion/BarraApp";
 import { leerLesionesAbiertas } from "@/components/disponibilidad/datos";
 import { borrarPartido, guardarPartido, leerPartidos } from "@/components/partidos/datos";
 import { FormPartido } from "@/components/partidos/FormPartido";
+import { EscudosPartido } from "@/components/partidos/EscudoRival";
 import { ItemPartido, PastillaResultado } from "@/components/partidos/ItemPartido";
 import { useConfirmar } from "@/components/ui/Confirmacion";
 import { DIVISIONES, nombreDivision, TEMPORADA_ACTUAL } from "@/lib/estructura";
@@ -229,13 +230,26 @@ export default function PartidosPage() {
           <aside className="relative h-full w-full max-w-2xl overflow-y-auto bg-panel px-6 pt-6 shadow-xl">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 className="titulo text-2xl text-texto">{abierto === "nuevo" ? "Nuevo partido" : tituloPartido(abierto)}</h2>
+                <h2 className="titulo flex items-center gap-3 text-2xl text-texto">
+                  {abierto !== "nuevo" && <EscudosPartido p={abierto} tam={40} />}
+                  {abierto === "nuevo" ? "Nuevo partido" : tituloPartido(abierto)}
+                </h2>
                 <p className="text-sm text-acento">{nombreDivision(div)}</p>
                 {abierto !== "nuevo" && (
                   <div className="flex flex-wrap items-start gap-x-3">
                     <Link href={`/partidos/vivo/?id=${abierto.id}`} className="etiqueta corte-angulo mt-3 inline-block bg-acento px-4 py-2 text-fondo hover:bg-acento/90">
                       Día de partido →
                     </Link>
+                    {abierto.mapa && (
+                      <a
+                        href={abierto.mapa}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="etiqueta corte-angulo mt-3 inline-block border border-borde px-4 py-2 text-suave hover:bg-superficie-alta"
+                      >
+                        Cómo llegar 📍
+                      </a>
+                    )}
                     {abierto.estado === "programado" && (
                       <BotonLinkFamilias
                         partido={abierto}

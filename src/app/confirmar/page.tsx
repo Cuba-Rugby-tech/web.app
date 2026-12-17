@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 
 import { leerLink, leerRespuesta, responder } from "@/components/confirmaciones/datos";
+import { EscudosPartido } from "@/components/partidos/EscudoRival";
 import { fechaPartido } from "@/components/partidos/ItemPartido";
 import {
   abierto,
@@ -13,7 +14,7 @@ import {
   type LinkConfirmacion,
   type RespuestaConfirmacion,
 } from "@/lib/confirmaciones";
-import { tituloPartido } from "@/lib/partidos";
+import { esLinkMapa, tituloPartido } from "@/lib/partidos";
 import { normalizarBusqueda } from "@/lib/plantel";
 
 // Confirmación de partido para las familias: entran SIN login con el link que el staff pasó a mano.
@@ -115,7 +116,8 @@ export default function ConfirmarPage() {
       <>
         <section className="mt-6 rounded-2xl border border-borde bg-superficie p-4">
           <p className="etiqueta text-acento">{link.equipo}</p>
-          <p className="titulo mt-1 text-2xl text-texto">
+          <p className="titulo mt-1 flex items-center gap-3 text-2xl text-texto">
+            <EscudosPartido p={p} tam={40} />
             {tituloPartido(p)}
           </p>
           <p className="mt-1 text-sm text-suave">
@@ -123,6 +125,16 @@ export default function ConfirmarPage() {
             {p.lugar ? ` · ${p.lugar}` : ""}
             {p.torneo ? ` · ${p.torneo}` : ""}
           </p>
+          {p.mapa && esLinkMapa(p.mapa) && (
+            <a
+              href={p.mapa}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 inline-block rounded-xl border border-acento px-3 py-1.5 text-sm text-acento hover:bg-acento/10"
+            >
+              Cómo llegar 📍
+            </a>
+          )}
           <p className={`mt-2 text-xs ${estaAbierto ? "text-tenue" : "text-red-300"}`}>
             {estaAbierto
               ? `Podés responder hasta el ${fechaHora(link.cierre)} h.`
@@ -139,7 +151,7 @@ export default function ConfirmarPage() {
               placeholder="Buscar por nombre"
               className="mt-2 w-full rounded-xl border border-borde bg-panel px-3 py-2 text-texto placeholder:text-tenue"
             />
-            <ul className="mt-3 grid grid-cols-2 gap-2">
+            <ul className="mt-3 grid gap-2">
               {lista.map(([id, n]) => (
                 <li key={id}>
                   <button

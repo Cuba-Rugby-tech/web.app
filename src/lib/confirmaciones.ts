@@ -18,8 +18,10 @@ export interface DatosLink {
   fecha: string; // AAAA-MM-DD
   hora: string; // HH:MM
   rival: string;
+  rivalId?: string | null; // club de la URBA (para el escudo)
   condicion: "local" | "visitante";
   lugar: string | null;
+  mapa?: string | null; // link de Google Maps
   torneo: string | null;
 }
 
@@ -50,13 +52,13 @@ export function nombreEnLink(nombre: string, apellido: string): string {
 
 // Lo que el link debería mostrar hoy: datos del partido y chicos activos de TODA la división
 export function esperadoDelLink(
-  p: { fecha: string; hora: string; rival: string; condicion: "local" | "visitante"; lugar?: string | null; torneo?: string | null },
+  p: { fecha: string; hora: string; rival: string; rivalId?: string | null; condicion: "local" | "visitante"; lugar?: string | null; mapa?: string | null; torneo?: string | null },
   jugadores: { id: string; nombre: string; apellido: string }[],
   equipo: string,
 ) {
   return {
     equipo,
-    partido: { fecha: p.fecha, hora: p.hora, rival: p.rival, condicion: p.condicion, lugar: p.lugar ?? null, torneo: p.torneo ?? null },
+    partido: { fecha: p.fecha, hora: p.hora, rival: p.rival, rivalId: p.rivalId ?? null, condicion: p.condicion, lugar: p.lugar ?? null, mapa: p.mapa ?? null, torneo: p.torneo ?? null },
     cierre: cierreDe(p.fecha, p.hora),
     nombres: Object.fromEntries(jugadores.map((j) => [j.id, nombreEnLink(j.nombre, j.apellido)])),
   };
