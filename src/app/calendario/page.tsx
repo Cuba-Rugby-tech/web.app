@@ -58,11 +58,11 @@ export default function CalendarioPage() {
     if (!div) return;
     setPartidos(null);
     try {
-      setPartidos(await leerPartidos([div]));
+      setPartidos(await leerPartidos([div], mes.anio)); // la temporada es el año calendario del mes que se mira
     } catch (e) {
       setError((e as Error).message);
     }
-  }, [div]);
+  }, [div, mes.anio]);
 
   useEffect(() => {
     if (puede) cargarPartidos();
@@ -352,7 +352,7 @@ function PanelDia({
           return (
             <Link
               key={p.id}
-              href={`/partidos/?division=${p.divisionId}&partido=${p.id}`}
+              href={`/partidos/?division=${p.divisionId}&partido=${p.id}&temporada=${p.temporada}`}
               className="mt-2 flex items-center justify-between rounded-xl px-1 text-sm text-acento hover:underline"
             >
               Ver {tituloPartido(p)} →{r && <PastillaResultado r={r} />}
