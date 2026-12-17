@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 
 import { leerLink, leerRespuesta, responder } from "@/components/confirmaciones/datos";
-import { EscudoRival } from "@/components/partidos/EscudoRival";
+import { EscudosPartido } from "@/components/partidos/EscudoRival";
 import { fechaPartido } from "@/components/partidos/ItemPartido";
 import {
   abierto,
@@ -117,7 +117,7 @@ export default function ConfirmarPage() {
         <section className="mt-6 rounded-2xl border border-borde bg-superficie p-4">
           <p className="etiqueta text-acento">{link.equipo}</p>
           <p className="titulo mt-1 flex items-center gap-3 text-2xl text-texto">
-            <EscudoRival p={p} tam={40} />
+            <EscudosPartido p={p} tam={40} />
             {tituloPartido(p)}
           </p>
           <p className="mt-1 text-sm text-suave">

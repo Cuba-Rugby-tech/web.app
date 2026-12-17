@@ -25,7 +25,7 @@ import {
 } from "@/components/partidos/datos";
 import { PanelConfirmaciones } from "@/components/confirmaciones/PanelConfirmaciones";
 import { EnVivo } from "@/components/partidos/EnVivo";
-import { EscudoRival } from "@/components/partidos/EscudoRival";
+import { EscudosPartido } from "@/components/partidos/EscudoRival";
 import { fechaPartido } from "@/components/partidos/ItemPartido";
 import {
   disponibilidadDe,
@@ -269,7 +269,7 @@ export default function DiaDePartidoPage() {
         ) : (
           <>
             <h1 className="titulo mt-2 flex items-center gap-3 text-3xl text-texto">
-              <EscudoRival p={partido} tam={44} />
+              <EscudosPartido p={partido} tam={44} />
               {tituloPartido(partido)}
             </h1>
             <p className="etiqueta mt-1 text-acento">

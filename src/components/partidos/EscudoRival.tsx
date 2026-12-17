@@ -18,3 +18,23 @@ export function EscudoRival({ p, tam = 32 }: { p: { rivalId?: string | null; riv
     </span>
   );
 }
+
+// Escudos de los dos clubes, en el orden del título (el local primero): "CUBA vs. CASI" / "CASI vs. CUBA"
+export function EscudosPartido({
+  p,
+  tam = 32,
+}: {
+  p: { rivalId?: string | null; rival: string; condicion: "local" | "visitante" };
+  tam?: number;
+}) {
+  const cuba = (
+    <img src="/brand/cuba-escudo.png" alt="Escudo del CUBA" width={tam} height={tam} className="shrink-0 object-contain" style={{ width: tam, height: tam }} />
+  );
+  const rival = <EscudoRival p={p} tam={tam} />;
+  return (
+    <span className="flex shrink-0 items-center gap-1">
+      {p.condicion === "local" ? cuba : rival}
+      {p.condicion === "local" ? rival : cuba}
+    </span>
+  );
+}

@@ -1,4 +1,4 @@
-import { EscudoRival } from "@/components/partidos/EscudoRival";
+import { EscudosPartido } from "@/components/partidos/EscudoRival";
 import { resultado, tituloPartido, type Partido, type Resultado } from "@/lib/partidos";
 
 // Fila de un partido (fixture o resultado) y pastilla G/E/P.
@@ -23,7 +23,7 @@ export function ItemPartido({ p, equipo, onClick }: { p: Partido; equipo?: strin
   const contenido = (
     <>
       <span className="flex min-w-0 items-center gap-3">
-        <EscudoRival p={p} />
+        <EscudosPartido p={p} tam={28} />
         <span className="min-w-0">
           <span className="block truncate text-texto">{tituloPartido(p)}</span>
           <span className="block truncate text-xs text-tenue">
