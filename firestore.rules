@@ -970,6 +970,21 @@ service cloud.firestore {
         && r.en == request.time;
     }
 
+    // KPIs de confirmación (infantiles), totales precalculados al cerrar la asistencia de cada partido:
+    // confirmacionesMes/{division}_{AAAA-MM}; partidos = { partidoId: { total, si, no, duda, sinRespuesta,
+    // vinieron, bajas, sinConfirmar } }. Sin nombres ni documentos.
+    match /confirmacionesMes/{mesId} {
+      allow read: if resource == null || veTodo() || esStaffDe(resource.data.divisionId) || esATDe(resource.data.divisionId);
+      allow create, update: if tomaLista(request.resource.data.divisionId)
+        && request.resource.data.keys().hasOnly(['divisionId', 'temporada', 'mes', 'partidos', 'actualizado'])
+        && divisionValida(request.resource.data.divisionId)
+        && request.resource.data.temporada == temporadaActual()
+        && request.resource.data.mes is string && request.resource.data.mes.matches('^[0-9]{4}-[0-9]{2}$')
+        && mesId == request.resource.data.divisionId + '_' + request.resource.data.mes
+        && request.resource.data.partidos is map && request.resource.data.partidos.size() <= 60
+        && (resource == null || resource.data.divisionId == request.resource.data.divisionId);
+    }
+
     match /confirmaciones/{token} {
       allow get: if token.size() >= 24;
       allow list: if veTodo() || esStaffDe(resource.data.divisionId) || esATDe(resource.data.divisionId);
@@ -988,6 +1003,11 @@ service cloud.firestore {
         allow create, update: if docId == 'mapa' && tomaLista(linkDe(token).divisionId)
           && request.resource.data.keys().hasOnly(['jugadores'])
           && request.resource.data.jugadores is map && request.resource.data.jugadores.size() <= 300;
+        // Quién vino (infantiles): jugadorId → se presentó. Lo marca el staff el día del partido.
+        allow create, update: if docId == 'asistencia' && tomaLista(linkDe(token).divisionId)
+          && request.resource.data.keys().hasOnly(['vinieron', 'cerrada', 'actualizado'])
+          && request.resource.data.vinieron is map && request.resource.data.vinieron.size() <= 300
+          && request.resource.data.cerrada is bool;
       }
 
       match /respuestas/{alias} {

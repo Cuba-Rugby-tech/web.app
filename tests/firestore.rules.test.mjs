@@ -1691,6 +1691,30 @@ describe("confirmación de partido (familias sin login)", () => {
     await assertFails(setDoc(doc(db(STAFF), "confirmaciones", TOKEN, "privado", "otro"), { jugadores: {} }));
   });
 
+  test("quién vino: solo el staff lo marca y lo lee", async () => {
+    await sembrar();
+    const a = (u) => doc(u, "confirmaciones", TOKEN, "privado", "asistencia");
+    await assertSucceeds(setDoc(a(db(STAFF)), { vinieron: { "11111111": true }, cerrada: false, actualizado: serverTimestamp() }));
+    await assertSucceeds(getDoc(a(db(AT))));
+    await assertFails(setDoc(a(db(AT)), { vinieron: {}, cerrada: true }));
+    await assertFails(getDoc(a(anon())));
+    await assertFails(setDoc(a(anon()), { vinieron: {}, cerrada: true }));
+    await assertFails(setDoc(a(db(STAFF)), { vinieron: {}, cerrada: "si" }));
+  });
+
+  test("KPIs por mes: los escribe el staff de la división; los leen staff, AT y Capitanía", async () => {
+    const r = { total: 2, si: 1, no: 1, duda: 0, sinRespuesta: 0, vinieron: 1, bajas: 0, sinConfirmar: 0 };
+    const k = { divisionId: "plantel", temporada: "2026", mes: "2026-12", partidos: { p1: r }, actualizado: serverTimestamp() };
+    await assertSucceeds(setDoc(doc(db(STAFF), "confirmacionesMes", "plantel_2026-12"), k));
+    await assertFails(setDoc(doc(db(STAFF), "confirmacionesMes", "m19_2026-12"), { ...k, divisionId: "m19" }));
+    await assertFails(setDoc(doc(db(STAFF), "confirmacionesMes", "plantel_2026-11"), k)); // id no coincide
+    await assertFails(setDoc(doc(db(AT), "confirmacionesMes", "plantel_2026-12"), k));
+    await assertSucceeds(getDocs(query(collection(db(AT), "confirmacionesMes"), where("divisionId", "==", "plantel"), where("temporada", "==", "2026"))));
+    await assertSucceeds(getDoc(doc(db(COORD), "confirmacionesMes", "plantel_2026-12")));
+    await assertFails(getDoc(doc(db(JUG), "confirmacionesMes", "plantel_2026-12")));
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), "confirmacionesMes", "plantel_2026-12")));
+  });
+
   test("el staff actualiza el partido, la lista y el cierre, pero no la división", async () => {
     await sembrar();
     const ref = doc(db(STAFF), "confirmaciones", TOKEN);

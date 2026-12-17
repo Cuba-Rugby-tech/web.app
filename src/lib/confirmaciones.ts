@@ -149,3 +149,63 @@ export function linkDesactualizado(
     actual.cierre.getTime() !== esperado.cierre.getTime()
   );
 }
+
+// ---------- Quién vino y KPIs (solo infantiles) ----------
+
+// La columna "¿Vino?" solo aparece en las divisiones infantiles (M14 a M6)
+export const esInfantil = (divisionId: string) => /^m([6-9]|1[0-4])$/.test(divisionId);
+
+export interface ResumenConfirmacion {
+  total: number; // chicos de la división en el link
+  si: number;
+  no: number;
+  duda: number;
+  sinRespuesta: number;
+  vinieron: number;
+  bajas: number; // dijeron Sí y no vinieron (baja de último momento)
+  sinConfirmar: number; // vinieron sin haber dicho Sí
+}
+
+export const RESUMEN_VACIO: ResumenConfirmacion = { total: 0, si: 0, no: 0, duda: 0, sinRespuesta: 0, vinieron: 0, bajas: 0, sinConfirmar: 0 };
+
+// Al abrir la asistencia: vienen tildados los que dijeron Sí
+export function asistenciaInicial(estados: Record<string, EstadoConfirmacion | undefined>): Record<string, boolean> {
+  return Object.fromEntries(Object.entries(estados).map(([jid, e]) => [jid, e === "si"]));
+}
+
+// Resumen de un partido. estados: jugadorId → respuesta (undefined = sin respuesta); vino: jugadorId → se presentó
+export function resumenPartido(
+  estados: Record<string, EstadoConfirmacion | undefined>,
+  vino: Record<string, boolean>,
+): ResumenConfirmacion {
+  const r = { ...RESUMEN_VACIO };
+  for (const [jid, e] of Object.entries(estados)) {
+    r.total++;
+    if (e) r[e]++;
+    else r.sinRespuesta++;
+    if (vino[jid]) {
+      r.vinieron++;
+      if (e !== "si") r.sinConfirmar++;
+    } else if (e === "si") r.bajas++;
+  }
+  return r;
+}
+
+export function sumarResumenes(rs: ResumenConfirmacion[]): ResumenConfirmacion {
+  const t = { ...RESUMEN_VACIO };
+  for (const r of rs) for (const k of Object.keys(t) as (keyof ResumenConfirmacion)[]) t[k] += r[k] ?? 0;
+  return t;
+}
+
+const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : null);
+
+// KPIs: % confirmados (Sí / total), % respuesta (respondieron / total), bajas de último momento (sobre los Sí)
+export const kpisConfirmacion = (r: ResumenConfirmacion) => ({
+  confirmados: pct(r.si, r.total),
+  respuesta: pct(r.si + r.no + r.duda, r.total),
+  bajas: r.bajas,
+  pctBajas: pct(r.bajas, r.si),
+});
+
+// Documento de totales precalculados: confirmacionesMes/{division}_{AAAA-MM}
+export const idConfirmacionesMes = (divisionId: string, fecha: string) => `${divisionId}_${fecha.slice(0, 7)}`;

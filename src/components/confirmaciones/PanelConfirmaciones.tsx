@@ -8,21 +8,29 @@ import {
   buscarLink,
   escucharRespuestas,
   generarLink,
+  guardarAsistencia,
+  guardarKpisPartido,
+  leerAsistencia,
   responder,
   sincronizarLink,
   urlDelLink,
+  type Asistencia,
   type LinkDelStaff,
 } from "@/components/confirmaciones/datos";
 import { useConfirmar } from "@/components/ui/Confirmacion";
 import {
   abierto,
   ESTADOS_CONFIRMACION,
+  esInfantil,
   esperadoDelLink,
+  kpisConfirmacion,
   linkDesactualizado,
   resumenConfirmaciones,
+  resumenPartido,
   type EstadoConfirmacion,
   type RespuestaConfirmacion,
 } from "@/lib/confirmaciones";
+import { fechaLocal } from "@/lib/presentismo";
 import type { Partido } from "@/lib/partidos";
 import type { Jugador } from "@/lib/types";
 
@@ -51,6 +59,9 @@ export function PanelConfirmaciones({
   const [aviso, setAviso] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const confirmar = useConfirmar();
+  // Quién vino: solo infantiles, desde el día del partido
+  const conAsistencia = esInfantil(partido.divisionId) && partido.fecha <= fechaLocal();
+  const [asistencia, setAsistencia] = useState<Asistencia | null | undefined>(undefined);
 
   // Lo que el link debería mostrar hoy (datos del partido y chicos activos de la división)
   const esperado = useMemo(() => esperadoDelLink(partido, jugadores, equipo), [partido, jugadores, equipo]);
@@ -79,7 +90,47 @@ export function PanelConfirmaciones({
     return escucharRespuestas(token, setRespuestas, (e) => setError(e.message));
   }, [token]);
 
+  useEffect(() => {
+    if (!token || !conAsistencia) return;
+    leerAsistencia(token)
+      .then(setAsistencia)
+      .catch((e) => setError(e.message));
+  }, [token, conAsistencia]);
+
   const url = token && typeof window !== "undefined" ? urlDelLink(token) : "";
+
+  // jugadorId → respuesta, y quién vino (si nadie marcó todavía: los que dijeron Sí)
+  const estadosPorJugador = (): Record<string, EstadoConfirmacion | undefined> =>
+    actual ? Object.fromEntries(Object.keys(actual.link.chicos).map((a) => [actual.mapa[a] ?? a, respuestas[a]?.estado])) : {};
+  const vinoDe = (jid: string, estado: EstadoConfirmacion | undefined) => asistencia?.vinieron[jid] ?? estado === "si";
+  const vinieronAhora = () => {
+    const est = estadosPorJugador();
+    return Object.fromEntries(Object.entries(est).map(([jid, e]) => [jid, vinoDe(jid, e)]));
+  };
+
+  async function alternarVino(jid: string) {
+    if (!token) return;
+    const vinieron = vinieronAhora();
+    const nueva = { vinieron: { ...vinieron, [jid]: !vinieron[jid] }, cerrada: false }; // un cambio reabre la asistencia
+    setAsistencia(nueva);
+    try {
+      await guardarAsistencia(token, nueva);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  async function cerrarAsistencia() {
+    if (!token) return;
+    const vinieron = vinieronAhora();
+    try {
+      await guardarKpisPartido(partido.divisionId, partido.fecha, partido.id, resumenPartido(estadosPorJugador(), vinieron));
+      await guardarAsistencia(token, { vinieron, cerrada: true });
+      setAsistencia({ vinieron, cerrada: true });
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
 
   async function generar() {
     setOcupado(true);
@@ -216,6 +267,26 @@ export function PanelConfirmaciones({
         ))}
       </section>
 
+      {conAsistencia && asistencia !== undefined && (() => {
+        const rp = resumenPartido(estadosPorJugador(), vinieronAhora());
+        const k = kpisConfirmacion(rp);
+        return (
+          <section className="mt-4 rounded-2xl border border-borde bg-superficie p-4 text-sm">
+            <p className="etiqueta text-acento">¿Quién vino?</p>
+            <p className="mt-2 text-texto">
+              <b>{rp.vinieron}</b> vinieron · <b>{rp.bajas}</b> bajas de último momento
+              {k.pctBajas !== null ? ` (${k.pctBajas}% de los Sí)` : ""} · <b>{rp.sinConfirmar}</b> vinieron sin confirmar
+            </p>
+            <p className="mt-1 text-xs text-tenue">
+              Vienen tildados los que dijeron Sí: destildá al que faltó y tildá al que vino sin confirmar.
+            </p>
+            <button onClick={cerrarAsistencia} className="mt-3 rounded-xl bg-acento px-3 py-1.5 font-semibold text-fondo">
+              {asistencia?.cerrada ? "Asistencia cerrada ✓ · Actualizar" : "Cerrar asistencia"}
+            </button>
+          </section>
+        );
+      })()}
+
       <ul className="mt-4 divide-y divide-borde rounded-2xl border border-borde bg-superficie text-sm">
         {filas.map(({ id, n, resp }) => (
           <li key={id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
@@ -230,7 +301,18 @@ export function PanelConfirmaciones({
                 </span>
               )}
             </span>
-            <span className="flex gap-1">
+            <span className="flex items-center gap-1">
+              {conAsistencia && asistencia !== undefined && (
+                <label className="mr-2 flex cursor-pointer items-center gap-1 text-xs text-suave">
+                  <input
+                    type="checkbox"
+                    checked={vinoDe(actual.mapa[id] ?? id, resp?.estado)}
+                    onChange={() => alternarVino(actual.mapa[id] ?? id)}
+                    className="h-4 w-4 accent-[var(--color-acento)]"
+                  />
+                  Vino
+                </label>
+              )}
               {(["si", "duda", "no"] as const).map((e) => (
                 <button
                   key={e}

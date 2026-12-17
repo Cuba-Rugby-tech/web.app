@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useAuth } from "@/components/auth/AuthProvider";
 import { BotonLinkFamilias } from "@/components/confirmaciones/BotonLinkFamilias";
+import { KpisConfirmacion } from "@/components/confirmaciones/KpisConfirmacion";
 import { useEquipos } from "@/components/equipos/useEquipos";
 import { Opcion } from "@/components/lesiones/FormLesion";
 import { BarraApp } from "@/components/navegacion/BarraApp";
@@ -15,6 +16,7 @@ import { FormPartido } from "@/components/partidos/FormPartido";
 import { EscudosPartido } from "@/components/partidos/EscudoRival";
 import { ItemPartido, PastillaResultado } from "@/components/partidos/ItemPartido";
 import { useConfirmar } from "@/components/ui/Confirmacion";
+import { esInfantil } from "@/lib/confirmaciones";
 import { DIVISIONES, nombreDivision, TEMPORADA_ACTUAL } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { disponibilidadDe, type EstadoDisponibilidad } from "@/lib/disponibilidad";
@@ -192,6 +194,8 @@ export default function PartidosPage() {
                     ))}
                   </div>
                 )}
+
+                {esInfantil(div) && <KpisConfirmacion divisionId={div} />}
 
                 <h2 className="etiqueta mt-8 text-tenue">Próximos</h2>
                 {proximos.length === 0 ? (
