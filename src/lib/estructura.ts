@@ -14,12 +14,14 @@ export const DIVISIONES = [
   { id: "m17", nombre: "M17", orden: 4 },
   { id: "m16", nombre: "M16", orden: 5 },
   { id: "m15", nombre: "M15", orden: 6 },
+  ...[14, 13, 12, 11, 10, 9, 8, 7, 6].map((n, i) => ({ id: `m${n}`, nombre: `M${n}`, orden: 7 + i })),
 ];
 
 // Ramas: agrupan las divisiones para mostrarlas ordenadas
 export const RAMAS = [
   { id: "plantel", nombre: "Plantel", divisiones: ["plantel", "m22"] },
   { id: "juveniles", nombre: "Juveniles", divisiones: ["m19", "m17", "m16", "m15"] },
+  { id: "infantiles", nombre: "Infantiles", divisiones: ["m14", "m13", "m12", "m11", "m10", "m9", "m8", "m7", "m6"] },
 ];
 
 export const ramaDeDivision = (id: string) => RAMAS.find((r) => r.divisiones.includes(id));
@@ -49,6 +51,8 @@ const CATEGORIA_UAR_A_DIVISION: Record<string, string> = {
   m17: "m17",
   m16: "m16",
   m15: "m15",
+  // Infantiles: cada categoría es su división
+  ...Object.fromEntries([14, 13, 12, 11, 10, 9, 8, 7, 6].map((n) => [`m${n}`, `m${n}`])),
 };
 
 export function divisionDeCategoriaUAR(categoria: string): string | null {

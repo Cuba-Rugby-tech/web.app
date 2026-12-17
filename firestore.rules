@@ -350,7 +350,7 @@ service cloud.firestore {
       allow read: if resource == null || veSalud() || esPF() || esStaffDe(resource.data.divisionId);
       allow create, update: if cargaMediciones(request.resource.data.divisionId)
         && request.resource.data.keys().hasOnly(['divisionId', 'mes', 'jugadores', 'actualizada'])
-        && request.resource.data.divisionId in ['plantel', 'm22', 'm19', 'm17', 'm16', 'm15']
+        && divisionValida(request.resource.data.divisionId)
         && request.resource.data.mes is string && request.resource.data.mes.matches('^[0-9]{4}-[0-9]{2}$')
         && mesId == request.resource.data.divisionId + '_' + request.resource.data.mes
         && request.resource.data.jugadores is map;
@@ -535,8 +535,10 @@ service cloud.firestore {
     // lesión abierta; sin zona, tipo ni comentario). Lo lee el PF, que no ve las lesiones. Lo escriben quienes
     // gestionan lesiones; el jugador solo pone o saca su propio "revisar" al avisar o borrar su aviso.
 
+    // Divisiones del club (igual que DIVISIONES en src/lib/estructura.ts)
     function divisionValida(divisionId) {
-      return divisionId in ['plantel', 'm22', 'm19', 'm17', 'm16', 'm15'];
+      return divisionId in ['plantel', 'm22', 'm19', 'm17', 'm16', 'm15',
+                            'm14', 'm13', 'm12', 'm11', 'm10', 'm9', 'm8', 'm7', 'm6'];
     }
 
     function soloSuAviso(divisionId) {
@@ -584,7 +586,7 @@ service cloud.firestore {
         && d.pesoKg is number && d.pesoKg >= 30 && d.pesoKg <= 200
         && enRango(d.get('adiposaG', null), 1000, 80000)
         && enRango(d.get('muscularG', null), 5000, 100000)
-        && d.divisionId in ['plantel', 'm22', 'm19', 'm17', 'm16', 'm15']
+        && divisionValida(d.divisionId)
         && d.temporada is int && d.fecha.matches('^' + string(d.temporada) + '-.*')
         && d.cargadoPor == request.auth.uid
         && d.creado == request.time;
@@ -760,7 +762,7 @@ service cloud.firestore {
       allow create: if cargaTests()
         && request.resource.data.keys().hasOnly(['divisionId', 'temporada', 'nombre', 'grupo', 'dias', 'ejercicios',
              'actualizada', 'actualizadaPor'])
-        && request.resource.data.divisionId in ['plantel', 'm22', 'm19', 'm17', 'm16', 'm15']
+        && divisionValida(request.resource.data.divisionId)
         && rutinaValida(request.resource.data)
         && request.resource.data.actualizadaPor == request.auth.uid;
       allow update: if cargaTests()
@@ -787,7 +789,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['divisionId', 'fecha', 'semana', 'rutinaId', 'rutinaNombre', 'temporada', 'duracion',
              'registros', 'creada', 'creadaPor', 'actualizada'])
         && semanaValida(request.resource.data)
-        && request.resource.data.divisionId in ['plantel', 'm22', 'm19', 'm17', 'm16', 'm15']
+        && divisionValida(request.resource.data.divisionId)
         && request.resource.data.fecha is string && request.resource.data.fecha.size() == 10
         && request.resource.data.fecha <= hoyArgentina()
         && sesionId == request.resource.data.divisionId + '_' + request.resource.data.fecha + '_' + request.resource.data.rutinaId
@@ -810,7 +812,7 @@ service cloud.firestore {
       allow read: if resource == null || veTests(resource.data.divisionId);
       allow create, update: if cargaTests()
         && request.resource.data.keys().hasOnly(['divisionId', 'lunes', 'jugadores', 'actualizada'])
-        && request.resource.data.divisionId in ['plantel', 'm22', 'm19', 'm17', 'm16', 'm15']
+        && divisionValida(request.resource.data.divisionId)
         && request.resource.data.lunes is string && request.resource.data.lunes.size() == 10
         && semanaId == request.resource.data.divisionId + '_' + request.resource.data.lunes
         && request.resource.data.jugadores is map;
@@ -822,7 +824,7 @@ service cloud.firestore {
       allow read: if veGimnasio() || esJugadorDe(divisionId);
       // Se crea y se edita; no se borra (por defecto vale 2)
       allow create, update: if cargaTests()
-        && divisionId in ['plantel', 'm22', 'm19', 'm17', 'm16', 'm15']
+        && divisionValida(divisionId)
         && request.resource.data.keys().hasOnly(['objetivoSemanal', 'actualizada', 'actualizadaPor'])
         && request.resource.data.objetivoSemanal is int
         && request.resource.data.objetivoSemanal >= 1 && request.resource.data.objetivoSemanal <= 7
@@ -1016,7 +1018,7 @@ service cloud.firestore {
         && (resource == null || resource.data.divisionId == request.resource.data.divisionId)
         && request.resource.data.keys().hasOnly(['divisionId', 'fecha', 'hora', 'mes', 'temporada', 'bloques',
              'actualizado', 'actualizadoPor'])
-        && request.resource.data.divisionId in ['plantel', 'm22', 'm19', 'm17', 'm16', 'm15']
+        && divisionValida(request.resource.data.divisionId)
         && request.resource.data.fecha is string && request.resource.data.fecha.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && request.resource.data.hora is string && request.resource.data.hora.matches('^[0-9]{2}:[0-9]{2}$')
         && planId == request.resource.data.divisionId + '_' + request.resource.data.fecha + '_'

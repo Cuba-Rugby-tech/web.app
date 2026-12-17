@@ -16,10 +16,11 @@ Proyecto del departamento de Tecnología de la capitanía de Rugby del CUBA. Equ
 ## Contexto del proyecto
 
 - **Objetivo:** construir herramientas tecnológicas que generen información valiosa para la toma de decisiones en el rugby del CUBA.
-- **Estructura del club** (`src/lib/estructura.ts`): dos ramas.
+- **Estructura del club** (`src/lib/estructura.ts`): tres ramas.
   - **Plantel:** división *Plantel* (equipos Primera, Intermedia, Pre A–F) y división *M22*.
   - **Juveniles:** divisiones M19, M17, M16, M15.
-  - Cada división tiene **equipos configurables** (`/admin/divisiones/`). La **categoría UAR** (Mayores, M22…) es solo un dato de referencia del jugador: Mayores → Plantel; M22/M21/M20 → M22; M19/M18 → M19; M17/M16/M15 → igual.
+  - **Infantiles:** divisiones M14 a M6 (sin equipos iniciales).
+  - Cada división tiene **equipos configurables** (`/admin/divisiones/`). La **categoría UAR** (Mayores, M22…) es solo un dato de referencia del jugador: Mayores → Plantel; M22/M21/M20 → M22; M19/M18 → M19; M17/M16/M15 y M14…M6 → igual.
   - Nunca usar "Mayores" ni categorías UAR para organizar: usar siempre las divisiones del club.
   - **Vistas** (`VISTAS` / `vistaDe()` en `estructura.ts`): en filtros y tableros, Plantel y M22 se muestran **juntas como "Plantel"**. Es solo visual: presentismo, tests físicos, staff, admin y la ficha siguen por división.
 - **Horizonte:** proyecto a largo plazo; el alcance general aún no está cerrado y se define módulo a módulo.
