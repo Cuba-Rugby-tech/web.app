@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { BotonLinkFamilias } from "@/components/confirmaciones/BotonLinkFamilias";
 import { KpisConfirmacion } from "@/components/confirmaciones/KpisConfirmacion";
+import { PanelConvocatoria } from "@/components/confirmaciones/PanelConvocatoria";
 import { useEquipos } from "@/components/equipos/useEquipos";
 import { Opcion } from "@/components/lesiones/FormLesion";
 import { BarraApp } from "@/components/navegacion/BarraApp";
@@ -14,7 +15,7 @@ import { leerLesionesAbiertas } from "@/components/disponibilidad/datos";
 import { borrarPartido, guardarPartido, leerPartidos } from "@/components/partidos/datos";
 import { FormPartido } from "@/components/partidos/FormPartido";
 import { TituloConEscudos } from "@/components/partidos/EscudoRival";
-import { ItemPartido, PastillaResultado } from "@/components/partidos/ItemPartido";
+import { fechaPartido, ItemPartido, PastillaResultado } from "@/components/partidos/ItemPartido";
 import { useConfirmar } from "@/components/ui/Confirmacion";
 import { esInfantil } from "@/lib/confirmaciones";
 import { DIVISIONES, nombreDivision, TEMPORADA_ACTUAL } from "@/lib/estructura";
@@ -52,6 +53,8 @@ export default function PartidosPage() {
   const [error, setError] = useState<string | null>(null);
   const [abierto, setAbierto] = useState<Partido | "nuevo" | null>(null);
   const [pedido, setPedido] = useState<string | null>(null); // ?partido=ID
+  const [solapa, setSolapa] = useState<"partidos" | "convocatorias">("partidos");
+  const [convocatoria, setConvocatoria] = useState<string | null>(null); // fecha de la convocatoria abierta
   const div = division || misDivisiones[0]?.id || "";
   const equipos = deDivision(div);
   const hoy = fechaLocal();
@@ -62,6 +65,8 @@ export default function PartidosPage() {
     const d = q.get("division");
     if (d) setDivision(d);
     setPedido(q.get("partido"));
+    if (q.get("vista") === "convocatorias") setSolapa("convocatorias");
+    if (q.get("fecha")) setConvocatoria(q.get("fecha"));
   }, []);
 
   const cargar = useCallback(async () => {
@@ -105,6 +110,11 @@ export default function PartidosPage() {
   const claves = equipos.length ? equipos.map((e) => e.id) : [div];
   const resumenes = resumenPorEquipo(equipo ? [equipo] : claves, datos?.partidos ?? [], hoy);
   const nombreClave = (c: string) => nombreEquipo(c) ?? nombreDivision(c);
+  // Convocatorias: una por día con partidos (toda la división citada junta; los suspendidos no cuentan)
+  const delDia = (f: string) => (datos?.partidos ?? []).filter((p) => p.fecha === f && p.estado !== "suspendido");
+  const fechas = [...new Set((datos?.partidos ?? []).filter((p) => p.estado !== "suspendido").map((p) => p.fecha))];
+  const convProximas = fechas.filter((f) => f >= hoy).sort();
+  const convPasadas = fechas.filter((f) => f < hoy).sort().reverse();
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -144,6 +154,7 @@ export default function PartidosPage() {
                     onClick={() => {
                       setDivision(d.id);
                       setEquipo("");
+                      setConvocatoria(null);
                     }}
                   >
                     {d.nombre}
@@ -151,7 +162,18 @@ export default function PartidosPage() {
                 ))}
               </div>
             )}
-            {equipos.length > 1 && (
+            <div className="mt-5 flex gap-1 border-b border-borde">
+              {(["partidos", "convocatorias"] as const).map((t) => (
+                <button
+                  key={t}
+                  onClick={() => setSolapa(t)}
+                  className={`-mb-px border-b-2 px-4 py-2 text-sm ${solapa === t ? "border-acento text-texto" : "border-transparent text-suave hover:text-texto"}`}
+                >
+                  {t === "partidos" ? "Partidos" : "Convocatorias"}
+                </button>
+              ))}
+            </div>
+            {solapa === "partidos" && equipos.length > 1 && (
               <div className="mt-3 flex flex-wrap gap-2">
                 <Opcion activo={!equipo} onClick={() => setEquipo("")}>
                   Todos
@@ -168,6 +190,45 @@ export default function PartidosPage() {
               <p className="mt-6 rounded-xl bg-red-500/15 p-4 text-sm text-red-300">No se pudo cargar ({error}).</p>
             ) : !datos ? (
               <p className="mt-6 text-tenue">Cargando…</p>
+            ) : solapa === "convocatorias" ? (
+              <>
+                {esInfantil(div) && <KpisConfirmacion divisionId={div} />}
+                <p className="mt-6 text-sm text-suave">
+                  Una convocatoria por día: se cita a toda la división a la misma hora, con un solo link para las familias,
+                  aunque jueguen varios equipos.
+                </p>
+                {[
+                  ["Próximas", convProximas, "No hay convocatorias próximas: se arman solas al cargar los partidos."],
+                  ["Pasadas", convPasadas, "Todavía no hay convocatorias pasadas."],
+                ].map(([titulo, lista, vacio]) => (
+                  <div key={titulo as string}>
+                    <h2 className="etiqueta mt-8 text-tenue">{titulo as string}</h2>
+                    {(lista as string[]).length === 0 ? (
+                      <p className="mt-2 text-sm text-suave">{vacio as string}</p>
+                    ) : (
+                      <ul className="mt-2 rounded-2xl border border-borde bg-superficie px-4">
+                        {(lista as string[]).map((f) => {
+                          const ps = delDia(f).sort((a, b) => a.hora.localeCompare(b.hora));
+                          return (
+                            <li key={f} className="border-t border-borde first:border-t-0">
+                              <button onClick={() => setConvocatoria(f)} className="flex w-full items-center justify-between gap-3 py-3 text-left">
+                                <span className="min-w-0">
+                                  <span className="block text-texto">{fechaPartido(f)}</span>
+                                  <span className="block truncate text-xs text-tenue">
+                                    {ps.length} {ps.length === 1 ? "partido" : "partidos"} ·{" "}
+                                    {ps.map((p) => `${nombreEquipo(p.equipoId) ?? nombreDivision(div)} ${p.hora}`).join(" · ")}
+                                  </span>
+                                </span>
+                                <span className="shrink-0 text-sm text-acento">Ver →</span>
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                ))}
+              </>
             ) : (
               <>
                 {/* Resumen por equipo */}
@@ -195,8 +256,6 @@ export default function PartidosPage() {
                   </div>
                 )}
 
-                {esInfantil(div) && <KpisConfirmacion divisionId={div} />}
-
                 <h2 className="etiqueta mt-8 text-tenue">Próximos</h2>
                 {proximos.length === 0 ? (
                   <p className="mt-2 text-sm text-suave">No hay partidos programados.</p>
@@ -204,7 +263,7 @@ export default function PartidosPage() {
                   <ul className="mt-2 rounded-2xl border border-borde bg-superficie px-4">
                     {proximos.map((p) => (
                       <li key={p.id} className="border-t border-borde first:border-t-0">
-                        <ItemPartido p={p} equipo={!equipo && equipos.length ? (nombreEquipo(p.equipoId) ?? "Todos") : undefined} onClick={carga ? () => setAbierto(p) : undefined} />
+                        <ItemPartido p={p} equipo={!equipo && equipos.length ? (nombreEquipo(p.equipoId) ?? "Sin equipo") : undefined} onClick={carga ? () => setAbierto(p) : undefined} />
                       </li>
                     ))}
                   </ul>
@@ -217,7 +276,7 @@ export default function PartidosPage() {
                   <ul className="mt-2 rounded-2xl border border-borde bg-superficie px-4">
                     {pasados.map((p) => (
                       <li key={p.id} className="border-t border-borde first:border-t-0">
-                        <ItemPartido p={p} equipo={!equipo && equipos.length ? (nombreEquipo(p.equipoId) ?? "Todos") : undefined} onClick={carga ? () => setAbierto(p) : undefined} />
+                        <ItemPartido p={p} equipo={!equipo && equipos.length ? (nombreEquipo(p.equipoId) ?? "Sin equipo") : undefined} onClick={carga ? () => setAbierto(p) : undefined} />
                       </li>
                     ))}
                   </ul>
@@ -227,6 +286,37 @@ export default function PartidosPage() {
           </>
         )}
       </main>
+
+      {convocatoria && datos && (
+        <div className="fixed inset-0 z-40 flex justify-end" role="dialog" aria-modal="true" aria-label="Convocatoria">
+          <button aria-label="Cerrar" onClick={() => setConvocatoria(null)} className="absolute inset-0 bg-black/60" />
+          <aside className="relative h-full w-full max-w-2xl overflow-y-auto bg-panel px-6 pb-8 pt-6 shadow-xl">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 className="titulo text-2xl text-texto">Convocatoria · {fechaPartido(convocatoria)}</h2>
+                <p className="text-sm text-acento">{nombreDivision(div)} · toda la división</p>
+              </div>
+              <button onClick={() => setConvocatoria(null)} className="rounded-xl px-2 py-1 text-xl text-tenue hover:bg-superficie-alta" aria-label="Cerrar">
+                ×
+              </button>
+            </div>
+            {carga ? (
+              <PanelConvocatoria
+                key={`${div}_${convocatoria}`}
+                divisionId={div}
+                division={nombreDivision(div)}
+                fecha={convocatoria}
+                partidosDelDia={delDia(convocatoria)}
+                jugadores={datos.jugadores}
+                nombreEquipo={nombreEquipo}
+                uid={uid}
+              />
+            ) : (
+              <p className="mt-4 text-sm text-suave">La convocatoria la gestiona el staff de la división.</p>
+            )}
+          </aside>
+        </div>
+      )}
 
       {abierto && datos && (
         <div className="fixed inset-0 z-40 flex justify-end" role="dialog" aria-modal="true" aria-label="Partido">
@@ -256,11 +346,23 @@ export default function PartidosPage() {
                     {abierto.estado === "programado" && (
                       <BotonLinkFamilias
                         partido={abierto}
+                        partidosDelDia={delDia(abierto.fecha)}
                         jugadores={datos.jugadores}
-                        equipo={nombreEquipo(abierto.equipoId) ?? nombreDivision(div)}
+                        nombreEquipo={nombreEquipo}
+                        division={nombreDivision(div)}
                         uid={uid}
                       />
                     )}
+                    <button
+                      onClick={() => {
+                        setSolapa("convocatorias");
+                        setConvocatoria(abierto.fecha);
+                        setAbierto(null);
+                      }}
+                      className="etiqueta corte-angulo mt-3 inline-block border border-borde px-4 py-2 text-suave hover:bg-superficie-alta"
+                    >
+                      Convocatoria →
+                    </button>
                   </div>
                 )}
               </div>

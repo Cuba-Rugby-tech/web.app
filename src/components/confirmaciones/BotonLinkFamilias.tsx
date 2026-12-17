@@ -7,16 +7,36 @@ import { esperadoDelLink } from "@/lib/confirmaciones";
 import type { Partido } from "@/lib/partidos";
 import type { Jugador } from "@/lib/types";
 
-// Atajo desde la lista de partidos: genera (o actualiza) el link de las familias y lo copia.
-// ⚠️ Regla de oro: la app no envía nada; el staff lo pega a mano.
-export function BotonLinkFamilias({ partido, jugadores, equipo, uid }: { partido: Partido; jugadores: Jugador[]; equipo: string; uid: string }) {
+// Atajo desde el panel del partido: genera (o actualiza) el link de la CONVOCATORIA de ese día (toda la división,
+// todos los partidos del día) y lo copia. ⚠️ Regla de oro: la app no envía nada; el staff lo pega a mano.
+export function BotonLinkFamilias({
+  partido,
+  partidosDelDia,
+  jugadores,
+  nombreEquipo,
+  division,
+  uid,
+}: {
+  partido: Partido;
+  partidosDelDia: Partido[];
+  jugadores: Jugador[];
+  nombreEquipo: (id: string | null | undefined) => string | undefined;
+  division: string;
+  uid: string;
+}) {
   const [estado, setEstado] = useState<"listo" | "ocupado" | "copiado" | "error">("listo");
   const [url, setUrl] = useState<string | null>(null);
 
   async function obtener() {
     setEstado("ocupado");
     try {
-      const { token } = await asegurarLink(partido, esperadoDelLink(partido, jugadores, equipo), uid);
+      const { token } = await asegurarLink(
+        partido.divisionId,
+        partido.fecha,
+        partidosDelDia,
+        esperadoDelLink(partidosDelDia, nombreEquipo, jugadores, division),
+        uid,
+      );
       const u = urlDelLink(token);
       setUrl(u);
       try {

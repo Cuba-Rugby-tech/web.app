@@ -108,25 +108,37 @@ export default function ConfirmarPage() {
   if (token === undefined || (token && link === undefined)) {
     contenido = <p className="mt-6 text-tenue">Cargando…</p>;
   } else if (!token || !link) {
-    contenido = <p className="mt-6 text-suave">El link no es válido. Pedile al staff el link del partido.</p>;
+    contenido = <p className="mt-6 text-suave">El link no es válido. Pedile al staff el link de la convocatoria.</p>;
   } else {
-    const p = link.partido;
+    const c = link.citacion;
     const estaAbierto = abierto(link, new Date());
     contenido = (
       <>
         <section className="mt-6 rounded-2xl border border-borde bg-superficie p-4">
-          <p className="etiqueta text-acento">{link.equipo}</p>
-          <p className="titulo mt-1 text-2xl text-texto">
-            <TituloConEscudos p={p} tam={40} />
+          <p className="etiqueta text-acento">Convocatoria {link.division}</p>
+          <p className="titulo mt-1 text-2xl text-texto">{fechaPartido(c.fecha)}</p>
+          <p className="mt-1 text-texto">
+            Citación: <b>{c.hora} h</b>
+            {c.lugar ? ` · ${c.lugar}` : ""}
           </p>
-          <p className="mt-1 text-sm text-suave">
-            {fechaPartido(p.fecha)} · {p.hora}
-            {p.lugar ? ` · ${p.lugar}` : ""}
-            {p.torneo ? ` · ${p.torneo}` : ""}
-          </p>
-          {p.mapa && esLinkMapa(p.mapa) && (
+          {link.partidos.length > 0 && (
+            <ul className="mt-3 space-y-2 border-t border-borde pt-3 text-sm">
+              {link.partidos.map((p, i) => (
+                <li key={i} className="flex items-center justify-between gap-2">
+                  <span className="min-w-0 text-texto">
+                    <TituloConEscudos p={p} tam={22} cortar />
+                  </span>
+                  <span className="shrink-0 text-xs text-suave">
+                    {p.equipo ? `${p.equipo} · ` : ""}
+                    {p.hora}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {c.mapa && esLinkMapa(c.mapa) && (
             <a
-              href={p.mapa}
+              href={c.mapa}
               target="_blank"
               rel="noopener noreferrer"
               className="mt-3 inline-block rounded-xl border border-acento px-3 py-1.5 text-sm text-acento hover:bg-acento/10"
@@ -187,7 +199,7 @@ export default function ConfirmarPage() {
                   <p className="mt-4 rounded-xl bg-acento/15 p-3 text-sm text-texto">¡Gracias! Quedó registrado.</p>
                 ) : estaAbierto ? (
                   <>
-                    <p className="mt-4 text-sm text-suave">¿Juega este partido?</p>
+                    <p className="mt-4 text-sm text-suave">¿Viene a la convocatoria?</p>
                     <div className="mt-2 grid grid-cols-3 gap-2">
                       {(Object.keys(ESTADOS_CONFIRMACION) as EstadoConfirmacion[]).map((e) => (
                         <button
@@ -229,7 +241,7 @@ export default function ConfirmarPage() {
     <main className="mx-auto flex min-h-screen w-full max-w-md flex-col bg-fondo px-4 py-8">
       <div className="flex items-center gap-3">
         <Image src="/brand/r360-icono.svg" alt="R-360" width={40} height={40} />
-        <h1 className="titulo text-3xl text-texto">Confirmar partido</h1>
+        <h1 className="titulo text-3xl text-texto">Convocatoria</h1>
       </div>
       {contenido}
       {error && <p className="mt-3 rounded-xl bg-red-500/15 p-3 text-sm text-red-300">{error}</p>}

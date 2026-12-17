@@ -18,7 +18,7 @@ Qué puede ver y cargar cada perfil en R-360, funcionalidad por funcionalidad. E
 
 Plantel y M22 se muestran juntas como "Plantel" en filtros y tableros; los permisos siguen siendo por división.
 
-**Familias (sin login, autorizado 12/2026):** cualquiera con el link de confirmación de un partido (`/confirmar/?t=…`, lo pasa el staff a mano) ve los datos del partido y la lista de chicos activos de toda la división (nombre y apellido completos) y responde Sí / No / En duda por un chico hasta 24 h antes. No ve el DNI ni ningún otro dato de la app. La pantalla muestra solo la respuesta del chico elegido (con el link, técnicamente se pueden leer las de los demás chicos de ese partido).
+**Familias (sin login, autorizado 12/2026):** cualquiera con el link de una convocatoria (división + día; `/confirmar/?t=…`, lo pasa el staff a mano) ve la citación, los partidos del día y la lista de chicos activos de toda la división (nombre y apellido completos) y responde Sí / No / En duda por un chico hasta 24 h antes. No ve el DNI ni ningún otro dato de la app. La pantalla muestra solo la respuesta del chico elegido (con el link, técnicamente se pueden leer las de los demás chicos de ese partido).
 
 ## 1. General
 
@@ -100,8 +100,8 @@ En el menú la sección se llama **Nutrición** (ya no hay "Composición corpora
 | Partidos: fixture y resultados | — | Su div.: carga | Su div.: carga | Su div.: ve | — | — | Carga | Carga |  |
 | Partidos: planilla (formación precargada, tries, tarjetas) | — | Su div.: carga | Su div.: carga | — | — | — | Carga | Carga |  |
 | Día de partido: convocatoria y en vivo (reloj, eventos, minutos) | — | Su div.: carga | Su div.: carga | — | — | — | Carga | Carga |  |
-| Confirmación de partido por las familias (pestaña Familias: generar el link, ver y corregir respuestas, cerrar el link) | — | Su div.: carga | Su div.: carga | Su div.: ve | — | — | Carga | Carga |  |
-| Quién vino y KPIs de confirmación (infantiles: columna "¿Vino?", cerrar asistencia, KPIs en Partidos) | — | Su div.: carga | Su div.: carga | Su div.: ve | — | — | Carga | Carga |  |
+| Convocatorias y confirmación de las familias (Partidos → Convocatorias: citación, generar el link, ver y corregir respuestas, cerrar el link) | — | Su div.: carga | Su div.: carga | Su div.: ve | — | — | Carga | Carga |  |
+| Quién vino y KPIs de confirmación (infantiles: columna "¿Vino?", cerrar asistencia, KPIs en Partidos → Convocatorias, por convocatoria) | — | Su div.: carga | Su div.: carga | Su div.: ve | — | — | Carga | Carga |  |
 | Partidos y minutos jugados en la ficha | — | Su div. | Su div. | Su div. | — | — | Ve | Ve |  |
 | GPS | — | Pronto | Pronto | — | — | — | Pronto | Pronto |  |
 

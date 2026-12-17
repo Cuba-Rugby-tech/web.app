@@ -29,7 +29,7 @@ export function KpisConfirmacion({ divisionId }: { divisionId: string }) {
   if (deTemporada.length === 0)
     return (
       <p className="mt-6 text-sm text-tenue">
-        Confirmación de familias: todavía no hay partidos con la asistencia cerrada (pestaña Familias del Día de partido).
+        Confirmación de familias: todavía no hay convocatorias con la asistencia cerrada.
       </p>
     );
 
@@ -39,10 +39,10 @@ export function KpisConfirmacion({ divisionId }: { divisionId: string }) {
     return (
       <div>
         <p className="etiqueta text-tenue">
-          {titulo} · {rs.length} {rs.length === 1 ? "partido" : "partidos"}
+          {titulo} · {rs.length} {rs.length === 1 ? "convocatoria" : "convocatorias"}
         </p>
         {rs.length === 0 ? (
-          <p className="mt-2 text-sm text-tenue">Sin partidos cerrados.</p>
+          <p className="mt-2 text-sm text-tenue">Sin convocatorias cerradas.</p>
         ) : (
           <dl className="mt-2 grid grid-cols-3 gap-2 text-center">
             <div>
