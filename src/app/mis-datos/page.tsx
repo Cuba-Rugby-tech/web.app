@@ -8,8 +8,11 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { useEquipos } from "@/components/equipos/useEquipos";
 import { aMedicionMes, PesoDelJugador, type MedicionGuardada } from "@/components/mediciones/PesoDelJugador";
 import { BarraApp } from "@/components/navegacion/BarraApp";
+import { leerControles } from "@/components/nutricion/datos";
 import { nombreDivision } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
+import { conControles } from "@/lib/mediciones";
+import type { ControlAntropometrico } from "@/lib/nutricion";
 import { textoPuesto } from "@/lib/plantel";
 import type { Jugador } from "@/lib/types";
 
@@ -79,6 +82,7 @@ export default function MisDatosPage() {
   const [jugador, setJugador] = useState<Jugador | null>(null);
   const [privado, setPrivado] = useState<Privado | null>(null);
   const [mediciones, setMediciones] = useState<MedicionGuardada[]>([]);
+  const [controles, setControles] = useState<ControlAntropometrico[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const [celular, setCelular] = useState("");
@@ -93,8 +97,9 @@ export default function MisDatosPage() {
       getDoc(doc(db, "jugadores", jugadorId)),
       getDoc(doc(db, "jugadores", jugadorId, "privado", "datos")),
       getDocs(collection(db, "jugadores", jugadorId, "mediciones")),
+      leerControles(jugadorId),
     ])
-      .then(([j, p, m]) => {
+      .then(([j, p, m, cs]) => {
         setJugador(j.exists() ? ({ id: j.id, ...j.data() } as Jugador) : null);
         const priv = (p.exists() ? p.data() : {}) as Privado;
         setPrivado(priv);
@@ -105,6 +110,7 @@ export default function MisDatosPage() {
           telefono: priv.contactoEmergencia?.telefono ?? "",
         });
         setMediciones(m.docs.map((d) => d.data() as MedicionGuardada));
+        setControles(cs);
       })
       .catch((e) => setError((e as Error).message));
   }, [jugadorId]);
@@ -231,7 +237,10 @@ export default function MisDatosPage() {
 
             <section className="mt-4 rounded-2xl border border-borde bg-superficie p-4">
               <h2 className="etiqueta text-tenue">Peso y altura</h2>
-              <PesoDelJugador mediciones={mediciones.map(aMedicionMes)} />
+              <PesoDelJugador mediciones={conControles(mediciones.map(aMedicionMes), controles)} />
+              <p className="mt-2 text-xs text-tenue">
+                Los cargás vos en <Link href="/nutricion/registro/" className="underline">Mi nutrición</Link> o la nutricionista en el consultorio.
+              </p>
             </section>
           </>
         )}

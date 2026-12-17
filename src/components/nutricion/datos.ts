@@ -107,6 +107,7 @@ export async function leerControles(jugadorId: string): Promise<ControlAntropome
       pesoKg: x.pesoKg,
       adiposaG: x.adiposaG ?? null,
       muscularG: x.muscularG ?? null,
+      estaturaM: x.estaturaM ?? null,
       divisionId: x.divisionId,
       temporada: x.temporada,
     } as ControlAntropometrico;
@@ -120,6 +121,7 @@ export async function guardarControl(p: {
   pesoKg: number;
   adiposaG: number | null;
   muscularG: number | null;
+  estaturaM: number | null;
   divisionId: string;
   uid: string;
 }) {
@@ -129,6 +131,7 @@ export async function guardarControl(p: {
     pesoKg: p.pesoKg,
     adiposaG: p.adiposaG,
     muscularG: p.muscularG,
+    estaturaM: p.estaturaM,
     divisionId: p.divisionId,
     temporada: Number(p.fecha.slice(0, 4)),
     cargadoPor: p.uid,

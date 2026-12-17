@@ -29,6 +29,7 @@ import {
   fechaCorta,
   idControl,
   leerDecimal,
+  leerEntero,
   MAX_REGISTROS_DIA,
   MOMENTOS_BEBIDA,
   sumarDias,
@@ -270,20 +271,26 @@ function Peso({ datos, uid, onCambio }: { datos: Datos; uid: string; onCambio: (
   const hoy = fechaLocal();
   const { jugador, controles } = datos;
   const [peso, setPeso] = useState("");
+  const [estatura, setEstatura] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const ult = ultimoCon(controles, "pesoKg");
+  const ultEstatura = ultimoCon(controles, "estaturaM");
   const mios = controles.filter((c) => c.origen === "casa").sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 5);
 
   async function guardar() {
     const p = leerDecimal(peso);
-    const e = validarControl({ pesoKg: p, adiposaG: null, muscularG: null, origen: "casa" });
+    const cm = leerEntero(estatura);
+    if (estatura.trim() && cm === null) return setError("Estatura: en centímetros, por ejemplo 182.");
+    const estaturaM = cm === null ? null : cm / 100;
+    const e = validarControl({ pesoKg: p, adiposaG: null, muscularG: null, estaturaM, origen: "casa" });
     if (e) return setError(e);
     setError(null);
     setGuardando(true);
     try {
-      await guardarControl({ jugadorId: jugador.id, fecha: hoy, origen: "casa", pesoKg: Math.round(p! * 10) / 10, adiposaG: null, muscularG: null, divisionId: jugador.divisionActual, uid });
+      await guardarControl({ jugadorId: jugador.id, fecha: hoy, origen: "casa", pesoKg: Math.round(p! * 10) / 10, adiposaG: null, muscularG: null, estaturaM, divisionId: jugador.divisionActual, uid });
       setPeso("");
+      setEstatura("");
       await onCambio();
     } catch (x) {
       setError(`No se pudo guardar: ${(x as Error).message}`);
@@ -293,8 +300,18 @@ function Peso({ datos, uid, onCambio }: { datos: Datos; uid: string; onCambio: (
   }
 
   return (
-    <Tarjeta titulo="Mi peso" extra={ult && <span className="text-xs text-tenue">Último: {fmt1(ult.pesoKg)} kg · {fechaCorta(ult.fecha)}</span>}>
-      <p className="mt-2 text-sm text-suave">Pesate en casa y cargalo. Se suma a tu curva, separado de los controles del consultorio.</p>
+    <Tarjeta
+      titulo="Mi peso y altura"
+      extra={
+        ult && (
+          <span className="text-xs text-tenue">
+            Último: {fmt1(ult.pesoKg)} kg · {fechaCorta(ult.fecha)}
+            {ultEstatura && ` · ${Math.round(ultEstatura.estaturaM! * 100)} cm`}
+          </span>
+        )
+      }
+    >
+      <p className="mt-2 text-sm text-suave">Pesate en casa y cargalo (la estatura, si la mediste). Se suma a tu curva, separado de los controles del consultorio.</p>
       <div className="mt-3 flex items-center gap-2">
         <input
           inputMode="decimal"
@@ -302,6 +319,14 @@ function Peso({ datos, uid, onCambio }: { datos: Datos; uid: string; onCambio: (
           onChange={(e) => setPeso(e.target.value)}
           placeholder="kg"
           aria-label="Peso de hoy"
+          className="w-full rounded-xl border border-borde bg-panel px-3 py-2 text-texto tabular-nums"
+        />
+        <input
+          inputMode="numeric"
+          value={estatura}
+          onChange={(e) => setEstatura(e.target.value)}
+          placeholder="cm"
+          aria-label="Estatura en centímetros"
           className="w-full rounded-xl border border-borde bg-panel px-3 py-2 text-texto tabular-nums"
         />
         <button onClick={guardar} disabled={guardando || !peso.trim()} className="etiqueta corte-angulo shrink-0 bg-acento px-5 py-2.5 text-fondo hover:bg-acento/90 disabled:opacity-40">
@@ -315,6 +340,7 @@ function Peso({ datos, uid, onCambio }: { datos: Datos; uid: string; onCambio: (
             <li key={c.id} className="flex items-center justify-between border-t border-borde py-2 text-sm">
               <span className="text-suave">
                 {fechaCorta(c.fecha)} · <b className="text-texto">{fmt1(c.pesoKg)} kg</b>
+                {c.estaturaM != null && ` · ${Math.round(c.estaturaM * 100)} cm`}
               </span>
               {c.id === idControl("casa", hoy) && (
                 <button

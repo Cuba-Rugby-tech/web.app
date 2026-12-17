@@ -9,7 +9,6 @@ import { salir } from "@/components/auth/acciones";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { veEntrenamientos } from "@/lib/entrenamientos";
 import { NOMBRE_ROL, type Perfil, esStaff } from "@/lib/types";
-import { cargaMediciones } from "@/lib/mediciones";
 import { veNutricion } from "@/lib/nutricion";
 
 // Navegación de las pantallas internas:
@@ -68,7 +67,6 @@ const SECCIONES: Seccion[] = [
       { href: "/gimnasio/", texto: "Gimnasio", icono: "gimnasio", visible: veTests },
       { href: "/tests/mios/", texto: "Mis tests", icono: "tests", visible: (p) => p?.rol === "jugador" },
       { href: "/gimnasio/mio/", texto: "Mi gimnasio", icono: "gimnasio", visible: (p) => p?.rol === "jugador" },
-      { href: "/mediciones/", texto: "Peso y altura", icono: "composicion", visible: cargaMediciones },
       { href: "/nutricion/", texto: "Nutrición", icono: "nutricion", visible: veNutricion },
       { href: "/nutricion/", texto: "Mi nutrición", icono: "nutricion", visible: (p) => p?.rol === "jugador" },
       { href: "/nutricion/registro/", texto: "Agua y peso", icono: "agua", visible: (p) => p?.rol === "jugador" },

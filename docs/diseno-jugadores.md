@@ -25,7 +25,8 @@ temporadas/{anio}               ej.: 2026
 jugadores/{documento}           datos básicos
   ├ privado/datos               datos sensibles
   ├ temporadas/{anio}           división del jugador en esa temporada
-  └ mediciones/{id}             peso y estatura (silo Rendimiento)
+  └ mediciones/{id}             peso y estatura mensuales (historial hasta 12/2026 y base de BD.UAR)
+  └ antropometria/{id}          controles de Nutrición: peso, estatura, masa adiposa y muscular (desde 12/2026)
 invitaciones/{email}            vincula el login con su jugador
 autorizaciones/{email}          rol de staff / coordinación asignado por un admin
 importaciones/{id}              registro de cada importación (auditoría)

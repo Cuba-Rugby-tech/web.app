@@ -1,10 +1,6 @@
-// Perfil mensual: peso y altura de cada jugador mes a mes (cálculos puros, testeables sin Firebase).
-// Cargan staff de la división, preparador físico, médico / kine, coordinación y admin (igual que
-// cargaMediciones() en firestore.rules). Es dato de salud. Ver docs/roadmap.md.
-
-export const cargaMediciones = (p: { rol: string } | null | undefined) =>
-  !!p &&
-  ["admin", "coordinacion", "staff", "manager", "preparador", "medico"].includes(p.rol);
+// Peso y altura de cada jugador mes a mes (cálculos puros, testeables sin Firebase). Es dato de salud.
+// Desde 12/2026 se cargan en Nutrición (controles de antropometría: nutricionista, admin y el jugador en casa).
+// Las mediciones mensuales viejas (jugadores/{id}/mediciones, incluida la base de BD.UAR) quedan como historial.
 
 export const PESO_MIN = 30;
 export const PESO_MAX = 200;
@@ -107,19 +103,17 @@ export function evolucion(
   });
 }
 
-// % medidos en el mes (con peso) sobre los jugadores activos
-export function resumenMes(
-  jugadores: { id: string; divisionId: string }[],
-  medidos: Record<string, { pesoKg: number | null }>,
-) {
-  const filas = jugadores.map((j) => ({
-    jugadorId: j.id,
-    divisionId: j.divisionId,
-    medido: typeof medidos[j.id]?.pesoKg === "number",
-  }));
-  return {
-    filas,
-    total: filas.length,
-    medidos: filas.filter((f) => f.medido).length,
-  };
+// Une el historial mensual con los controles de Nutrición: por mes, el último control pisa el peso
+// y, si trae estatura, también la estatura.
+export function conControles<T extends MedicionMes>(
+  ms: T[],
+  cs: { fecha: string; pesoKg: number; estaturaM?: number | null }[],
+): (MedicionMes | T)[] {
+  const porMes = new Map<string, MedicionMes | T>(ms.map((m) => [m.mes, m]));
+  for (const c of [...cs].sort((a, b) => a.fecha.localeCompare(b.fecha))) {
+    const mes = mesDe(c.fecha);
+    const prev = porMes.get(mes);
+    porMes.set(mes, { mes, pesoKg: c.pesoKg, estaturaM: c.estaturaM ?? prev?.estaturaM ?? null });
+  }
+  return [...porMes.values()];
 }

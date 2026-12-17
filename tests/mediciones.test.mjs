@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { anterior, cambioGrande, cambioPeso, cmAMetros, evolucion, leerNumero, mesDe, metrosACm, nombreMes, resumenMes, sumarMeses, validarMedicion } from "../src/lib/mediciones.ts";
+import { anterior, cambioGrande, cambioPeso, cmAMetros, evolucion, leerNumero, mesDe, metrosACm, conControles, nombreMes, sumarMeses, validarMedicion } from "../src/lib/mediciones.ts";
 
 test("meses", () => {
   assert.equal(mesDe("2026-12-04"), "2026-12");
@@ -46,8 +46,19 @@ test("anterior y evolución", () => {
   assert.deepEqual(e.map((x) => x.pesoKg), [null, 90, null, 92]);
 });
 
-test("resumenMes cuenta los medidos con peso", () => {
-  const r = resumenMes([{ id: "a", divisionId: "m19" }, { id: "b", divisionId: "m19" }], { a: { pesoKg: 80 }, b: { pesoKg: null } });
-  assert.equal(r.total, 2);
-  assert.equal(r.medidos, 1);
+test("conControles: el control de Nutrición pisa el mes y mantiene la estatura si no trae", () => {
+  const ms = [
+    { mes: "2026-10", pesoKg: 90, estaturaM: 1.85 },
+    { mes: "2026-11", pesoKg: 91, estaturaM: 1.85 },
+  ];
+  const r = conControles(ms, [
+    { fecha: "2026-11-20", pesoKg: 92, estaturaM: null },
+    { fecha: "2026-11-05", pesoKg: 93, estaturaM: 1.86 },
+    { fecha: "2026-12-03", pesoKg: 94 },
+  ]).sort((a, b) => a.mes.localeCompare(b.mes));
+  assert.deepEqual(r, [
+    { mes: "2026-10", pesoKg: 90, estaturaM: 1.85 },
+    { mes: "2026-11", pesoKg: 92, estaturaM: 1.86 },
+    { mes: "2026-12", pesoKg: 94, estaturaM: null },
+  ]);
 });

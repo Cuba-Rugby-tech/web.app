@@ -86,16 +86,6 @@ service cloud.firestore {
     }
 
     // Perfil mensual (peso y altura): staff de la división, PF, médico / kine, coordinación y admin
-    function cargaMediciones(divisionId) {
-      return esAdmin() || rol() == 'coordinacion' || esPF() || esMedico() || esStaffDe(divisionId);
-    }
-
-    function medicionValida(d) {
-      return (d.get('pesoKg', null) == null || (d.pesoKg is number && d.pesoKg >= 30 && d.pesoKg <= 200))
-        && (d.get('estaturaM', null) == null || (d.estaturaM is number && d.estaturaM >= 1.2 && d.estaturaM <= 2.3))
-        && (d.get('pesoKg', null) != null || d.get('estaturaM', null) != null);
-    }
-
     // Datos que edita el jugador en "Mis datos"
     function telefonoValido(t) {
       return t is string && t.matches('^[+0-9 ()-]{0,25}$');
@@ -304,25 +294,17 @@ service cloud.firestore {
           && equipoValido(request.resource.data.get('equipoId', null), divisionDe(jugadorId));
       }
 
-      // Mediciones corporales (dato de salud; silo Rendimiento)
-      // Perfil mensual: id = AAAA-MM (una por mes; la de BD.UAR la escribe la importación del admin).
+      // Mediciones mensuales viejas (dato de salud): historial de "Peso y altura" y base de BD.UAR (bduar-{temporada}).
+      // Desde 12/2026 peso y estatura se cargan en Nutrición (antropometria); acá solo escribe el admin (importación).
       match /mediciones/{medicionId} {
         allow read: if veSalud() || esPF()
           || esElJugador(jugadorId)
           || esStaffDe(divisionDe(jugadorId));
         allow write: if esAdmin();
-        allow create, update: if cargaMediciones(divisionDe(jugadorId))
-          && medicionId.matches('^[0-9]{4}-[0-9]{2}$')
-          && request.resource.data.keys().hasOnly(['mes', 'pesoKg', 'estaturaM', 'fuente', 'fecha', 'cargadoPor'])
-          && request.resource.data.mes == medicionId
-          && request.resource.data.fuente == 'R-360'
-          && medicionValida(request.resource.data)
-          && request.resource.data.cargadoPor == request.auth.uid;
-        allow delete: if cargaMediciones(divisionDe(jugadorId)) && medicionId.matches('^[0-9]{4}-[0-9]{2}$');
       }
 
       // Nutrición · controles antropométricos (dato de salud). id = AAAA-MM-DD (consultorio, lo carga la
-      // nutricionista) o casa-AAAA-MM-DD (peso autorreportado por el jugador, últimos 7 días; ampliación 12/2026).
+      // nutricionista) o casa-AAAA-MM-DD (peso y estatura autorreportados por el jugador, últimos 7 días; ampliaciones 12/2026).
       match /antropometria/{controlId} {
         allow read: if veNutricion(jugadorId);
         allow create, update: if controlValido(request.resource.data)
@@ -342,18 +324,6 @@ service cloud.firestore {
           );
         allow delete: if cargaNutricion() || (esElJugador(jugadorId) && controlId.matches('^casa-.*'));
       }
-    }
-
-    // Resumen del perfil mensual por división y mes (para el KPI "% medidos"): id = {division}_{AAAA-MM}.
-    // jugadores = { jugadorId: { pesoKg, estaturaM } }. Se escribe junto con la medición.
-    match /medicionesMes/{mesId} {
-      allow read: if resource == null || veSalud() || esPF() || esStaffDe(resource.data.divisionId);
-      allow create, update: if cargaMediciones(request.resource.data.divisionId)
-        && request.resource.data.keys().hasOnly(['divisionId', 'mes', 'jugadores', 'actualizada'])
-        && divisionValida(request.resource.data.divisionId)
-        && request.resource.data.mes is string && request.resource.data.mes.matches('^[0-9]{4}-[0-9]{2}$')
-        && mesId == request.resource.data.divisionId + '_' + request.resource.data.mes
-        && request.resource.data.jugadores is map;
     }
 
     // ---------- Presentismo ----------
@@ -579,13 +549,14 @@ service cloud.firestore {
     }
 
     function controlValido(d) {
-      return d.keys().hasOnly(['fecha', 'origen', 'pesoKg', 'adiposaG', 'muscularG', 'divisionId', 'temporada', 'cargadoPor', 'creado'])
+      return d.keys().hasOnly(['fecha', 'origen', 'pesoKg', 'adiposaG', 'muscularG', 'estaturaM', 'divisionId', 'temporada', 'cargadoPor', 'creado'])
         && d.fecha is string && d.fecha.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && d.fecha <= hoyArgentina()
         && d.origen in ['consultorio', 'casa']
         && d.pesoKg is number && d.pesoKg >= 30 && d.pesoKg <= 200
         && enRango(d.get('adiposaG', null), 1000, 80000)
         && enRango(d.get('muscularG', null), 5000, 100000)
+        && enRango(d.get('estaturaM', null), 1.2, 2.3)
         && divisionValida(d.divisionId)
         && d.temporada is int && d.fecha.matches('^' + string(d.temporada) + '-.*')
         && d.cargadoPor == request.auth.uid
