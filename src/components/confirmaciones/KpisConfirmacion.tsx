@@ -54,10 +54,10 @@ export function KpisConfirmacion({ divisionId }: { divisionId: string }) {
               <dd className="text-2xl font-bold text-texto">{k.respuesta ?? "–"}%</dd>
             </div>
             <div>
-              <dt className="text-xs text-suave">Bajas último momento</dt>
+              <dt className="text-xs text-suave">Bajas</dt>
               <dd className="text-2xl font-bold text-texto">
                 {k.bajas}
-                {k.pctBajas !== null && <span className="ml-1 text-sm font-normal text-suave">({k.pctBajas}% de los Sí)</span>}
+                {k.pctBajas !== null && <span className="block text-xs font-normal text-suave">{k.pctBajas}% de los Sí</span>}
               </dd>
             </div>
           </dl>

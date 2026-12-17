@@ -13,14 +13,14 @@ import { BarraApp } from "@/components/navegacion/BarraApp";
 import { leerLesionesAbiertas } from "@/components/disponibilidad/datos";
 import { borrarPartido, guardarPartido, leerPartidos } from "@/components/partidos/datos";
 import { FormPartido } from "@/components/partidos/FormPartido";
-import { EscudosPartido } from "@/components/partidos/EscudoRival";
+import { TituloConEscudos } from "@/components/partidos/EscudoRival";
 import { ItemPartido, PastillaResultado } from "@/components/partidos/ItemPartido";
 import { useConfirmar } from "@/components/ui/Confirmacion";
 import { esInfantil } from "@/lib/confirmaciones";
 import { DIVISIONES, nombreDivision, TEMPORADA_ACTUAL } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { disponibilidadDe, type EstadoDisponibilidad } from "@/lib/disponibilidad";
-import { cargaPartidos, claveEquipo, resumenPorEquipo, tituloPartido, type Partido } from "@/lib/partidos";
+import { cargaPartidos, claveEquipo, resumenPorEquipo, type Partido } from "@/lib/partidos";
 import { fechaLocal } from "@/lib/presentismo";
 import { porDivision, type Jugador } from "@/lib/types";
 
@@ -234,9 +234,8 @@ export default function PartidosPage() {
           <aside className="relative h-full w-full max-w-2xl overflow-y-auto bg-panel px-6 pt-6 shadow-xl">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 className="titulo flex items-center gap-3 text-2xl text-texto">
-                  {abierto !== "nuevo" && <EscudosPartido p={abierto} tam={40} />}
-                  {abierto === "nuevo" ? "Nuevo partido" : tituloPartido(abierto)}
+                <h2 className="titulo text-2xl text-texto">
+                  {abierto === "nuevo" ? "Nuevo partido" : <TituloConEscudos p={abierto} tam={40} />}
                 </h2>
                 <p className="text-sm text-acento">{nombreDivision(div)}</p>
                 {abierto !== "nuevo" && (
