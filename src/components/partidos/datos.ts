@@ -83,6 +83,10 @@ export async function precargarFormacion(partidoId: string, planilla: Planilla, 
 }
 
 // Vacía la planilla y no la vuelve a precargar
+// Botón "Repetir formación anterior": reemplaza la planilla por la del último partido del mismo equipo
+export const repetirFormacion = (partidoId: string, planilla: Planilla, desdeId: string) =>
+  updateDoc(doc(getDb(), "partidos", partidoId), { planilla, formacionDe: desdeId, actualizado: serverTimestamp() });
+
 export const vaciarFormacion = (partidoId: string) =>
   updateDoc(doc(getDb(), "partidos", partidoId), { planilla: {}, formacionDe: null, actualizado: serverTimestamp() });
 
