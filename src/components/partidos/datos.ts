@@ -7,15 +7,15 @@ import { getDb } from "@/lib/firebase/client";
 import { bonus, marcador, planillaFinal, type Evento, type Reloj } from "@/lib/partidoVivo";
 import type { DatosPartido, Partido, Planilla } from "@/lib/partidos";
 
-// Partidos de la temporada de una o varias divisiones (el staff solo puede leer las suyas)
-export async function leerPartidos(divisiones: string[]): Promise<Partido[]> {
+// Partidos de una temporada (por defecto, la actual) de una o varias divisiones (el staff solo puede leer las suyas)
+export async function leerPartidos(divisiones: string[], temporada: number = TEMPORADA_ACTUAL): Promise<Partido[]> {
   if (!divisiones.length) return [];
   const lotes: string[][] = [];
   for (let i = 0; i < divisiones.length; i += 10) lotes.push(divisiones.slice(i, i + 10));
   const snaps = await Promise.all(
     lotes.map((ds) =>
       getDocs(
-        query(collection(getDb(), "partidos"), where("divisionId", "in", ds), where("temporada", "==", String(TEMPORADA_ACTUAL))),
+        query(collection(getDb(), "partidos"), where("divisionId", "in", ds), where("temporada", "==", String(temporada))),
       ),
     ),
   );
