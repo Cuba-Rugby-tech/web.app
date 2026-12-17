@@ -101,6 +101,7 @@ En el menú la sección se llama **Nutrición** (ya no hay "Composición corpora
 | Partidos: planilla (formación precargada, tries, tarjetas) | — | Su div.: carga | Su div.: carga | — | — | — | Carga | Carga |  |
 | Día de partido: convocatoria y en vivo (reloj, eventos, minutos) | — | Su div.: carga | Su div.: carga | — | — | — | Carga | Carga |  |
 | Confirmación de partido por las familias (pestaña Familias: generar el link, ver y corregir respuestas, cerrar el link) | — | Su div.: carga | Su div.: carga | Su div.: ve | — | — | Carga | Carga |  |
+| Quién vino y KPIs de confirmación (infantiles: columna "¿Vino?", cerrar asistencia, KPIs en Partidos) | — | Su div.: carga | Su div.: carga | Su div.: ve | — | — | Carga | Carga |  |
 | Partidos y minutos jugados en la ficha | — | Su div. | Su div. | Su div. | — | — | Ve | Ve |  |
 | GPS | — | Pronto | Pronto | — | — | — | Pronto | Pronto |  |
 

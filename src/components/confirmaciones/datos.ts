@@ -18,6 +18,7 @@ import {
 
 import {
   chicosDelLink,
+  idConfirmacionesMes,
   limpiarMotivo,
   linkDesactualizado,
   nuevoToken,
@@ -26,7 +27,9 @@ import {
   type LinkConfirmacion,
   type MapaConfirmacion,
   type RespuestaConfirmacion,
+  type ResumenConfirmacion,
 } from "@/lib/confirmaciones";
+import { TEMPORADA_ACTUAL } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 
 // Confirmación de partido: confirmaciones/{token}, …/privado/mapa (alias → jugadorId, solo staff)
@@ -178,4 +181,39 @@ export async function responder(
     por,
     en: serverTimestamp(),
   });
+}
+
+// ---------- Quién vino y KPIs (infantiles) ----------
+
+export interface Asistencia {
+  vinieron: Record<string, boolean>; // jugadorId → se presentó
+  cerrada: boolean;
+}
+
+const refAsistencia = (token: string) => doc(getDb(), "confirmaciones", token, "privado", "asistencia");
+
+export async function leerAsistencia(token: string): Promise<Asistencia | null> {
+  const s = await getDoc(refAsistencia(token));
+  return s.exists() ? { vinieron: s.data().vinieron ?? {}, cerrada: s.data().cerrada === true } : null;
+}
+
+export async function guardarAsistencia(token: string, a: Asistencia) {
+  await setDoc(refAsistencia(token), { ...a, actualizado: serverTimestamp() });
+}
+
+// Totales precalculados del partido en confirmacionesMes/{division}_{AAAA-MM} (se pisa al volver a cerrar)
+export async function guardarKpisPartido(divisionId: string, fecha: string, partidoId: string, resumen: ResumenConfirmacion) {
+  await setDoc(
+    doc(getDb(), "confirmacionesMes", idConfirmacionesMes(divisionId, fecha)),
+    { divisionId, temporada: String(TEMPORADA_ACTUAL), mes: fecha.slice(0, 7), partidos: { [partidoId]: resumen }, actualizado: serverTimestamp() },
+    { merge: true },
+  );
+}
+
+// KPIs de la temporada de una división: { mes: [resúmenes de cada partido] }
+export async function leerKpisConfirmacion(divisionId: string): Promise<Record<string, ResumenConfirmacion[]>> {
+  const s = await getDocs(
+    query(collection(getDb(), "confirmacionesMes"), where("divisionId", "==", divisionId), where("temporada", "==", String(TEMPORADA_ACTUAL))),
+  );
+  return Object.fromEntries(s.docs.map((d) => [d.data().mes as string, Object.values((d.data().partidos ?? {}) as Record<string, ResumenConfirmacion>)]));
 }

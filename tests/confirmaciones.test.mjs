@@ -74,3 +74,29 @@ describe("confirmaciones", () => {
     assert.equal(linkDesactualizado(actual, mapa, { ...esp, partido: { ...partido, hora: "11:00" } }), true);
   });
 });
+
+describe("quién vino y KPIs", async () => {
+  const { asistenciaInicial, esInfantil, idConfirmacionesMes, kpisConfirmacion, resumenPartido, sumarResumenes } = await import("../src/lib/confirmaciones.ts");
+
+  test("solo infantiles (M14 a M6)", () => {
+    for (const d of ["m14", "m10", "m6"]) assert.equal(esInfantil(d), true);
+    for (const d of ["m15", "m19", "plantel", "m5", "m22"]) assert.equal(esInfantil(d), false);
+  });
+
+  test("asistencia inicial: tildados los que dijeron Sí", () => {
+    assert.deepEqual(asistenciaInicial({ a: "si", b: "no", c: undefined }), { a: true, b: false, c: false });
+  });
+
+  test("resumen: bajas = dijeron Sí y no vinieron; vino sin confirmar aparte", () => {
+    const r = resumenPartido({ a: "si", b: "si", c: "no", d: "duda", e: undefined }, { a: true, b: false, d: true, e: true });
+    assert.deepEqual(r, { total: 5, si: 2, no: 1, duda: 1, sinRespuesta: 1, vinieron: 3, bajas: 1, sinConfirmar: 2 });
+    assert.deepEqual(kpisConfirmacion(r), { confirmados: 40, respuesta: 80, bajas: 1, pctBajas: 50 });
+  });
+
+  test("suma de partidos y KPIs sin datos", () => {
+    const r = resumenPartido({ a: "si" }, { a: true });
+    assert.equal(sumarResumenes([r, r]).si, 2);
+    assert.deepEqual(kpisConfirmacion(sumarResumenes([])), { confirmados: null, respuesta: null, bajas: 0, pctBajas: null });
+    assert.equal(idConfirmacionesMes("m12", "2026-12-20"), "m12_2026-12");
+  });
+});
