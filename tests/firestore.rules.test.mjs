@@ -1159,6 +1159,13 @@ describe("perfil mensual (peso y altura)", () => {
     await assertSucceeds(getDoc(doc(db(STAFF), "medicionesMes", "plantel_2026-10"))); // no existe
     await assertFails(getDoc(doc(db(JUG), "medicionesMes", "plantel_2026-12")));
   });
+
+  test("divisiones infantiles (M14 a M6) son válidas; M5 no", async () => {
+    const r = { mes: "2026-12", jugadores: {}, actualizada: serverTimestamp() };
+    await assertSucceeds(setDoc(doc(db(ADMIN), "medicionesMes", "m14_2026-12"), { ...r, divisionId: "m14" }));
+    await assertSucceeds(setDoc(doc(db(ADMIN), "medicionesMes", "m6_2026-12"), { ...r, divisionId: "m6" }));
+    await assertFails(setDoc(doc(db(ADMIN), "medicionesMes", "m5_2026-12"), { ...r, divisionId: "m5" }));
+  });
 });
 
 describe("manager y asistente táctico", () => {

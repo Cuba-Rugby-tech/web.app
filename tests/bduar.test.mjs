@@ -94,7 +94,8 @@ describe("otros campos", () => {
     for (const c of ["M19", "M18"]) assert.equal(divisionDesdeCategoria(c), "m19");
     assert.equal(divisionDesdeCategoria("M17"), "m17");
     assert.equal(divisionDesdeCategoria("M15"), "m15");
-    assert.equal(divisionDesdeCategoria("M14"), null);
+    for (const c of ["M14", "M10", "M6"]) assert.equal(divisionDesdeCategoria(c), c.toLowerCase());
+    assert.equal(divisionDesdeCategoria("M5"), null);
   });
   test("fecha", () => {
     assert.equal(normalizarFecha("2000-01-31"), "2000-01-31");
@@ -123,7 +124,7 @@ describe("fila completa", () => {
   });
 
   test("documento inválido o categoría desconocida → error", () => {
-    const [a, b] = normalizarFilas([{ ...filaBase, Documento: "x" }, { ...filaBase, Categoria: "M14" }]);
+    const [a, b] = normalizarFilas([{ ...filaBase, Documento: "x" }, { ...filaBase, Categoria: "M5" }]);
     assert.equal(a.jugador, null);
     assert.ok(a.errores.length > 0);
     assert.ok(b.errores.some((e) => e.startsWith("Categoría")));
@@ -195,8 +196,10 @@ describe("ramas", async () => {
     assert.deepEqual([...todas].sort(), DIVISIONES.map((d) => d.id).sort());
     assert.equal(new Set(todas).size, todas.length);
   });
-  test("M22 en Plantel; M19 a M15 en Juveniles", () => {
+  test("M22 en Plantel; M19 a M15 en Juveniles; M14 a M6 en Infantiles", () => {
     assert.equal(ramaDeDivision("m22").id, "plantel");
     assert.equal(ramaDeDivision("m15").id, "juveniles");
+    assert.equal(ramaDeDivision("m14").id, "infantiles");
+    assert.equal(ramaDeDivision("m6").id, "infantiles");
   });
 });

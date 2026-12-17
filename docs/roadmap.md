@@ -4,7 +4,7 @@ Documento vivo: se actualiza a medida que se definen módulos y KPIs.
 
 ## Objetivo
 
-Generar información valiosa para la toma de decisiones en el rugby del CUBA, organizado en dos ramas: **Plantel** (Plantel y M22) y **Juveniles** (M19, M17, M16, M15).
+Generar información valiosa para la toma de decisiones en el rugby del CUBA, organizado en tres ramas: **Plantel** (Plantel y M22), **Juveniles** (M19, M17, M16, M15) e **Infantiles** (M14 a M6).
 
 ## Visión: plataforma integral del plantel superior (12/2026)
 

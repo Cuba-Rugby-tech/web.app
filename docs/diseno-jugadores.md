@@ -12,13 +12,13 @@ Estado: **validado**, pendiente de implementación. Ver contexto en [`roadmap.md
   - El ID no se puede cambiar: si se carga mal, se crea el jugador correcto y se migran sus datos.
 - **Login:** Firebase Auth con **Google** y **link por email** (sin contraseñas). Durante la fase de diseño **solo Google**; el link por email (que envía un mail) queda deshabilitado hasta levantar la regla de oro. Los jugadores entran solo con invitación **habilitada por un admin** desde la ficha (autorizado por los admins para el presentismo por QR).
 - **Admins iniciales:** `sebastian.echavarria@cuba.org.ar`, `diegocamps@cuba.org.ar`.
-- **Estructura del club:** ramas Plantel (divisiones Plantel y M22) y Juveniles (M19, M17, M16, M15). Ver `src/lib/estructura.ts`.
+- **Estructura del club:** ramas Plantel (divisiones Plantel y M22), Juveniles (M19, M17, M16, M15) e Infantiles (M14 a M6). Ver `src/lib/estructura.ts`.
 
 ## Colecciones (Firestore)
 
 ```
 users/{uid}                     cuenta de login y rol
-divisiones/{divisionId}         plantel, m22, m19, m17, m16, m15
+divisiones/{divisionId}         plantel, m22, m19, m17, m16, m15, m14…m6
 temporadas/{anio}               ej.: 2026
   └ equipos/{equipoId}          división + nombre
 jugadores/{documento}           datos básicos
