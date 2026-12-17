@@ -88,7 +88,7 @@ export default function OrganigramaPage() {
         <p className="mt-7 text-sm text-tenue">
           &quot;A definir&quot;: falta el nombre. Las divisiones muestran HC y Manager; tocá &quot;más&quot; para ver el resto del cuerpo técnico.
           {editandoReal &&
-            ' Tocá ✎ para editar una caja o moverla a otra sección ("Mover a…"); en la computadora también podés arrastrarla. Con ＋ sumás personas, sub-áreas, áreas o ramas, y con 🗑 las borrás. Tocá "✓ Listo" para volver a la vista.'}
+            ' Tocá ✎ para editar una caja o moverla a otra sección ("Mover a…"); en la computadora también podés arrastrarla (para cambiar el orden de un área, soltala sobre el título de otra y queda antes). Con ＋ sumás personas, sub-áreas, áreas o ramas, y con 🗑 las borrás. Tocá "✓ Listo" para volver a la vista.'}
         </p>
       </main>
     </div>
