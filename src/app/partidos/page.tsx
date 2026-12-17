@@ -28,6 +28,10 @@ import { porDivision, type Jugador } from "@/lib/types";
 // Partidos: fixture, resultados y planilla por equipo. Cargan el staff de la división, coordinación y admin.
 // Regla de oro: no se envía nada a los jugadores.
 
+// Temporadas que se pueden consultar: la anterior, la actual y la siguiente (fixture cargado de antemano).
+// Fuera de la actual solo se ven y editan partidos: crear, convocatorias y Día de partido van por la actual.
+const TEMPORADAS = [TEMPORADA_ACTUAL - 1, TEMPORADA_ACTUAL, TEMPORADA_ACTUAL + 1];
+
 interface Datos {
   partidos: Partido[];
   jugadores: Jugador[];
@@ -55,6 +59,8 @@ export default function PartidosPage() {
   const [pedido, setPedido] = useState<string | null>(null); // ?partido=ID
   const [solapa, setSolapa] = useState<"partidos" | "convocatorias">("partidos");
   const [convocatoria, setConvocatoria] = useState<string | null>(null); // fecha de la convocatoria abierta
+  const [temporada, setTemporada] = useState(TEMPORADA_ACTUAL);
+  const esActual = temporada === TEMPORADA_ACTUAL;
   const div = division || misDivisiones[0]?.id || "";
   const equipos = deDivision(div);
   const hoy = fechaLocal();
@@ -67,6 +73,8 @@ export default function PartidosPage() {
     setPedido(q.get("partido"));
     if (q.get("vista") === "convocatorias") setSolapa("convocatorias");
     if (q.get("fecha")) setConvocatoria(q.get("fecha"));
+    const t = Number(q.get("temporada"));
+    if (TEMPORADAS.includes(t)) setTemporada(t);
   }, []);
 
   const cargar = useCallback(async () => {
@@ -75,7 +83,7 @@ export default function PartidosPage() {
     setError(null);
     try {
       const [partidos, js, lesiones] = await Promise.all([
-        leerPartidos([div]),
+        leerPartidos([div], temporada),
         getDocs(query(collection(getDb(), "jugadores"), where("divisionActual", "==", div))),
         leerLesionesAbiertas([div]).catch(() => []),
       ]);
@@ -91,7 +99,7 @@ export default function PartidosPage() {
     } catch (e) {
       setError((e as Error).message);
     }
-  }, [div]);
+  }, [div, temporada]);
 
   useEffect(() => {
     if (puede) cargar();
@@ -123,9 +131,29 @@ export default function PartidosPage() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="titulo text-4xl text-texto">Partidos</h1>
-            {div && <p className="etiqueta mt-1 text-acento">{nombreDivision(div)} · Temporada {TEMPORADA_ACTUAL}</p>}
+            {div && (
+              <p className="etiqueta mt-1 flex items-center gap-1 text-acento">
+                {nombreDivision(div)} · Temporada
+                <select
+                  aria-label="Temporada"
+                  value={temporada}
+                  onChange={(e) => {
+                    setTemporada(Number(e.target.value));
+                    setSolapa("partidos");
+                    setConvocatoria(null);
+                  }}
+                  className="rounded-md border border-borde bg-panel px-1.5 py-0.5 text-acento"
+                >
+                  {TEMPORADAS.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </p>
+            )}
           </div>
-          {carga && datos && (
+          {carga && datos && esActual && (
             <button onClick={() => setAbierto("nuevo")} className="etiqueta corte-angulo bg-acento px-5 py-2.5 text-fondo hover:bg-acento/90">
               + Nuevo partido
             </button>
@@ -163,7 +191,7 @@ export default function PartidosPage() {
               </div>
             )}
             <div className="mt-5 flex gap-1 border-b border-borde">
-              {(["partidos", "convocatorias"] as const).map((t) => (
+              {(esActual ? (["partidos", "convocatorias"] as const) : (["partidos"] as const)).map((t) => (
                 <button
                   key={t}
                   onClick={() => setSolapa(t)}
@@ -190,7 +218,7 @@ export default function PartidosPage() {
               <p className="mt-6 rounded-xl bg-red-500/15 p-4 text-sm text-red-300">No se pudo cargar ({error}).</p>
             ) : !datos ? (
               <p className="mt-6 text-tenue">Cargando…</p>
-            ) : solapa === "convocatorias" ? (
+            ) : solapa === "convocatorias" && esActual ? (
               <>
                 {esInfantil(div) && <KpisConfirmacion divisionId={div} />}
                 <p className="mt-6 text-sm text-suave">
@@ -328,7 +356,7 @@ export default function PartidosPage() {
                   {abierto === "nuevo" ? "Nuevo partido" : <TituloConEscudos p={abierto} tam={40} />}
                 </h2>
                 <p className="text-sm text-acento">{nombreDivision(div)}</p>
-                {abierto !== "nuevo" && (
+                {abierto !== "nuevo" && esActual && (
                   <div className="flex flex-wrap items-start gap-x-3">
                     <Link href={`/partidos/vivo/?id=${abierto.id}`} className="etiqueta corte-angulo mt-3 inline-block bg-acento px-4 py-2 text-fondo hover:bg-acento/90">
                       Día de partido →
