@@ -21,6 +21,7 @@ import {
   guardarCambiosPlanilla,
   leerPartidos,
   precargarFormacion,
+  repetirFormacion,
   vaciarFormacion,
 } from "@/components/partidos/datos";
 import { PanelConfirmaciones } from "@/components/confirmaciones/PanelConfirmaciones";
@@ -87,6 +88,7 @@ export default function DiaDePartidoPage() {
   const [pestana, setPestana] = useState<"formacion" | "vivo" | "familias">("formacion");
   const [partidosDiv, setPartidosDiv] = useState<Partido[] | null>(null);
   const precargaIntentada = useRef(false);
+  const [avisoFormacion, setAvisoFormacion] = useState<string | null>(null);
   const confirmar = useConfirmar();
 
   useEffect(
@@ -176,6 +178,33 @@ export default function DiaDePartidoPage() {
     partido?.formacionDe && Object.keys(planilla).length > 0
       ? partidosDiv?.find((p) => p.id === partido.formacionDe)
       : undefined;
+
+  // Repetir formación anterior: camisetas 1–23 del último partido del mismo equipo (solo los que siguen activos)
+  async function repetir() {
+    if (!partido || !jugadores || !partidosDiv) return;
+    setAvisoFormacion(null);
+    const previa = formacionAnterior(partidosDiv, partido, new Set(jugadores.map((j) => j.id)));
+    if (!previa) {
+      setAvisoFormacion(
+        `No hay un partido anterior de ${nombreEquipo(partido.equipoId) ?? (partido.equipoId ? "este equipo" : `${nombreDivision(partido.divisionId)} (Todos)`)} con formación.`,
+      );
+      return;
+    }
+    if (
+      Object.keys(planilla).length > 0 &&
+      !(await confirmar({
+        titulo: "¿Repetir la formación anterior?",
+        mensaje: `Se reemplaza la formación actual por la del partido ${tituloPartido(previa.desde)} (${fechaPartido(previa.desde.fecha)}).`,
+        confirmar: "Reemplazar",
+      }))
+    )
+      return;
+    try {
+      await repetirFormacion(partido.id, previa.planilla, previa.desde.id);
+    } catch (e) {
+      setError(`No se pudo repetir la formación: ${(e as Error).message}`);
+    }
+  }
 
   async function vaciar() {
     if (!partido) return;
@@ -315,8 +344,8 @@ export default function DiaDePartidoPage() {
                 {precargadaDe && (
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-acento/40 bg-acento/10 p-3 text-sm">
                     <span className="text-texto">
-                      Formación precargada del partido vs.{" "}
-                      {precargadaDe.rival} ({fechaPartido(precargadaDe.fecha)})
+                      Formación del partido {tituloPartido(precargadaDe)} (
+                      {fechaPartido(precargadaDe.fecha)})
                     </span>
                     <button
                       onClick={vaciar}
@@ -324,6 +353,18 @@ export default function DiaDePartidoPage() {
                     >
                       Vaciar
                     </button>
+                  </div>
+                )}
+                {partido.estado === "programado" && (
+                  <div className="mt-4">
+                    <button
+                      onClick={repetir}
+                      disabled={!partidosDiv}
+                      className="rounded-xl border border-acento px-3 py-1.5 text-sm text-acento hover:bg-acento/10 disabled:opacity-50"
+                    >
+                      ↺ Repetir formación anterior
+                    </button>
+                    {avisoFormacion && <p className="mt-2 text-sm text-tenue">{avisoFormacion}</p>}
                   </div>
                 )}
                 <p className="mt-4 text-sm text-suave">
