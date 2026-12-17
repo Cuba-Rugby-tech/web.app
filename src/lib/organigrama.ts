@@ -48,6 +48,12 @@ export function descendientes(nodos: Nodos, id: string): string[] {
   return r;
 }
 
+// Grupos ordenados alfabéticamente por título (sin distinguir mayúsculas ni acentos)
+export function porNombre(nodos: Nodos, ids: string[]): string[] {
+  const titulo = (id: string) => (nodos[id]?.t || "").trim();
+  return [...ids].sort((a, b) => titulo(a).localeCompare(titulo(b), "es", { sensitivity: "base" }) || (a < b ? -1 : 1));
+}
+
 export function ultimoOrden(nodos: Nodos, padre: string): number {
   const h = hijos(nodos, padre);
   return h.length ? orden(nodos[h[h.length - 1]]) + 1 : 1;
