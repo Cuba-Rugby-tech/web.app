@@ -64,3 +64,30 @@ describe("tests físicos", () => {
     assert.deepEqual(r.filas.map((f) => [f.jugadorId, f.alDia, f.debajo, f.estandar]), [["a", true, false, 300], ["b", true, true, 300], ["c", false, false, 300], ["d", false, false, null]]);
   });
 });
+
+describe("filtro por puesto", async () => {
+  const { enGrupoPuesto } = await import("../src/lib/tests.ts");
+  const j = (puestoNumero, puestoNombre = "") => ({ puestoNumero, puestoNombre });
+  test("todos incluye a cualquiera, también sin puesto", () => {
+    assert.equal(enGrupoPuesto(j(null), ""), true);
+  });
+  test("grupos por número", () => {
+    assert.equal(enGrupoPuesto(j(3, "Pilar"), "pilares"), true);
+    assert.equal(enGrupoPuesto(j(2, "Hooker"), "pilares"), false);
+    assert.equal(enGrupoPuesto(j(9, "Medio scrum"), "medio"), true);
+    assert.equal(enGrupoPuesto(j(9, "Medio scrum"), "backs"), true);
+    assert.equal(enGrupoPuesto(j(9, "Medio scrum"), "forwards"), false);
+    assert.equal(enGrupoPuesto(j(15, "Fullback"), "back3"), true);
+    assert.equal(enGrupoPuesto(j(12, "Centro"), "centros"), true);
+  });
+  test("primera línea sin número: pilares, hooker y forwards", () => {
+    const pl = j(null, "Primera línea");
+    assert.equal(enGrupoPuesto(pl, "pilares"), true);
+    assert.equal(enGrupoPuesto(pl, "hooker"), true);
+    assert.equal(enGrupoPuesto(pl, "forwards"), true);
+    assert.equal(enGrupoPuesto(pl, "segunda"), false);
+  });
+  test("sin puesto no entra en ningún grupo", () => {
+    for (const g of ["forwards", "backs", "pilares", "back3"]) assert.equal(enGrupoPuesto(j(null), g), false);
+  });
+});
