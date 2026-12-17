@@ -11,6 +11,7 @@ import {
   escucharEventos,
   guardarReloj,
 } from "@/components/partidos/datos";
+import { publicarPartido } from "@/components/resultados/datos";
 import { useConfirmar } from "@/components/ui/Confirmacion";
 import {
   amarillasActivas,
@@ -29,6 +30,7 @@ import {
   type TipoEvento,
 } from "@/lib/partidoVivo";
 import { duracionPorDefecto, type Partido } from "@/lib/partidos";
+import { partidoPublico } from "@/lib/resultados";
 
 // Partido en vivo: reloj, eventos de los dos equipos, tarjetas, cambios y lesión. Al final se cierra el partido
 // (resultado, planilla, minutos jugados y bonus URBA). Varias personas pueden cargar a la vez (tiempo real).
@@ -57,11 +59,13 @@ export function EnVivo({
   partido,
   nombre,
   nombrePropio,
+  nombreEquipo,
   uid,
 }: {
   partido: Partido;
   nombre: (jugadorId: string) => string;
   nombrePropio: string;
+  nombreEquipo: (id: string | null | undefined) => string | undefined;
   uid: string;
 }) {
   const confirmar = useConfirmar();
@@ -77,11 +81,27 @@ export function EnVivo({
 
   useEffect(
     () =>
-      escucharEventos(partido.id, partido.divisionId, setEventos, (e) =>
-        setError(e.message),
+      escucharEventos(
+        partido.id,
+        partido.divisionId,
+        (es) => {
+          setEventos(es);
+          setCargoEventos(true);
+        },
+        (e) => setError(e.message),
       ),
     [partido.id, partido.divisionId],
   );
+
+  // Resultados en vivo para las familias: si la división generó el link del día, se publica la copia sin nombres
+  const [cargoEventos, setCargoEventos] = useState(false);
+  useEffect(() => setCargoEventos(false), [partido.id]);
+  useEffect(() => {
+    if (!cargoEventos) return;
+    publicarPartido(partido.divisionId, partido.fecha, partido.id, partidoPublico(partido, nombreEquipo, eventos)).catch(
+      () => {}, // no frena la carga del partido; el link se actualiza en el próximo cambio
+    );
+  }, [cargoEventos, eventos, partido, nombreEquipo]);
 
   const r = partido.reloj ?? null;
   const { estado, periodo } = estadoReloj(r);
