@@ -922,6 +922,76 @@ service cloud.firestore {
     }
 
     // Partido: id automático. Cargan admin, coordinación y el staff de la división. Los jugadores no ven nada.
+    // ---------- Confirmación de partido por las familias (autorizado por los admins 12/2026) ----------
+    // confirmaciones/{token}: link secreto por partido que el staff pasa A MANO (la app no envía nada).
+    // Sin login: quien tiene el link lee ese documento (no se puede listar) y responde por un chico de la
+    // lista hasta el cierre (24 h antes). Solo nombre + inicial del apellido, con un alias al azar (nunca el DNI).
+    // El staff ve y corrige todo.
+    function datosLinkValidos(p) {
+      return p is map && p.keys().hasOnly(['fecha', 'hora', 'rival', 'condicion', 'lugar', 'torneo'])
+        && p.fecha is string && p.fecha.size() == 10
+        && p.hora is string && p.hora.size() == 5
+        && p.rival is string && p.rival.size() > 0 && p.rival.size() <= 60
+        && p.condicion in ['local', 'visitante']
+        && textoOpcional(p.get('lugar', null), 80)
+        && textoOpcional(p.get('torneo', null), 60);
+    }
+
+    function linkValido(d) {
+      return d.keys().hasOnly(['partidoId', 'divisionId', 'temporada', 'equipo', 'partido', 'cierre', 'cerrado',
+             'chicos', 'creadoPor', 'creado', 'actualizado'])
+        && divisionValida(d.divisionId)
+        && d.partidoId is string && d.temporada == temporadaActual()
+        && d.equipo is string && d.equipo.size() <= 40
+        && datosLinkValidos(d.partido)
+        && d.cierre is timestamp
+        && d.cerrado is bool
+        && d.chicos is map && d.chicos.size() <= 120;
+    }
+
+    function linkDe(token) {
+      return get(/databases/$(database)/documents/confirmaciones/$(token)).data;
+    }
+
+    function respuestaValida(r) {
+      return r.keys().hasOnly(['estado', 'motivo', 'por', 'en'])
+        && r.estado in ['si', 'no', 'duda']
+        && textoOpcional(r.get('motivo', null), 100)
+        && r.por in ['familia', 'staff']
+        && r.en == request.time;
+    }
+
+    match /confirmaciones/{token} {
+      allow get: if token.size() >= 24;
+      allow list: if veTodo() || esStaffDe(resource.data.divisionId) || esATDe(resource.data.divisionId);
+      allow create: if token.size() >= 24
+        && tomaLista(request.resource.data.divisionId)
+        && linkValido(request.resource.data)
+        && request.resource.data.creadoPor == request.auth.uid;
+      allow update: if tomaLista(resource.data.divisionId)
+        && soloCambia(['equipo', 'partido', 'cierre', 'cerrado', 'chicos', 'actualizado'])
+        && linkValido(request.resource.data);
+      allow delete: if tomaLista(resource.data.divisionId);
+
+      // alias al azar → jugadorId: el documento (DNI) nunca va en el link público. Solo staff.
+      match /privado/{docId} {
+        allow read: if veTodo() || esStaffDe(linkDe(token).divisionId) || esATDe(linkDe(token).divisionId);
+        allow create, update: if docId == 'mapa' && tomaLista(linkDe(token).divisionId)
+          && request.resource.data.keys().hasOnly(['jugadores'])
+          && request.resource.data.jugadores is map && request.resource.data.jugadores.size() <= 300;
+      }
+
+      match /respuestas/{alias} {
+        allow get: if true; // hace falta el token del link para llegar acá
+        allow list: if veTodo() || esStaffDe(linkDe(token).divisionId) || esATDe(linkDe(token).divisionId);
+        allow create, update: if respuestaValida(request.resource.data)
+          && alias in linkDe(token).chicos
+          && ((request.resource.data.por == 'familia' && !linkDe(token).cerrado && request.time < linkDe(token).cierre)
+              || (request.resource.data.por == 'staff' && tomaLista(linkDe(token).divisionId)));
+        allow delete: if tomaLista(linkDe(token).divisionId);
+      }
+    }
+
     match /partidos/{partidoId} {
       allow read: if veTodo() || esStaffDe(resource.data.divisionId) || esATDe(resource.data.divisionId);
       allow create: if tomaLista(request.resource.data.divisionId)

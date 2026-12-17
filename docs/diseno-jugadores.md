@@ -11,6 +11,7 @@ Estado: **validado**, pendiente de implementación. Ver contexto en [`roadmap.md
   - Extranjeros: `PAS-` + pasaporte, en mayúsculas y sin espacios → `PAS-AB123456`.
   - El ID no se puede cambiar: si se carga mal, se crea el jugador correcto y se migran sus datos.
 - **Login:** Firebase Auth con **Google** y **link por email** (sin contraseñas). Durante la fase de diseño **solo Google**; el link por email (que envía un mail) queda deshabilitado hasta levantar la regla de oro. Los jugadores entran solo con invitación **habilitada por un admin** desde la ficha (autorizado por los admins para el presentismo por QR).
+- **Confirmación de partido por las familias (autorizado por los admins 12/2026):** link secreto por partido (`confirmaciones/{token}`, token al azar de 24 caracteres) que el staff pasa a mano; la app no envía nada. Sin login: quien tiene el link lee ese documento (no se puede listar) y responde por un chico de la lista hasta 24 h antes. En el link cada chico es un **alias al azar** con nombre + inicial del apellido; la tabla alias → documento está en `confirmaciones/{token}/privado/mapa` y solo la lee el staff. Riesgo aceptado: con el link, cualquiera puede ver y responder por otro chico de ese partido (queda la hora y el staff corrige o cierra el link).
 - **Admins iniciales:** `sebastian.echavarria@cuba.org.ar`, `diegocamps@cuba.org.ar`.
 - **Estructura del club:** ramas Plantel (divisiones Plantel y M22), Juveniles (M19, M17, M16, M15) e Infantiles (M14 a M6). Ver `src/lib/estructura.ts`.
 

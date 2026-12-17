@@ -1611,3 +1611,82 @@ describe("organigrama", () => {
     await assertFails(setDoc(ref(db(ADMIN)), { ...nodo, jefe: "sí" }));
   });
 });
+
+describe("confirmación de partido (familias sin login)", () => {
+  const TOKEN = "AbCdEfGhIjKlMnOpQrStUvWx"; // 24
+  const anon = () => env.unauthenticatedContext().firestore();
+  const futuro = new Date(Date.now() + 7 * 24 * 3600 * 1000);
+  const pasado = new Date(Date.now() - 3600 * 1000);
+  const link = (extra = {}) => ({
+    partidoId: "p1", divisionId: "plantel", temporada: "2026", equipo: "Primera",
+    partido: { fecha: "2026-12-20", hora: "10:30", rival: "Rival", condicion: "local", lugar: null, torneo: null },
+    cierre: futuro, cerrado: false, chicos: { Alias00001: "Jug U." },
+    creadoPor: STAFF.uid, creado: serverTimestamp(), ...extra,
+  });
+  const resp = (extra = {}) => ({ estado: "si", motivo: null, por: "familia", en: serverTimestamp(), ...extra });
+  const sembrar = (extra) => env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "confirmaciones", TOKEN), link(extra)));
+
+  test("el staff de la división crea el link; otros no; el token es largo", async () => {
+    await assertSucceeds(setDoc(doc(db(STAFF), "confirmaciones", TOKEN), link()));
+    await assertFails(setDoc(doc(db(STAFF), "confirmaciones", "corto"), link()));
+    await assertFails(setDoc(doc(db(STAFF), "confirmaciones", TOKEN + "x"), link({ divisionId: "m19" })));
+    await assertFails(setDoc(doc(db(JUG), "confirmaciones", TOKEN + "y"), link({ creadoPor: JUG.uid })));
+    await assertFails(setDoc(doc(anon(), "confirmaciones", TOKEN + "z"), link({ creadoPor: "x" })));
+  });
+
+  test("sin login: lee el link por su token pero no puede listar", async () => {
+    await sembrar();
+    await assertSucceeds(getDoc(doc(anon(), "confirmaciones", TOKEN)));
+    await assertFails(getDocs(collection(anon(), "confirmaciones")));
+    await assertFails(getDoc(doc(anon(), "confirmaciones", "corto")));
+    await assertSucceeds(getDocs(query(collection(db(STAFF), "confirmaciones"), where("divisionId", "==", "plantel"))));
+    await assertFails(getDocs(query(collection(db(JUG), "confirmaciones"), where("divisionId", "==", "plantel"))));
+  });
+
+  test("la familia responde por un chico de la lista antes del cierre", async () => {
+    await sembrar();
+    const r = doc(anon(), "confirmaciones", TOKEN, "respuestas", "Alias00001");
+    await assertSucceeds(setDoc(r, resp()));
+    await assertSucceeds(setDoc(r, resp({ estado: "no", motivo: "viaje" })));
+    await assertSucceeds(getDoc(r));
+    await assertFails(getDocs(collection(anon(), "confirmaciones", TOKEN, "respuestas")));
+    await assertFails(setDoc(doc(anon(), "confirmaciones", TOKEN, "respuestas", "Alias99999"), resp())); // no está en la lista
+    await assertFails(setDoc(r, resp({ estado: "quizas" })));
+    await assertFails(setDoc(r, resp({ por: "staff" })));
+    await assertFails(setDoc(r, resp({ motivo: "x".repeat(101) })));
+    await assertFails(setDoc(r, resp({ extra: 1 })));
+    await assertFails(deleteDoc(r));
+    await assertFails(updateDoc(doc(anon(), "confirmaciones", TOKEN), { cerrado: true }));
+  });
+
+  test("después del cierre o con el link cerrado, solo el staff responde", async () => {
+    await sembrar({ cierre: pasado });
+    await assertFails(setDoc(doc(anon(), "confirmaciones", TOKEN, "respuestas", "Alias00001"), resp()));
+    await assertSucceeds(setDoc(doc(db(STAFF), "confirmaciones", TOKEN, "respuestas", "Alias00001"), resp({ por: "staff" })));
+    await assertSucceeds(getDocs(collection(db(STAFF), "confirmaciones", TOKEN, "respuestas")));
+    await assertSucceeds(getDocs(collection(db(AT), "confirmaciones", TOKEN, "respuestas")));
+    await assertFails(setDoc(doc(db(AT), "confirmaciones", TOKEN, "respuestas", "Alias00001"), resp({ por: "staff" })));
+    await sembrar({ cerrado: true });
+    await assertFails(setDoc(doc(anon(), "confirmaciones", TOKEN, "respuestas", "Alias00001"), resp()));
+  });
+
+  test("mapa alias → documento: solo el staff lo lee y lo escribe", async () => {
+    await sembrar();
+    const m = (u) => doc(u, "confirmaciones", TOKEN, "privado", "mapa");
+    await assertSucceeds(setDoc(m(db(STAFF)), { jugadores: { Alias00001: "11111111" } }));
+    await assertSucceeds(getDoc(m(db(STAFF))));
+    await assertSucceeds(getDoc(m(db(AT))));
+    await assertFails(getDoc(m(anon())));
+    await assertFails(setDoc(m(anon()), { jugadores: {} }));
+    await assertFails(getDoc(m(db(JUG))));
+    await assertFails(setDoc(doc(db(STAFF), "confirmaciones", TOKEN, "privado", "otro"), { jugadores: {} }));
+  });
+
+  test("el staff actualiza el partido, la lista y el cierre, pero no la división", async () => {
+    await sembrar();
+    const ref = doc(db(STAFF), "confirmaciones", TOKEN);
+    await assertSucceeds(updateDoc(ref, { chicos: { Alias00001: "Jug U.", Alias00002: "Ana B." }, cerrado: true, actualizado: serverTimestamp() }));
+    await assertFails(updateDoc(ref, { divisionId: "m19" }));
+    await assertFails(updateDoc(doc(db(JUG), "confirmaciones", TOKEN), { cerrado: true }));
+  });
+});
