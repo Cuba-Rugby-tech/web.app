@@ -16,7 +16,7 @@ import { useConfirmar } from "@/components/ui/Confirmacion";
 import { deFecha, entrenamientosDeFecha, esLibre, MAX_MOTIVO, semanasDelMes, validarMotivo } from "@/lib/calendario";
 import { cargaPlanes, idPlan, totalMinutos, veEntrenamientos, type ResumenPlan } from "@/lib/entrenamientos";
 import { DIVISIONES, nombreDivision } from "@/lib/estructura";
-import { cargaPartidos, resultado, type Partido } from "@/lib/partidos";
+import { cargaPartidos, resultado, tituloPartido, type Partido } from "@/lib/partidos";
 import { fechaLocal } from "@/lib/presentismo";
 import { porDivision } from "@/lib/types";
 
@@ -126,7 +126,7 @@ export default function CalendarioPage() {
             <p key={p.id} className={`truncate ${p.estado === "suspendido" ? "text-tenue line-through" : "text-acento"}`}>
               🏆 {compacto ? "" : `${p.hora} · `}
               {nombreEquipo(p.equipoId) ? `${nombreEquipo(p.equipoId)} ` : ""}
-              {p.condicion === "local" ? "vs." : "en"} {p.rival}
+              {tituloPartido(p)}
               {r && ` ${p.puntosFavor}–${p.puntosContra}`}
             </p>
           );
@@ -355,7 +355,7 @@ function PanelDia({
               href={`/partidos/?division=${p.divisionId}&partido=${p.id}`}
               className="mt-2 flex items-center justify-between rounded-xl px-1 text-sm text-acento hover:underline"
             >
-              Ver partido vs. {p.rival} →{r && <PastillaResultado r={r} />}
+              Ver {tituloPartido(p)} →{r && <PastillaResultado r={r} />}
             </Link>
           );
         })}

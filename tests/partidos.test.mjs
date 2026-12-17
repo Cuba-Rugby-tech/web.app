@@ -131,3 +131,11 @@ describe("formación precargada", () => {
     assert.equal(formacionAnterior([], actual, activos), null);
   });
 });
+
+describe("título del partido", async () => {
+  const { tituloPartido } = await import("../src/lib/partidos.ts");
+  test("el local va primero", () => {
+    assert.equal(tituloPartido({ condicion: "local", rival: "CASI" }), "CUBA vs. CASI");
+    assert.equal(tituloPartido({ condicion: "visitante", rival: "SIC" }), "SIC vs. CUBA");
+  });
+});

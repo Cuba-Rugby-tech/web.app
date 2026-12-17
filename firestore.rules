@@ -925,7 +925,7 @@ service cloud.firestore {
     // ---------- Confirmación de partido por las familias (autorizado por los admins 12/2026) ----------
     // confirmaciones/{token}: link secreto por partido que el staff pasa A MANO (la app no envía nada).
     // Sin login: quien tiene el link lee ese documento (no se puede listar) y responde por un chico de la
-    // lista hasta el cierre (24 h antes). Solo nombre + inicial del apellido, con un alias al azar (nunca el DNI).
+    // lista hasta el cierre (24 h antes). Nombre y apellido, con un alias al azar (nunca el DNI).
     // El staff ve y corrige todo.
     function datosLinkValidos(p) {
       return p is map && p.keys().hasOnly(['fecha', 'hora', 'rival', 'condicion', 'lugar', 'torneo'])
