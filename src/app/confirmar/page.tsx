@@ -14,7 +14,7 @@ import {
   type LinkConfirmacion,
   type RespuestaConfirmacion,
 } from "@/lib/confirmaciones";
-import { tituloPartido } from "@/lib/partidos";
+import { esLinkMapa, tituloPartido } from "@/lib/partidos";
 import { normalizarBusqueda } from "@/lib/plantel";
 
 // Confirmación de partido para las familias: entran SIN login con el link que el staff pasó a mano.
@@ -125,6 +125,16 @@ export default function ConfirmarPage() {
             {p.lugar ? ` · ${p.lugar}` : ""}
             {p.torneo ? ` · ${p.torneo}` : ""}
           </p>
+          {p.mapa && esLinkMapa(p.mapa) && (
+            <a
+              href={p.mapa}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 inline-block rounded-xl border border-acento px-3 py-1.5 text-sm text-acento hover:bg-acento/10"
+            >
+              Cómo llegar 📍
+            </a>
+          )}
           <p className={`mt-2 text-xs ${estaAbierto ? "text-tenue" : "text-red-300"}`}>
             {estaAbierto
               ? `Podés responder hasta el ${fechaHora(link.cierre)} h.`

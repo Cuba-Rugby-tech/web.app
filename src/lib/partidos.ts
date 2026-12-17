@@ -58,6 +58,7 @@ export interface Partido {
   rivalId?: string | null; // club de la URBA (src/lib/clubes.ts); null = otro rival
   condicion: Condicion;
   lugar?: string | null;
+  mapa?: string | null; // link de Google Maps (opcional)
   torneo?: string | null;
   estado: EstadoPartido;
   puntosFavor?: number | null;
@@ -92,11 +93,16 @@ export interface DatosPartido {
   rivalId?: string | null; // club de la URBA (src/lib/clubes.ts); null = otro rival
   condicion: Condicion;
   lugar?: string;
+  mapa?: string;
   torneo?: string;
   estado: EstadoPartido;
   puntosFavor?: number | null;
   puntosContra?: number | null;
 }
+
+// Link de Google Maps (lo que da "Compartir" en Maps o la barra del navegador)
+export const esLinkMapa = (u: string) =>
+  /^https:\/\/(maps\.app\.goo\.gl\/|goo\.gl\/maps\/|(www\.)?google\.[a-z.]+\/maps|maps\.google\.[a-z.]+\/)/.test(u.trim());
 
 export function validarPartido(d: DatosPartido): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.fecha)) return "Elegí la fecha.";
@@ -105,6 +111,8 @@ export function validarPartido(d: DatosPartido): string | null {
   if (d.rival.trim().length > 60) return "El rival puede tener hasta 60 caracteres.";
   if ((d.lugar ?? "").length > 80) return "El lugar puede tener hasta 80 caracteres.";
   if ((d.torneo ?? "").length > 60) return "El torneo puede tener hasta 60 caracteres.";
+  const mapa = (d.mapa ?? "").trim();
+  if (mapa && (mapa.length > 300 || !esLinkMapa(mapa))) return "Pegá un link de Google Maps (maps.app.goo.gl o google.com/maps).";
   if (d.estado === "jugado") {
     if (!entero(d.puntosFavor, 0, MAX_PUNTOS) || !entero(d.puntosContra, 0, MAX_PUNTOS)) return "Cargá el resultado (puntos a favor y en contra).";
   }

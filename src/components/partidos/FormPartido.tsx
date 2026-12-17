@@ -95,6 +95,7 @@ export function FormPartido({
   const [rivalId, setRivalId] = useState<string | null>(partido ? (partido.rivalId ?? clubDelRival(partido)?.id ?? null) : null);
   const [condicion, setCondicion] = useState<Condicion>(partido?.condicion ?? "local");
   const [lugar, setLugar] = useState(partido?.lugar ?? "");
+  const [mapa, setMapa] = useState(partido?.mapa ?? "");
   const [torneo, setTorneo] = useState(partido?.torneo ?? "");
   const [estado, setEstado] = useState<EstadoPartido>(partido?.estado ?? "programado");
   const [pf, setPf] = useState(partido?.puntosFavor?.toString() ?? "");
@@ -129,7 +130,7 @@ export function FormPartido({
   const [error, setError] = useState<string | null>(null);
 
   const leer = (t: string) => (/^\d+$/.test(t.trim()) ? Number(t) : null);
-  const datos: DatosPartido = { fecha, hora, rival, rivalId, condicion, lugar, torneo, estado, puntosFavor: leer(pf), puntosContra: leer(pc) };
+  const datos: DatosPartido = { fecha, hora, rival, rivalId, condicion, lugar, mapa, torneo, estado, puntosFavor: leer(pf), puntosContra: leer(pc) };
   const planilla = aPlanilla(filas);
   const aviso = avisoPuntos({ estado, puntosFavor: datos.puntosFavor, planilla });
   const elegidos = new Set(filas.map((f) => f.jugadorId).filter(Boolean));
@@ -224,24 +225,41 @@ export function FormPartido({
         </div>
       </Campo>
 
-      <div className="grid grid-cols-2 gap-3">
+      {/* Al crear: sin Torneo ni Estado (nace "Programado"). Al editar se ven, para cargar el resultado. */}
+      <div className={partido ? "grid grid-cols-2 gap-3" : ""}>
         <Campo titulo="Lugar (opcional)" id="p-lugar">
           <input id="p-lugar" value={lugar} maxLength={80} onChange={(e) => setLugar(e.target.value)} className={input} />
         </Campo>
-        <Campo titulo="Torneo (opcional)" id="p-torneo">
-          <input id="p-torneo" value={torneo} maxLength={60} onChange={(e) => setTorneo(e.target.value)} className={input} />
-        </Campo>
+        {partido && (
+          <Campo titulo="Torneo (opcional)" id="p-torneo">
+            <input id="p-torneo" value={torneo} maxLength={60} onChange={(e) => setTorneo(e.target.value)} className={input} />
+          </Campo>
+        )}
       </div>
 
-      <Campo titulo="Estado">
-        <div className="flex flex-wrap gap-2">
-          {(Object.keys(ESTADOS_PARTIDO) as EstadoPartido[]).map((s) => (
-            <Opcion key={s} activo={estado === s} onClick={() => setEstado(s)}>
-              {ESTADOS_PARTIDO[s]}
-            </Opcion>
-          ))}
-        </div>
+      <Campo titulo="Ubicación en Google Maps (opcional)" id="p-mapa">
+        <input
+          id="p-mapa"
+          value={mapa}
+          maxLength={300}
+          inputMode="url"
+          placeholder="https://maps.app.goo.gl/…"
+          onChange={(e) => setMapa(e.target.value)}
+          className={input}
+        />
       </Campo>
+
+      {partido && (
+        <Campo titulo="Estado">
+          <div className="flex flex-wrap gap-2">
+            {(Object.keys(ESTADOS_PARTIDO) as EstadoPartido[]).map((s) => (
+              <Opcion key={s} activo={estado === s} onClick={() => setEstado(s)}>
+                {ESTADOS_PARTIDO[s]}
+              </Opcion>
+            ))}
+          </div>
+        </Campo>
+      )}
 
       {estado === "jugado" && (
         <div className="grid grid-cols-2 gap-3">

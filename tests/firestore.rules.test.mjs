@@ -832,6 +832,8 @@ describe("partidos", () => {
     await assertSucceeds(setDoc(doc(s, "partidos", "p1"), partido({ rival: "CASI", rivalId: "casi" })));
     await assertSucceeds(updateDoc(doc(s, "partidos", "p1"), { rival: "Selección X", rivalId: null }));
     await assertFails(setDoc(doc(s, "partidos", "p2"), partido({ rivalId: 5 })));
+    await assertSucceeds(updateDoc(doc(s, "partidos", "p1"), { mapa: "https://maps.app.goo.gl/AbC123" }));
+    await assertFails(updateDoc(doc(s, "partidos", "p1"), { mapa: "javascript:alert(1)" }));
   });
 
   test("el staff carga partidos de su división, no de otra", async () => {

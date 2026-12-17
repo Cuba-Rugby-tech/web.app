@@ -902,11 +902,17 @@ service cloud.firestore {
     }
 
     // La planilla ({ jugadorId: línea }) se valida en la app (src/lib/partidos.ts): las reglas no recorren mapas
+    // Link de Google Maps del lugar (opcional)
+    function linkMapaValido(v) {
+      return v == null || (v is string && v.size() <= 300 && v.matches('^https://.+'));
+    }
+
     function partidoValido(d) {
       return d.fecha is string && d.fecha.size() == 10
         && d.hora is string && d.hora.size() == 5
         && d.rival is string && d.rival.size() > 0 && d.rival.size() <= 60
         && textoOpcional(d.get('rivalId', null), 60)
+        && linkMapaValido(d.get('mapa', null))
         && d.condicion in ['local', 'visitante']
         && textoOpcional(d.get('lugar', null), 80)
         && textoOpcional(d.get('torneo', null), 60)
@@ -929,8 +935,9 @@ service cloud.firestore {
     // lista hasta el cierre (24 h antes). Nombre y apellido, con un alias al azar (nunca el DNI).
     // El staff ve y corrige todo.
     function datosLinkValidos(p) {
-      return p is map && p.keys().hasOnly(['fecha', 'hora', 'rival', 'rivalId', 'condicion', 'lugar', 'torneo'])
+      return p is map && p.keys().hasOnly(['fecha', 'hora', 'rival', 'rivalId', 'condicion', 'lugar', 'mapa', 'torneo'])
         && textoOpcional(p.get('rivalId', null), 60)
+        && linkMapaValido(p.get('mapa', null))
         && p.fecha is string && p.fecha.size() == 10
         && p.hora is string && p.hora.size() == 5
         && p.rival is string && p.rival.size() > 0 && p.rival.size() <= 60
@@ -998,13 +1005,13 @@ service cloud.firestore {
       allow read: if veTodo() || esStaffDe(resource.data.divisionId) || esATDe(resource.data.divisionId);
       allow create: if tomaLista(request.resource.data.divisionId)
         && request.resource.data.keys().hasOnly(['divisionId', 'equipoId', 'temporada', 'fecha', 'hora', 'rival', 'rivalId',
-             'condicion', 'lugar', 'torneo', 'estado', 'puntosFavor', 'puntosContra', 'planilla',
+             'condicion', 'lugar', 'mapa', 'torneo', 'estado', 'puntosFavor', 'puntosContra', 'planilla',
              'reloj', 'bonusOfensivo', 'bonusDefensivo', 'formacionDe', 'creadoPor', 'creado', 'actualizado'])
         && request.resource.data.temporada == temporadaActual()
         && request.resource.data.creadoPor == request.auth.uid
         && partidoValido(request.resource.data);
       allow update: if tomaLista(resource.data.divisionId)
-        && soloCambia(['equipoId', 'fecha', 'hora', 'rival', 'rivalId', 'condicion', 'lugar', 'torneo', 'estado',
+        && soloCambia(['equipoId', 'fecha', 'hora', 'rival', 'rivalId', 'condicion', 'lugar', 'mapa', 'torneo', 'estado',
              'puntosFavor', 'puntosContra', 'planilla', 'reloj', 'bonusOfensivo', 'bonusDefensivo', 'formacionDe', 'actualizado'])
         && partidoValido(request.resource.data);
       allow delete: if tomaLista(resource.data.divisionId);

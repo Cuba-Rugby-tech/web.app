@@ -240,6 +240,16 @@ export default function PartidosPage() {
                     <Link href={`/partidos/vivo/?id=${abierto.id}`} className="etiqueta corte-angulo mt-3 inline-block bg-acento px-4 py-2 text-fondo hover:bg-acento/90">
                       Día de partido →
                     </Link>
+                    {abierto.mapa && (
+                      <a
+                        href={abierto.mapa}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="etiqueta corte-angulo mt-3 inline-block border border-borde px-4 py-2 text-suave hover:bg-superficie-alta"
+                      >
+                        Cómo llegar 📍
+                      </a>
+                    )}
                     {abierto.estado === "programado" && (
                       <BotonLinkFamilias
                         partido={abierto}
