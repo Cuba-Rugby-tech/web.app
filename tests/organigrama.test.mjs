@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
 import {
-  descendientes, editaOrganigrama, hijos, leerImportacion, lugares, nodoValido, ordenAntesDe, padreDe, puedeMover, ultimoOrden,
+  descendientes, editaOrganigrama, porNombre, hijos, leerImportacion, lugares, nodoValido, ordenAntesDe, padreDe, puedeMover, ultimoOrden,
 } from "../src/lib/organigrama.ts";
 
 const N = {
@@ -49,6 +49,20 @@ describe("árbol", () => {
     assert.equal(puedeMover(N, "d1", "a"), true);
     assert.deepEqual(lugares(N, descendientes(N, "a")).map(([id]) => id), ["raiz"]);
     assert.deepEqual(lugares(N).map(([id]) => id), ["raiz", "a", "d"]);
+  });
+});
+
+describe("orden alfabético de las áreas", () => {
+  test("ignora mayúsculas y acentos", () => {
+    const G = {
+      t: { tipo: "grupo", t: "Tecnología", padre: "raiz", orden: 1 },
+      b: { tipo: "grupo", t: "Bienestar del Jugador / Estadisticas", padre: "raiz", orden: 2 },
+      j: { tipo: "grupo", t: "Rugby Juvenil", padre: "raiz", orden: 3 },
+      i: { tipo: "grupo", t: "rugby infantil", padre: "raiz", orden: 4 },
+      p: { tipo: "grupo", t: "Plantel", padre: "raiz", orden: 5 },
+      a: { tipo: "grupo", t: "Área nueva", padre: "raiz", orden: 6 },
+    };
+    assert.deepEqual(porNombre(G, Object.keys(G)), ["a", "b", "p", "i", "j", "t"]);
   });
 });
 

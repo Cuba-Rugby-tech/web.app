@@ -11,6 +11,7 @@ import {
   ordenAntesDe,
   padreDe,
   puedeMover,
+  porNombre,
   RAIZ,
   ultimoOrden,
   type NodoOrganigrama,
@@ -122,7 +123,8 @@ export function Arbol({ nodos, editando, onError }: { nodos: Nodos; editando: bo
 
   const ks = hijos(nodos, RAIZ);
   const ps = ks.filter((k) => nodos[k].tipo === "persona");
-  const gs = ks.filter((k) => nodos[k].tipo === "grupo");
+  // Las áreas o ramas que cuelgan de la raíz van siempre en orden alfabético
+  const gs = porNombre(nodos, ks.filter((k) => nodos[k].tipo === "grupo"));
   const ctx: Ctx = { nodos, editando, abiertas, alternar, form, setForm, onError };
 
   return (
