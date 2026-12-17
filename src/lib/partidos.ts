@@ -55,6 +55,7 @@ export interface Partido {
   fecha: string; // AAAA-MM-DD
   hora: string; // HH:MM
   rival: string;
+  rivalId?: string | null; // club de la URBA (src/lib/clubes.ts); null = otro rival
   condicion: Condicion;
   lugar?: string | null;
   torneo?: string | null;
@@ -88,6 +89,7 @@ export interface DatosPartido {
   fecha: string;
   hora: string;
   rival: string;
+  rivalId?: string | null; // club de la URBA (src/lib/clubes.ts); null = otro rival
   condicion: Condicion;
   lugar?: string;
   torneo?: string;

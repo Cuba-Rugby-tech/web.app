@@ -12,6 +12,7 @@ import { BarraApp } from "@/components/navegacion/BarraApp";
 import { leerLesionesAbiertas } from "@/components/disponibilidad/datos";
 import { borrarPartido, guardarPartido, leerPartidos } from "@/components/partidos/datos";
 import { FormPartido } from "@/components/partidos/FormPartido";
+import { EscudoRival } from "@/components/partidos/EscudoRival";
 import { ItemPartido, PastillaResultado } from "@/components/partidos/ItemPartido";
 import { useConfirmar } from "@/components/ui/Confirmacion";
 import { DIVISIONES, nombreDivision, TEMPORADA_ACTUAL } from "@/lib/estructura";
@@ -229,7 +230,10 @@ export default function PartidosPage() {
           <aside className="relative h-full w-full max-w-2xl overflow-y-auto bg-panel px-6 pt-6 shadow-xl">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 className="titulo text-2xl text-texto">{abierto === "nuevo" ? "Nuevo partido" : tituloPartido(abierto)}</h2>
+                <h2 className="titulo flex items-center gap-3 text-2xl text-texto">
+                  {abierto !== "nuevo" && <EscudoRival p={abierto} tam={40} />}
+                  {abierto === "nuevo" ? "Nuevo partido" : tituloPartido(abierto)}
+                </h2>
                 <p className="text-sm text-acento">{nombreDivision(div)}</p>
                 {abierto !== "nuevo" && (
                   <div className="flex flex-wrap items-start gap-x-3">

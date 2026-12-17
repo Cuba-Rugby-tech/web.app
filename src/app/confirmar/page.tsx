@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 
 import { leerLink, leerRespuesta, responder } from "@/components/confirmaciones/datos";
+import { EscudoRival } from "@/components/partidos/EscudoRival";
 import { fechaPartido } from "@/components/partidos/ItemPartido";
 import {
   abierto,
@@ -115,7 +116,8 @@ export default function ConfirmarPage() {
       <>
         <section className="mt-6 rounded-2xl border border-borde bg-superficie p-4">
           <p className="etiqueta text-acento">{link.equipo}</p>
-          <p className="titulo mt-1 text-2xl text-texto">
+          <p className="titulo mt-1 flex items-center gap-3 text-2xl text-texto">
+            <EscudoRival p={p} tam={40} />
             {tituloPartido(p)}
           </p>
           <p className="mt-1 text-sm text-suave">
@@ -139,7 +141,7 @@ export default function ConfirmarPage() {
               placeholder="Buscar por nombre"
               className="mt-2 w-full rounded-xl border border-borde bg-panel px-3 py-2 text-texto placeholder:text-tenue"
             />
-            <ul className="mt-3 grid grid-cols-2 gap-2">
+            <ul className="mt-3 grid gap-2">
               {lista.map(([id, n]) => (
                 <li key={id}>
                   <button

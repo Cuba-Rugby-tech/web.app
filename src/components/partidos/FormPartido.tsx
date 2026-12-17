@@ -1,5 +1,7 @@
 "use client";
 
+import { CampoRival } from "@/components/partidos/CampoRival";
+import { clubDelRival } from "@/lib/clubes";
 import { useMemo, useState } from "react";
 
 import type { Equipo } from "@/components/equipos/useEquipos";
@@ -89,6 +91,8 @@ export function FormPartido({
   const [fecha, setFecha] = useState(partido?.fecha ?? fechaLocal());
   const [hora, setHora] = useState(partido?.hora ?? "15:30");
   const [rival, setRival] = useState(partido?.rival ?? "");
+  // Partidos viejos sin rivalId: se asocian solos si el nombre coincide con un club de la URBA
+  const [rivalId, setRivalId] = useState<string | null>(partido ? (partido.rivalId ?? clubDelRival(partido)?.id ?? null) : null);
   const [condicion, setCondicion] = useState<Condicion>(partido?.condicion ?? "local");
   const [lugar, setLugar] = useState(partido?.lugar ?? "");
   const [torneo, setTorneo] = useState(partido?.torneo ?? "");
@@ -125,7 +129,7 @@ export function FormPartido({
   const [error, setError] = useState<string | null>(null);
 
   const leer = (t: string) => (/^\d+$/.test(t.trim()) ? Number(t) : null);
-  const datos: DatosPartido = { fecha, hora, rival, condicion, lugar, torneo, estado, puntosFavor: leer(pf), puntosContra: leer(pc) };
+  const datos: DatosPartido = { fecha, hora, rival, rivalId, condicion, lugar, torneo, estado, puntosFavor: leer(pf), puntosContra: leer(pc) };
   const planilla = aPlanilla(filas);
   const aviso = avisoPuntos({ estado, puntosFavor: datos.puntosFavor, planilla });
   const elegidos = new Set(filas.map((f) => f.jugadorId).filter(Boolean));
@@ -198,7 +202,15 @@ export function FormPartido({
       </div>
 
       <Campo titulo="Rival" id="p-rival">
-        <input id="p-rival" value={rival} maxLength={60} onChange={(e) => setRival(e.target.value)} className={input} />
+        <CampoRival
+          rival={rival}
+          rivalId={rivalId}
+          onCambiar={(r, id) => {
+            setRival(r);
+            setRivalId(id);
+          }}
+          clase={input}
+        />
       </Campo>
 
       <Campo titulo="Condición">

@@ -44,6 +44,7 @@ export async function guardarPartido(p: {
     fecha: p.datos.fecha,
     hora: p.datos.hora,
     rival: p.datos.rival.trim(),
+    rivalId: p.datos.rivalId ?? null,
     condicion: p.datos.condicion,
     lugar: p.datos.lugar?.trim() || null,
     torneo: p.datos.torneo?.trim() || null,

@@ -827,6 +827,13 @@ describe("partidos", () => {
     creadoPor: STAFF.uid, ...extra,
   });
 
+  test("rival: club de la URBA (rivalId) u otro rival (null)", async () => {
+    const s = db(STAFF);
+    await assertSucceeds(setDoc(doc(s, "partidos", "p1"), partido({ rival: "CASI", rivalId: "casi" })));
+    await assertSucceeds(updateDoc(doc(s, "partidos", "p1"), { rival: "Selección X", rivalId: null }));
+    await assertFails(setDoc(doc(s, "partidos", "p2"), partido({ rivalId: 5 })));
+  });
+
   test("el staff carga partidos de su división, no de otra", async () => {
     const s = db(STAFF);
     await assertSucceeds(setDoc(doc(s, "partidos", "p1"), partido()));
@@ -1619,7 +1626,7 @@ describe("confirmación de partido (familias sin login)", () => {
   const pasado = new Date(Date.now() - 3600 * 1000);
   const link = (extra = {}) => ({
     partidoId: "p1", divisionId: "plantel", temporada: "2026", equipo: "Primera",
-    partido: { fecha: "2026-12-20", hora: "10:30", rival: "Rival", condicion: "local", lugar: null, torneo: null },
+    partido: { fecha: "2026-12-20", hora: "10:30", rival: "Rival", rivalId: "casi", condicion: "local", lugar: null, torneo: null },
     cierre: futuro, cerrado: false, chicos: { Alias00001: "Jug U." },
     creadoPor: STAFF.uid, creado: serverTimestamp(), ...extra,
   });
