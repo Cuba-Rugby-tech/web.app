@@ -23,6 +23,7 @@ import {
   precargarFormacion,
   vaciarFormacion,
 } from "@/components/partidos/datos";
+import { PanelConfirmaciones } from "@/components/confirmaciones/PanelConfirmaciones";
 import { EnVivo } from "@/components/partidos/EnVivo";
 import { fechaPartido } from "@/components/partidos/ItemPartido";
 import {
@@ -81,7 +82,7 @@ export default function DiaDePartidoPage() {
   );
   const [error, setError] = useState<string | null>(null);
   const [eligiendo, setEligiendo] = useState<number | null>(null);
-  const [pestana, setPestana] = useState<"formacion" | "vivo">("formacion");
+  const [pestana, setPestana] = useState<"formacion" | "vivo" | "familias">("formacion");
   const [partidosDiv, setPartidosDiv] = useState<Partido[] | null>(null);
   const precargaIntentada = useRef(false);
   const confirmar = useConfirmar();
@@ -275,18 +276,28 @@ export default function DiaDePartidoPage() {
             </p>
 
             <div className="mt-4 flex gap-2 text-sm">
-              {(["formacion", "vivo"] as const).map((t) => (
+              {(["formacion", "vivo", "familias"] as const).map((t) => (
                 <button
                   key={t}
                   onClick={() => setPestana(t)}
                   className={`rounded-full px-3 py-1.5 ${pestana === t ? "bg-acento text-fondo" : "border border-borde text-suave hover:bg-superficie-alta"}`}
                 >
-                  {t === "formacion" ? "Formación" : "En vivo"}
+                  {t === "formacion" ? "Formación" : t === "vivo" ? "En vivo" : "Familias"}
                 </button>
               ))}
             </div>
 
-            {pestana === "vivo" ? (
+            {pestana === "familias" ? (
+              <PanelConfirmaciones
+                partido={partido}
+                jugadores={jugadores}
+                equipo={
+                  nombreEquipo(partido.equipoId) ??
+                  nombreDivision(partido.divisionId)
+                }
+                uid={uid}
+              />
+            ) : pestana === "vivo" ? (
               <EnVivo
                 partido={partido}
                 nombre={nombre}
