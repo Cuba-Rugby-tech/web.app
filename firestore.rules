@@ -836,7 +836,7 @@ service cloud.firestore {
 
     function avisoGimnasioValido(d, avisoId) {
       return d.keys().hasOnly(['jugadorId', 'divisionId', 'rutinaId', 'rutinaNombre', 'fecha', 'semana', 'rpe', 'minutos', 'creado',
-             'sueno', 'energia', 'estres'])
+             'sueno', 'energia', 'estres', 'ejercicios'])
         && esElJugador(d.jugadorId)
         && d.divisionId == divisionDe(d.jugadorId)
         && d.fecha is string && d.fecha.size() == 10
@@ -853,6 +853,9 @@ service cloud.firestore {
         && (d.minutos == null || (d.minutos is int && d.minutos >= 1 && d.minutos <= 300))
         // Wellness opcional (1 a 5)
         && unoACinco(d.get('sueno', null)) && unoACinco(d.get('energia', null)) && unoACinco(d.get('estres', null))
+        // Registro serie por serie (12/2026, opcional): hasta 20 ejercicios; cada serie se valida en la app
+        // (src/lib/gimnasio.ts, validarEjerciciosHechos): las reglas no recorren listas
+        && (d.get('ejercicios', null) == null || (d.ejercicios is list && d.ejercicios.size() <= 20))
         && d.creado == request.time;
     }
 

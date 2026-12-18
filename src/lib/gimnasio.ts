@@ -446,6 +446,90 @@ export interface AvisoGimnasio {
   sueno?: number | null;
   energia?: number | null;
   estres?: number | null;
+  // Registro serie por serie (12/2026, opcional): lo que el jugador hizo en el gimnasio
+  ejercicios?: EjercicioHecho[] | null;
+}
+
+// ---------- Registro serie por serie (12/2026, idea de Spectrum Coach) ----------
+// El jugador entrena con la rutina en el celular: por serie carga reps (o segundos) y kg, y opcional las
+// repeticiones en reserva (RIR). Solo se guardan las series que tildó. Se guarda dentro del aviso.
+
+export interface SerieHecha {
+  reps: number; // repeticiones o segundos (si el ejercicio es por tiempo)
+  kg: number | null; // null = sin carga
+  rir?: number | null; // repeticiones en reserva (0 a 5)
+}
+
+export interface EjercicioHecho {
+  ejercicioId: string;
+  seg?: boolean;
+  series: SerieHecha[];
+}
+
+export const MAX_SERIES_HECHAS = 10;
+export const RIRS = [0, 1, 2, 3, 4, 5];
+export const DESCANSOS = [60, 90, 120]; // segundos
+
+export function validarEjerciciosHechos(xs: EjercicioHecho[]): string | null {
+  if (xs.length > MAX_EJERCICIOS) return `Hasta ${MAX_EJERCICIOS} ejercicios.`;
+  for (const x of xs) {
+    if (!x.ejercicioId || x.series.length === 0 || x.series.length > MAX_SERIES_HECHAS)
+      return `Cada ejercicio, de 1 a ${MAX_SERIES_HECHAS} series.`;
+    for (const s of x.series) {
+      if (x.seg ? !entero(s.reps, 1, MAX_SEGUNDOS) : !entero(s.reps, 1, 50))
+        return x.seg ? `Segundos: de 1 a ${MAX_SEGUNDOS}.` : "Repeticiones: de 1 a 50.";
+      if (s.kg !== null && !(typeof s.kg === "number" && s.kg > 0 && s.kg <= 500))
+        return "Carga: de 0,5 a 500 kg (o vacío si es sin carga).";
+      if (s.rir != null && !entero(s.rir, 0, 5)) return "RIR: de 0 a 5.";
+    }
+  }
+  return null;
+}
+
+// Las series del aviso como líneas de sesión (una por serie) para el tonelaje y los máximos
+export const lineasDeAviso = (a: Pick<AvisoGimnasio, "ejercicios">): LineaHecha[] =>
+  (a.ejercicios ?? []).flatMap((x) =>
+    x.series.map((s) => ({ ejercicioId: x.ejercicioId, series: 1, reps: s.reps, kg: x.seg ? null : s.kg })),
+  );
+
+// % del 1RM de una serie (redondeado), si el ejercicio tiene test y el jugador tiene 1RM
+export const pctDe1RM = (kg: number | null, rm: number | null) =>
+  kg && rm ? Math.round((kg / rm) * 100) : null;
+
+export interface MaximoEjercicio {
+  ejercicioId: string;
+  mejorKg: number;
+  reps: number;
+  fecha: string;
+  rmEstimado: number | null;
+  historial: { fecha: string; kg: number; reps: number }[]; // mejor serie de cada sesión, de la más vieja a la última
+  delta: number | null; // última sesión contra la anterior (kg)
+}
+
+// Mis máximos: mejor serie por ejercicio en los avisos del jugador, con su historial
+export function maximosDelJugador(avisos: Pick<AvisoGimnasio, "fecha" | "ejercicios">[]): MaximoEjercicio[] {
+  const m = new Map<string, MaximoEjercicio>();
+  for (const a of [...avisos].sort((x, y) => x.fecha.localeCompare(y.fecha))) {
+    for (const x of a.ejercicios ?? []) {
+      if (x.seg) continue;
+      const conKg = x.series.filter((s): s is SerieHecha & { kg: number } => s.kg !== null && s.reps >= 1);
+      if (!conKg.length) continue;
+      const mejor = conKg.reduce((b, s) => (s.kg > b.kg || (s.kg === b.kg && s.reps > b.reps) ? s : b));
+      const rm = Math.max(...conKg.map((s) => epley(s.kg, s.reps) ?? 0)) || null;
+      const e = m.get(x.ejercicioId) ?? {
+        ejercicioId: x.ejercicioId, mejorKg: 0, reps: 0, fecha: a.fecha, rmEstimado: null, historial: [], delta: null,
+      };
+      e.historial.push({ fecha: a.fecha, kg: mejor.kg, reps: mejor.reps });
+      if (mejor.kg > e.mejorKg || (mejor.kg === e.mejorKg && mejor.reps >= e.reps))
+        Object.assign(e, { mejorKg: mejor.kg, reps: mejor.reps, fecha: a.fecha });
+      if (rm !== null && (e.rmEstimado === null || rm > e.rmEstimado)) e.rmEstimado = rm;
+      m.set(x.ejercicioId, e);
+    }
+  }
+  return [...m.values()].map((e) => {
+    const h = e.historial;
+    return { ...e, delta: h.length > 1 ? h[h.length - 1].kg - h[h.length - 2].kg : null };
+  });
 }
 
 export type ClaveWellness = "sueno" | "energia" | "estres";
@@ -503,12 +587,13 @@ export function totalesConAvisos(
     if (x.claves!.includes(clave)) continue;
     x.claves!.push(clave);
     x.sesiones++;
+    x.carga += tonelaje({ ejercicios: lineasDeAviso(a) });
     x.cargaInterna += cargaInterna(a.rpe, a.minutos) ?? 0;
   }
   return t;
 }
 
-// Para la ficha: los avisos como sesiones del jugador (sin ejercicios), salvo los que ya están registrados
+// Para la ficha: los avisos como sesiones del jugador (con sus series, si las registró), salvo los que ya están registrados
 export function sesionesConAvisos(
   sesiones: SesionGimnasio[],
   avisos: AvisoGimnasio[],
@@ -528,7 +613,7 @@ export function sesionesConAvisos(
       rutinaNombre: a.rutinaNombre,
       temporada: "",
       duracion: a.minutos,
-      registros: { [a.jugadorId]: { rpe: a.rpe, ejercicios: [] } },
+      registros: { [a.jugadorId]: { rpe: a.rpe, ejercicios: lineasDeAviso(a) } },
     }));
   return [...sesiones, ...extra];
 }

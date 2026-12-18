@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { ejerciciosDelJugador, epley, lunesDe, resumenSemana, semanasDelJugador, sumarDias, totalesSemana, variacion, cargaInterna, catalogo, jugadoresDeRutina, planificado, resumenSesion, tonelaje, validarDuracion, validarRegistro, EJERCICIOS_BASE, idEjercicio, kgDesdePct, rutinasPara, textoLinea, validarEjercicio, validarRutina, totalesConAvisos, validarAviso, sesionesConAvisos, vigente, validarHasta, validarDetalle, adherencia, promedioWellness } from "../src/lib/gimnasio.ts";
+import { ejerciciosDelJugador, epley, lunesDe, resumenSemana, semanasDelJugador, sumarDias, totalesSemana, variacion, cargaInterna, catalogo, jugadoresDeRutina, planificado, resumenSesion, tonelaje, validarDuracion, validarRegistro, EJERCICIOS_BASE, idEjercicio, kgDesdePct, rutinasPara, textoLinea, validarEjercicio, validarRutina, totalesConAvisos, validarAviso, sesionesConAvisos, vigente, validarHasta, validarDetalle, adherencia, promedioWellness, maximosDelJugador, validarEjerciciosHechos, lineasDeAviso, pctDe1RM } from "../src/lib/gimnasio.ts";
 
 test("idEjercicio arma un id sin tildes ni símbolos", () => {
   assert.equal(idEjercicio("Press inclinado c/ mancuernas"), "press-inclinado-c-mancuernas");
@@ -232,4 +232,32 @@ test("adherencia: 4 semanas completas, con tope en el objetivo de cada semana", 
   ];
   assert.deepEqual(adherencia(fechas, 2, hoy), { pct: 63, hechas: 5, esperadas: 8 });
   assert.deepEqual(adherencia([], 0, hoy), { pct: null, hechas: 0, esperadas: 0 });
+});
+
+test("registro serie por serie: validación, líneas, tonelaje en los totales y máximos", () => {
+  const sent = (series) => ({ ejercicioId: "sentadilla", series });
+  assert.equal(validarEjerciciosHechos([sent([{ reps: 5, kg: 100, rir: 2 }])]), null);
+  assert.match(validarEjerciciosHechos([sent([{ reps: 0, kg: 100 }])]), /Repeticiones/);
+  assert.match(validarEjerciciosHechos([sent([{ reps: 5, kg: 100, rir: 6 }])]), /RIR/);
+  assert.match(validarEjerciciosHechos([sent([])]), /series/);
+  assert.equal(validarEjerciciosHechos([{ ejercicioId: "plancha", seg: true, series: [{ reps: 60, kg: null }] }]), null);
+
+  const a1 = { id: "a1", jugadorId: "J1", divisionId: "plantel", rutinaId: "r1", rutinaNombre: "F", fecha: "2026-12-14", semana: "2026-12-14", rpe: 8, minutos: 60,
+    ejercicios: [sent([{ reps: 5, kg: 100 }, { reps: 5, kg: 105 }]), { ejercicioId: "plancha", seg: true, series: [{ reps: 60, kg: 20 }] }] };
+  const a2 = { ...a1, id: "a2", fecha: "2026-12-16", ejercicios: [sent([{ reps: 3, kg: 110 }])] };
+  assert.equal(lineasDeAviso(a1).length, 3);
+  assert.equal(lineasDeAviso(a1)[2].kg, null); // por tiempo: sin tonelaje
+  const t = totalesConAvisos({}, [a1]);
+  assert.equal(t.J1.carga, 5 * 100 + 5 * 105);
+  assert.equal(t.J1.cargaInterna, 480);
+
+  const [m] = maximosDelJugador([a2, a1]);
+  assert.equal(m.ejercicioId, "sentadilla");
+  assert.equal(m.mejorKg, 110);
+  assert.equal(m.fecha, "2026-12-16");
+  assert.equal(m.delta, 5);
+  assert.deepEqual(m.historial.map((h) => h.kg), [105, 110]);
+  assert.equal(maximosDelJugador([a1]).length, 1); // la plancha (por tiempo) no entra
+  assert.equal(pctDe1RM(80, 100), 80);
+  assert.equal(pctDe1RM(null, 100), null);
 });
