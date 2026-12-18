@@ -862,6 +862,27 @@ service cloud.firestore {
         && d.creado == request.time;
     }
 
+    // Ranking de gimnasio (12/2026, autorizado por los admins): una ficha por jugador con su nombre, su puesto y
+    // su mejor marca de la temporada por ejercicio (nada más de su ficha). Lo escriben el propio jugador (al avisar
+    // con series) y el PF / Capitanía / admin; nombre y puesto tienen que ser los de su ficha.
+    // Lo leen los jugadores de la división y quienes ven el gimnasio de esa división.
+    function rankingValido(d, jugadorId) {
+      let j = get(/databases/$(database)/documents/jugadores/$(jugadorId)).data;
+      return d.keys().hasOnly(['divisionId', 'temporada', 'nombre', 'puesto', 'ejercicios', 'actualizado'])
+        && d.divisionId == j.divisionActual
+        && d.temporada == temporadaActual()
+        && d.nombre == j.nombre + ' ' + j.apellido
+        && d.puesto == j.get('puestoNumero', null)
+        && d.ejercicios is map && d.ejercicios.size() <= 60
+        && d.actualizado == request.time;
+    }
+
+    match /gimnasioRanking/{jugadorId} {
+      allow read: if veTests(resource.data.divisionId) || esJugadorDe(resource.data.divisionId);
+      allow create, update: if (esElJugador(jugadorId) || cargaTests()) && rankingValido(request.resource.data, jugadorId);
+      allow delete: if cargaTests();
+    }
+
     // Rutinas individuales (readaptación, trabajo extra): las asignan PF, médico / kine, AT de la división,
     // Capitanía y admin. Las ven además el staff / manager de la división y el propio jugador.
     function asignaIndividual(divisionId) {

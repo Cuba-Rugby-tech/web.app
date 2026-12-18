@@ -1820,3 +1820,30 @@ describe("confirmación de partido (familias sin login)", () => {
     await assertFails(updateDoc(doc(db(JUG), "confirmaciones", TOKEN), { cerrado: true }));
   });
 });
+
+describe("ranking de gimnasio", () => {
+  const fila = (extra = {}) => ({
+    divisionId: "plantel", temporada: "2026", nombre: "Jug Uno", puesto: null,
+    ejercicios: { sentadilla: { rm: 116.5, kg: 100, reps: 5, fecha: "2026-12-10" } },
+    actualizado: serverTimestamp(), ...extra,
+  });
+
+  test("el jugador escribe la suya con su nombre y puesto; la ven su división y el staff", async () => {
+    const j = db(JUG);
+    await assertSucceeds(setDoc(doc(j, "gimnasioRanking", "11111111"), fila()));
+    await assertFails(setDoc(doc(j, "gimnasioRanking", "11111111"), fila({ nombre: "Otro Nombre" })));
+    await assertFails(setDoc(doc(j, "gimnasioRanking", "11111111"), fila({ puesto: 9 })));
+    await assertFails(setDoc(doc(j, "gimnasioRanking", "11111111"), fila({ dni: "1" }))); // nada más de la ficha
+    await assertFails(setDoc(doc(j, "gimnasioRanking", "22222222"), fila({ divisionId: "m19", nombre: "Otro Dos" })));
+    await assertSucceeds(getDocs(query(collection(j, "gimnasioRanking"), where("divisionId", "==", "plantel"))));
+    await assertFails(getDocs(query(collection(j, "gimnasioRanking"), where("divisionId", "==", "m19"))));
+    await assertSucceeds(getDocs(query(collection(db(STAFF), "gimnasioRanking"), where("divisionId", "==", "plantel"))));
+    await assertFails(deleteDoc(doc(j, "gimnasioRanking", "11111111")));
+  });
+
+  test("el PF escribe y borra la de cualquiera; el staff no escribe", async () => {
+    await assertSucceeds(setDoc(doc(db(PF), "gimnasioRanking", "22222222"), fila({ divisionId: "m19", nombre: "Otro Dos" })));
+    await assertFails(setDoc(doc(db(STAFF), "gimnasioRanking", "11111111"), fila()));
+    await assertSucceeds(deleteDoc(doc(db(PF), "gimnasioRanking", "22222222")));
+  });
+});
