@@ -2,6 +2,8 @@
 // Arman las rutinas el preparador físico, coordinación y admin (igual que cargaTests() en firestore.rules).
 // El staff de la división las consulta. Los jugadores no ven nada (por ahora).
 
+import { videoValido } from "./entrenamientos.ts";
+
 export { cargaTests as cargaGimnasio } from "./tests.ts";
 
 export type Grupo =
@@ -35,6 +37,22 @@ export interface Ejercicio {
   grupo: Grupo;
   test?: TestRM | null; // si la carga en % se calcula con el 1RM de ese test
   base?: boolean; // del catálogo fijo (no se borra)
+  video?: string | null; // link de YouTube o Drive (gimnasioDetalles)
+  nota?: string | null; // nota técnica del PF (gimnasioDetalles)
+}
+
+// Video y nota de un ejercicio (del catálogo fijo o propio): gimnasioDetalles/{ejercicioId}
+export interface DetalleEjercicio {
+  video: string | null;
+  nota: string | null;
+}
+
+export const MAX_NOTA = 200;
+
+export function validarDetalle(d: DetalleEjercicio): string | null {
+  if (d.video && !videoValido(d.video)) return "El video tiene que ser un link de YouTube o de Google Drive (https://…).";
+  if (d.nota && d.nota.length > MAX_NOTA) return `La nota, hasta ${MAX_NOTA} caracteres.`;
+  return null;
 }
 
 // Catálogo fijo. El preparador físico suma otros (gimnasioEjercicios).
@@ -61,16 +79,26 @@ export const EJERCICIOS_BASE: Ejercicio[] = [
   base: true,
 }));
 
-// Base + propios, sin repetir id, ordenados por grupo y nombre
-export function catalogo(propios: Ejercicio[]): Ejercicio[] {
+// Base + propios, sin repetir id, ordenados por grupo y nombre, con su video y nota (si tienen)
+export function catalogo(
+  propios: Ejercicio[],
+  detalles: Record<string, DetalleEjercicio> = {},
+): Ejercicio[] {
   const ids = new Set(EJERCICIOS_BASE.map((e) => e.id));
   const orden = (g: Grupo) => GRUPOS.findIndex((x) => x.id === g);
+  const conDetalle = (e: Ejercicio): Ejercicio => ({
+    ...e,
+    video: detalles[e.id]?.video ?? null,
+    nota: detalles[e.id]?.nota ?? null,
+  });
   return [
     ...EJERCICIOS_BASE,
     ...propios
       .filter((e) => !ids.has(e.id))
       .map((e) => ({ ...e, base: false })),
-  ].sort(
+  ]
+    .map(conDetalle)
+    .sort(
     (a, b) =>
       orden(a.grupo) - orden(b.grupo) || a.nombre.localeCompare(b.nombre, "es"),
   );
