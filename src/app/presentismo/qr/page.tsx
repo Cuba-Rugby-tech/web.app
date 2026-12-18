@@ -9,7 +9,7 @@ import { ingresarConGoogle, salir } from "@/components/auth/acciones";
 import { useAuth } from "@/components/auth/AuthProvider";
 import type { DivisionDoc } from "@/components/divisiones/useDivisiones";
 import { darPresente, leerMiCheckin, type Checkin } from "@/components/presentismo/datos";
-import { esLibre } from "@/lib/calendario";
+import { enReceso, esLibre } from "@/lib/calendario";
 import { nombreDivision } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { entrenamientosDelDia, type Horario } from "@/lib/horarios";
@@ -65,6 +65,7 @@ export default function DarPresentePage() {
         const momento = new Date();
         if (esLibre(div.diasLibres, fechaLocal(momento)))
           return setEstado({ tipo: "libre", divisionId, motivo: div.diasLibres?.[fechaLocal(momento)] ?? "" });
+        if (enReceso(div.temporadas, fechaLocal(momento))) return setEstado({ tipo: "libre", divisionId, motivo: "Receso de temporada" });
         const horario = sesionEnVentana(div.horarios ?? [], momento);
         if (!horario)
           return setEstado({ tipo: "sinSesion", divisionId, hoy: entrenamientosDelDia(div.horarios ?? [], momento) });

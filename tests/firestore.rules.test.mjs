@@ -902,6 +902,7 @@ describe("calendario (días libres)", () => {
     await assertSucceeds(updateDoc(doc(s, "divisiones", "plantel"), { "diasLibres.2026-12-25": "Navidad" }));
     await assertSucceeds(updateDoc(doc(s, "divisiones", "plantel"), { diasLibres: {} }));
     await assertFails(updateDoc(doc(s, "divisiones", "plantel"), { horarios: [] }));
+    await assertFails(updateDoc(doc(s, "divisiones", "plantel"), { temporadas: { 2027: { inicio: "2027-03-01", fin: "2027-11-30" } } }));
     await assertFails(updateDoc(doc(s, "divisiones", "plantel"), { diasLibres: "x" }));
     await assertFails(updateDoc(doc(s, "divisiones", "m19"), { "diasLibres.2026-12-25": "Navidad" }));
   });
@@ -909,6 +910,15 @@ describe("calendario (días libres)", () => {
   test("coordinación marca en cualquier división; jugador, médico y PF no", async () => {
     await assertSucceeds(updateDoc(doc(db(COORD), "divisiones", "plantel"), { "diasLibres.2026-12-25": "Navidad" }));
     for (const u of [JUG, MED, PF]) await assertFails(updateDoc(doc(db(u), "divisiones", "plantel"), { "diasLibres.2026-12-31": "" }));
+  });
+
+  test("inicio y fin de temporada: los editan coordinación y admin; staff, jugador, médico y PF no", async () => {
+    const t = { temporadas: { 2027: { inicio: "2027-03-01", fin: "2027-11-30" } } };
+    await assertSucceeds(updateDoc(doc(db(COORD), "divisiones", "plantel"), t));
+    await assertSucceeds(updateDoc(doc(db(ADMIN), "divisiones", "plantel"), t));
+    await assertFails(updateDoc(doc(db(COORD), "divisiones", "plantel"), { temporadas: "x" }));
+    const otra = { temporadas: { 2027: { inicio: "2027-03-15", fin: "2027-11-30" } } }; // un valor distinto (escribir el mismo no cambia nada)
+    for (const u of [STAFF, JUG, MED, PF]) await assertFails(updateDoc(doc(db(u), "divisiones", "plantel"), otra));
   });
 });
 

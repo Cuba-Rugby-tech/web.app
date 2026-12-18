@@ -9,7 +9,7 @@ import { useDivisiones } from "@/components/divisiones/useDivisiones";
 import { BarraApp } from "@/components/navegacion/BarraApp";
 import { abrirSesion, leerCheckins, leerSesion, type Sesion } from "@/components/presentismo/datos";
 import { DIVISIONES, nombreDivision, RAMAS } from "@/lib/estructura";
-import { esLibre } from "@/lib/calendario";
+import { esLibre, sinActividad } from "@/lib/calendario";
 import { entrenamientosDelDia, LUGARES, nombreDia, diaISO, type Horario } from "@/lib/horarios";
 import { fechaLocal, idSesion } from "@/lib/presentismo";
 import { esStaff } from "@/lib/types";
@@ -57,7 +57,7 @@ export default function PresentismoPage() {
     const [a, m, d] = fecha.split("-").map(Number);
     const dia = new Date(a, m - 1, d);
     return RAMAS.flatMap((r) => r.divisiones)
-      .filter((id) => permitidas.includes(id) && !esLibre(divisiones[id]?.diasLibres, fecha))
+      .filter((id) => permitidas.includes(id) && !sinActividad(divisiones[id]?.diasLibres, divisiones[id]?.temporadas, fecha))
       .flatMap((divisionId) =>
         entrenamientosDelDia(divisiones[divisionId]?.horarios ?? [], dia).map((h) => ({
           ...h,
