@@ -233,6 +233,41 @@ function Contenido({ perfil, ruta, expandida, onNavegar }: { perfil: Perfil | nu
   );
 }
 
+// Accesos rápidos del jugador (celular): lo que hace todos los días, a un toque
+const ACCESOS_JUGADOR: { href: string; ruta: string; texto: string; icono: Icono }[] = [
+  { href: "/presentismo/qr/", ruta: "/presentismo/qr/", texto: "Presente", icono: "presentismo" },
+  { href: "/gimnasio/mio/", ruta: "/gimnasio/mio/", texto: "Gimnasio", icono: "gimnasio" },
+  { href: "/nutricion/registro/", ruta: "/nutricion/registro/", texto: "Agua", icono: "agua" },
+  { href: "/lesiones/mias/?avisar=1", ruta: "/lesiones/mias/", texto: "Lesión", icono: "lesiones" },
+];
+
+function BarraInferior({ ruta }: { ruta: string }) {
+  return (
+    <nav
+      aria-label="Accesos rápidos"
+      className="barra-inferior fixed inset-x-0 bottom-0 z-30 border-t border-borde bg-fondo/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
+    >
+      <ul className="grid grid-cols-4">
+        {ACCESOS_JUGADOR.map((a) => {
+          const activo = ruta === a.ruta;
+          return (
+            <li key={a.href}>
+              <Link
+                href={a.href}
+                aria-current={activo ? "page" : undefined}
+                className={`flex h-16 flex-col items-center justify-center gap-1 text-xs ${activo ? "font-semibold text-acento" : "text-suave hover:text-texto"}`}
+              >
+                <Svg icono={a.icono} className="h-6 w-6" />
+                {a.texto}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
 export function BarraApp() {
   const sesion = useAuth();
   const ruta = usePathname();
@@ -275,6 +310,9 @@ export function BarraApp() {
           </aside>
         </div>
       )}
+
+      {/* Celular, solo el jugador: accesos rápidos abajo */}
+      {esJugador(perfil) && <BarraInferior ruta={ruta} />}
     </>
   );
 }
