@@ -1196,6 +1196,11 @@ describe("gimnasio", () => {
     await assertSucceeds(setDoc(doc(j, "gimnasioAvisos", `11111111_${hace(1)}_r1`), aviso(hace(1), { sueno: 4, energia: 2, estres: null })));
     await assertFails(setDoc(doc(j, "gimnasioAvisos", `11111111_${hace(1)}_r1`), aviso(hace(1), { sueno: 6 })));
     await assertFails(setDoc(doc(j, "gimnasioAvisos", `11111111_${hace(1)}_r1`), aviso(hace(1), { animo: 3 })));
+    // Registro serie por serie (opcional, hasta 20 ejercicios)
+    const serie = { ejercicioId: "sentadilla", series: [{ reps: 5, kg: 100, rir: 2 }] };
+    await assertSucceeds(setDoc(doc(j, "gimnasioAvisos", `11111111_${hace(1)}_r1`), aviso(hace(1), { ejercicios: [serie] })));
+    await assertFails(setDoc(doc(j, "gimnasioAvisos", `11111111_${hace(1)}_r1`), aviso(hace(1), { ejercicios: Array(21).fill(serie) })));
+    await assertFails(setDoc(doc(j, "gimnasioAvisos", `11111111_${hace(1)}_r1`), aviso(hace(1), { ejercicios: "sentadilla" })));
     await assertSucceeds(getDocs(query(collection(j, "gimnasioAvisos"), where("jugadorId", "==", "11111111"))));
     await assertSucceeds(getDocs(query(collection(db(PF), "gimnasioAvisos"), where("divisionId", "==", "plantel"))));
     await assertSucceeds(getDocs(query(collection(db(STAFF), "gimnasioAvisos"), where("divisionId", "==", "plantel"))));
