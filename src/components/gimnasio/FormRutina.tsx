@@ -8,9 +8,12 @@ import {
   estructura,
   GRUPOS,
   GRUPOS_RUTINA,
+  lunesDe,
   MAX_BLOQUE,
   MAX_EJERCICIOS,
+  MAX_SEMANAS_PLAN,
   validarHasta,
+  validarPlan,
   validarRutina,
   type Ejercicio,
   type GrupoRutina,
@@ -18,9 +21,11 @@ import {
   type Rutina,
 } from "@/lib/gimnasio";
 import { DIAS } from "@/lib/horarios";
+import { fechaLocal } from "@/lib/presentismo";
 
 // Formulario de una rutina: nombre, para quién (todos / forwards / backs), días y ejercicios
 // (series × repeticiones con carga en kg, en % del 1RM o sin carga), agrupados en bloques y superseries.
+// Opcional (rutinas de división): plan de 2 a 8 semanas con series, reps y carga de cada semana.
 
 type Carga = "kg" | "pct" | "sin";
 interface Fila {
@@ -33,6 +38,12 @@ interface Fila {
   junto: boolean;
   seg: boolean;
   lado: boolean;
+  prog: Semana[]; // semanas 2 a N del plan (la 1 son los campos de arriba)
+}
+interface Semana {
+  series: string;
+  reps: string;
+  valor: string;
 }
 
 const aFila = (l: LineaRutina): Fila => ({
@@ -50,6 +61,11 @@ const aFila = (l: LineaRutina): Fila => ({
       : l.kg != null
         ? String(l.kg).replace(".", ",")
         : "",
+  prog: (l.prog ?? []).slice(1).map((w) => ({
+    series: String(w.series),
+    reps: String(w.reps),
+    valor: w.carga == null ? "" : String(w.carga).replace(".", ","),
+  })),
 });
 const filaNueva = (bloque = ""): Fila => ({
   ejercicioId: "",
@@ -61,14 +77,28 @@ const filaNueva = (bloque = ""): Fila => ({
   junto: false,
   seg: false,
   lado: false,
+  prog: [],
 });
+// Deja la fila con n semanas: las que faltan copian la última (o la semana 1)
+const completar = (f: Fila, n: number | null | undefined): Fila => {
+  if (!n) return f;
+  const ultima = f.prog[f.prog.length - 1] ?? { series: f.series, reps: f.reps.split("-")[0], valor: f.valor };
+  return { ...f, prog: Array.from({ length: n - 1 }, (_, k) => f.prog[k] ?? { ...ultima }) };
+};
 const numero = (t: string) =>
   t.trim() === "" ? NaN : Number(t.trim().replace(",", "."));
 
-function aLinea(f: Fila, i: number): LineaRutina {
+function aLinea(f: Fila, i: number, semanas: number | null = null): LineaRutina {
   const v = numero(f.valor);
   const [desde, hasta] = f.reps.split("-");
+  const carga = (t: string) => (f.carga === "sin" ? null : numero(t));
   return {
+    prog: semanas
+      ? [
+          { series: numero(f.series), reps: numero(desde), carga: carga(f.valor) },
+          ...f.prog.slice(0, semanas - 1).map((w) => ({ series: numero(w.series), reps: numero(w.reps), carga: carga(w.valor) })),
+        ]
+      : null,
     ejercicioId: f.ejercicioId,
     series: numero(f.series),
     reps: numero(desde),
@@ -95,7 +125,7 @@ export function FormRutina({
   individual?: { hasta: string | null };
   ejercicios: Ejercicio[];
   onGuardar: (
-    d: Pick<Rutina, "nombre" | "grupo" | "dias" | "ejercicios">,
+    d: Pick<Rutina, "nombre" | "grupo" | "dias" | "ejercicios" | "semanas" | "inicio">,
     hasta: string | null,
   ) => Promise<void>;
   onCancelar: () => void;
@@ -106,10 +136,24 @@ export function FormRutina({
   const [dias, setDias] = useState<number[]>(rutina?.dias ?? []);
   const [hasta, setHasta] = useState(individual?.hasta ?? "");
   const [filas, setFilas] = useState<Fila[]>(
-    rutina?.ejercicios.map(aFila) ?? [filaNueva()],
+    rutina?.ejercicios.map((l) => completar(aFila(l), individual ? null : rutina.semanas)) ?? [filaNueva()],
   );
+  const [semanas, setSemanas] = useState<number | null>(rutina?.semanas ?? null);
+  const [inicio, setInicio] = useState(rutina?.inicio ?? lunesDe(fechaLocal()));
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
+
+  // Fila nueva con el plan activo: las semanas 2 a N copian la 1
+  const conPlan = (f: Fila): Fila => completar(f, semanas);
+
+  // Cambia la cantidad de semanas: completa las nuevas copiando la última
+  function cambiarSemanas(n: number | null) {
+    setSemanas(n);
+    if (!n) return;
+    setFilas((fs) => fs.map((f) => completar(f, n)));
+  }
+  const cambiarSemana = (i: number, k: number, c: Partial<Semana>) =>
+    setFilas((fs) => fs.map((f, j) => (j === i ? { ...f, prog: f.prog.map((w, m) => (m === k ? { ...w, ...c } : w)) } : f)));
 
   const cambiar = (i: number, c: Partial<Fila>) =>
     setFilas((fs) => fs.map((f, j) => (j === i ? { ...f, ...c } : f)));
@@ -121,8 +165,16 @@ export function FormRutina({
     });
 
   async function guardar() {
-    const d = { nombre, grupo, dias, ejercicios: filas.map(aLinea) };
-    const e = validarRutina(d, ejercicios) ?? validarHasta(hasta || null);
+    const plan = individual ? null : semanas;
+    const d = {
+      nombre,
+      grupo,
+      dias,
+      ejercicios: filas.map((f, i) => aLinea(f, i, plan)),
+      semanas: plan,
+      inicio: plan ? inicio : null,
+    };
+    const e = validarRutina(d, ejercicios) ?? validarPlan(d) ?? validarHasta(hasta || null);
     if (e) return setError(e);
     setError(null);
     setGuardando(true);
@@ -206,6 +258,37 @@ export function FormRutina({
           </Opcion>
         ))}
       </div>
+
+      {!individual && (
+        <>
+          <p className="mt-4 text-sm text-suave">Plan en semanas (opcional)</p>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <Opcion activo={!semanas} onClick={() => cambiarSemanas(null)}>
+              Sin plan
+            </Opcion>
+            {Array.from({ length: MAX_SEMANAS_PLAN - 1 }, (_, k) => k + 2).map((n) => (
+              <Opcion key={n} activo={semanas === n} onClick={() => cambiarSemanas(n)}>
+                {n}
+              </Opcion>
+            ))}
+          </div>
+          {semanas && (
+            <label className="mt-2 block text-sm text-suave">
+              Empieza el lunes
+              <input
+                type="date"
+                value={inicio}
+                onChange={(e) => setInicio(e.target.value ? lunesDe(e.target.value) : "")}
+                className={`mt-1 block ${campo}`}
+              />
+              <span className="mt-1 block text-xs text-tenue">
+                Cada ejercicio lleva series, reps y carga de cada semana (la semana 1 es la de arriba). Los jugadores ven
+                solo la semana en curso.
+              </span>
+            </label>
+          )}
+        </>
+      )}
 
       <p className="mt-5 text-sm text-suave">Ejercicios</p>
       <ul className="mt-1 space-y-2">
@@ -357,6 +440,43 @@ export function FormRutina({
                 />
               )}
             </div>
+            {semanas && !individual && (
+              <div className="mt-2 space-y-1 pl-7 text-xs text-suave">
+                {f.prog.slice(0, semanas - 1).map((w, k) => (
+                  <div key={k} className="flex flex-wrap items-center gap-1.5">
+                    <span className="w-10 text-tenue">Sem {k + 2}</span>
+                    <input
+                      aria-label={`Series ${i + 1} semana ${k + 2}`}
+                      inputMode="numeric"
+                      value={w.series}
+                      onChange={(e) => cambiarSemana(i, k, { series: e.target.value })}
+                      className={`w-10 text-center ${campo}`}
+                    />
+                    ×
+                    <input
+                      aria-label={`Repeticiones ${i + 1} semana ${k + 2}`}
+                      inputMode="numeric"
+                      value={w.reps}
+                      onChange={(e) => cambiarSemana(i, k, { reps: e.target.value.replace(/\D/g, "") })}
+                      className={`w-12 text-center ${campo}`}
+                    />
+                    {f.seg ? "seg" : ""}
+                    {f.carga !== "sin" && (
+                      <>
+                        <input
+                          aria-label={`Carga ${i + 1} semana ${k + 2}`}
+                          inputMode="decimal"
+                          value={w.valor}
+                          onChange={(e) => cambiarSemana(i, k, { valor: e.target.value })}
+                          className={`w-14 text-center ${campo}`}
+                        />
+                        {f.carga === "pct" ? "%" : "kg"}
+                      </>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
             {i > 0 && (
               <label className="mt-2 flex items-center gap-1.5 pl-7 text-xs text-suave">
                 <input
@@ -380,7 +500,7 @@ export function FormRutina({
         <div className="mt-2 flex gap-4">
           <button
             type="button"
-            onClick={() => setFilas((fs) => [...fs, filaNueva(fs[fs.length - 1]?.bloque ?? "")])}
+            onClick={() => setFilas((fs) => [...fs, conPlan(filaNueva(fs[fs.length - 1]?.bloque ?? ""))])}
             className="text-sm text-acento hover:underline"
           >
             + Agregar ejercicio
@@ -391,7 +511,7 @@ export function FormRutina({
               setFilas((fs) => {
                 const usados = new Set(fs.map((f) => f.bloque));
                 const libre = BLOQUES_SUGERIDOS.find((b) => !usados.has(b)) ?? `Bloque ${usados.size + 1}`;
-                return [...fs, filaNueva(libre)];
+                return [...fs, conPlan(filaNueva(libre))];
               })
             }
             className="text-sm text-acento hover:underline"

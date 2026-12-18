@@ -40,6 +40,8 @@ import {
   type Rutina,
   adherencia,
   lineasDeAviso,
+  rutinaDeSemana,
+  semanaDelPlan,
   maximosDelJugador,
   SEMANAS_ADHERENCIA,
   tonelaje,
@@ -99,7 +101,11 @@ export default function MiGimnasioPage() {
       ]);
       setDatos({
         jugador,
-        rutinas: [...individuales.filter((r) => vigente(r, fechaLocal())), ...rutinasPara(rutinas, tipoPuesto(jugador))],
+        // Con plan en semanas, lo de la semana en curso
+        rutinas: [
+          ...individuales.filter((r) => vigente(r, fechaLocal())),
+          ...rutinasPara(rutinas, tipoPuesto(jugador)).map((r) => rutinaDeSemana(r, fechaLocal())),
+        ],
         individuales: Object.fromEntries(individuales.map((r) => [r.id, r.hasta])),
         ejercicios: catalogo(propios, detalles),
         tests,
@@ -191,6 +197,15 @@ export default function MiGimnasioPage() {
                               {datos.individuales[r.id] ? ` · hasta el ${fechaCorta(datos.individuales[r.id]!)}` : ""}
                             </span>
                           )}
+                          {(() => {
+                            const s = semanaDelPlan(r, hoy);
+                            return s ? (
+                              <span className="etiqueta mt-1 block w-fit rounded-md bg-acento/15 px-1.5 py-0.5 text-xs text-acento">
+                                Semana {s.n} de {s.total}
+                                {s.estado === "antes" ? " · empieza pronto" : s.estado === "terminado" ? " · plan terminado" : ""}
+                              </span>
+                            ) : null;
+                          })()}
                         </h3>
                         <span className="text-xs text-tenue">
                           {r.dias.map((d) => DIAS[d - 1].slice(0, 3)).join(", ") || "Sin días fijos"}

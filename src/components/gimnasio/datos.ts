@@ -115,7 +115,7 @@ export async function leerRutinas(divisionId: string): Promise<Rutina[]> {
     .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
 }
 
-type DatosRutina = Pick<Rutina, "nombre" | "grupo" | "dias" | "ejercicios">;
+type DatosRutina = Pick<Rutina, "nombre" | "grupo" | "dias" | "ejercicios"> & Partial<Pick<Rutina, "semanas" | "inicio">>;
 
 // Firestore no acepta undefined: kg / pct van como null si no se usan
 const limpiar = (d: DatosRutina) => ({
@@ -133,6 +133,7 @@ const limpiar = (d: DatosRutina) => ({
     repsMax: l.repsMax ?? null,
     seg: !!l.seg,
     lado: !!l.lado,
+    prog: l.prog?.length ? l.prog.map((w) => ({ series: w.series, reps: w.reps, carga: w.carga ?? null })) : null,
   })),
 });
 
@@ -145,6 +146,9 @@ export async function guardarRutina(
   const db = getDb();
   const comun = {
     ...limpiar(d),
+    // Plan en varias semanas (solo rutinas de división)
+    semanas: d.semanas ?? null,
+    inicio: d.semanas ? (d.inicio ?? null) : null,
     actualizada: serverTimestamp(),
     actualizadaPor: uid,
   };

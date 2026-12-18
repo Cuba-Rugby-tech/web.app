@@ -41,6 +41,7 @@ import {
   type Registro,
   type Rutina,
   type SesionGimnasio,
+  rutinaDeSemana,
 } from "@/lib/gimnasio";
 import { coincideJugador } from "@/lib/plantel";
 import { resumenTest, testPorId, veTests } from "@/lib/tests";
@@ -110,7 +111,8 @@ export default function SesionGimnasioPage() {
       .then(([r, propios, js, ts]) => {
         if (!vigente) return;
         if (!r) return setError("No existe la rutina.");
-        setRutina(r);
+        // Con plan en semanas, lo de la semana de la sesión
+        setRutina(rutinaDeSemana(r, params.fecha));
         setEjercicios(catalogo(propios));
         setJugadores(
           js.docs

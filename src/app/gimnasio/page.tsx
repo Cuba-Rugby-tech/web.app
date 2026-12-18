@@ -36,6 +36,8 @@ import {
   GRUPOS,
   GRUPOS_RUTINA,
   kgDesdePct,
+  semanaDelPlan,
+  textoProgresion,
   resumenSesion,
   MAX_NOTA,
   validarDetalle,
@@ -308,6 +310,7 @@ export default function GimnasioPage() {
                             {r.dias.length > 0 &&
                               ` · ${r.dias.map((d) => DIAS[d - 1].slice(0, 3)).join(", ")}`}
                           </p>
+                          <TextoPlan rutina={r} />
                         </div>
                         {carga && (
                           <span className="flex shrink-0 gap-3">
@@ -332,14 +335,19 @@ export default function GimnasioPage() {
                         lineas={r.ejercicios}
                         ejercicios={ejercicios}
                         extra={(l) => {
-                          if (l.pct == null || !jugador) return null;
-                          const base = rm(ejercicio(l.ejercicioId)?.test);
+                          const prog = textoProgresion(l);
+                          const base = l.pct != null && jugador ? rm(ejercicio(l.ejercicioId)?.test) : null;
                           return (
-                            <span className={`block text-xs ${base ? "text-acento" : "text-tenue"}`}>
-                              {base
-                                ? `→ ${kgDesdePct(l.pct, base).toLocaleString("es-AR")} kg`
-                                : "sin 1RM cargado"}
-                            </span>
+                            <>
+                              {prog && <span className="block text-xs text-tenue">{prog}</span>}
+                              {l.pct != null && jugador && (
+                                <span className={`block text-xs ${base ? "text-acento" : "text-tenue"}`}>
+                                  {base
+                                    ? `→ ${kgDesdePct(l.pct, base).toLocaleString("es-AR")} kg`
+                                    : "sin 1RM cargado"}
+                                </span>
+                              )}
+                            </>
                           );
                         }}
                       />
@@ -815,5 +823,18 @@ function NuevaSesion({
         </div>
       </div>
     </div>
+  );
+}
+
+// "Plan de 4 semanas desde el 1/3 · semana 2" (rutinas con plan)
+function TextoPlan({ rutina }: { rutina: Rutina }) {
+  const s = semanaDelPlan(rutina, fechaLocal());
+  if (!s || !rutina.inicio) return null;
+  const desde = rutina.inicio.split("-").reverse().slice(0, 2).join("/");
+  return (
+    <p className="text-xs text-acento">
+      Plan de {s.total} semanas desde el {desde} ·{" "}
+      {s.estado === "antes" ? "todavía no empezó" : s.estado === "terminado" ? "terminado" : `semana ${s.n}`}
+    </p>
   );
 }

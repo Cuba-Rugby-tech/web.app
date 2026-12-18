@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { ejerciciosDelJugador, epley, lunesDe, resumenSemana, semanasDelJugador, sumarDias, totalesSemana, variacion, cargaInterna, catalogo, jugadoresDeRutina, planificado, resumenSesion, tonelaje, validarDuracion, validarRegistro, EJERCICIOS_BASE, idEjercicio, kgDesdePct, rutinasPara, textoLinea, validarEjercicio, validarRutina, totalesConAvisos, validarAviso, sesionesConAvisos, vigente, validarHasta, validarDetalle, adherencia, promedioWellness, maximosDelJugador, validarEjerciciosHechos, lineasDeAviso, pctDe1RM } from "../src/lib/gimnasio.ts";
+import { ejerciciosDelJugador, epley, lunesDe, resumenSemana, semanasDelJugador, sumarDias, totalesSemana, variacion, cargaInterna, catalogo, jugadoresDeRutina, planificado, resumenSesion, tonelaje, validarDuracion, validarRegistro, EJERCICIOS_BASE, idEjercicio, kgDesdePct, rutinasPara, textoLinea, validarEjercicio, validarRutina, totalesConAvisos, validarAviso, sesionesConAvisos, vigente, validarHasta, validarDetalle, adherencia, promedioWellness, maximosDelJugador, validarEjerciciosHechos, lineasDeAviso, pctDe1RM, semanaDelPlan, rutinaDeSemana, textoProgresion, validarPlan } from "../src/lib/gimnasio.ts";
 
 test("idEjercicio arma un id sin tildes ni símbolos", () => {
   assert.equal(idEjercicio("Press inclinado c/ mancuernas"), "press-inclinado-c-mancuernas");
@@ -260,4 +260,25 @@ test("registro serie por serie: validación, líneas, tonelaje en los totales y 
   assert.equal(maximosDelJugador([a1]).length, 1); // la plancha (por tiempo) no entra
   assert.equal(pctDe1RM(80, 100), 80);
   assert.equal(pctDe1RM(null, 100), null);
+});
+
+test("plan en varias semanas: semana actual, rutina de la semana, texto y validación", () => {
+  const plan = { semanas: 4, inicio: "2027-03-01" }; // lunes
+  assert.equal(semanaDelPlan({}, "2027-03-10"), null);
+  assert.deepEqual(semanaDelPlan(plan, "2027-02-20"), { n: 1, total: 4, estado: "antes" });
+  assert.deepEqual(semanaDelPlan(plan, "2027-03-07"), { n: 1, total: 4, estado: "en curso" }); // domingo
+  assert.deepEqual(semanaDelPlan(plan, "2027-03-10"), { n: 2, total: 4, estado: "en curso" });
+  assert.deepEqual(semanaDelPlan(plan, "2027-04-20"), { n: 4, total: 4, estado: "terminado" });
+  const l = { ejercicioId: "sentadilla", series: 4, reps: 8, repsMax: 10, pct: 70, kg: null,
+    prog: [{ series: 4, reps: 8, carga: 70 }, { series: 4, reps: 6, carga: 75 }, { series: 3, reps: 5, carga: 80 }, { series: 3, reps: 3, carga: 85 }] };
+  const sinProg = { ejercicioId: "remo", series: 3, reps: 10, kg: 40, pct: null };
+  const r = rutinaDeSemana({ ...plan, ejercicios: [l, sinProg] }, "2027-03-17");
+  assert.deepEqual([r.ejercicios[0].series, r.ejercicios[0].reps, r.ejercicios[0].pct, r.ejercicios[0].repsMax], [3, 5, 80, null]);
+  assert.equal(r.ejercicios[1], sinProg);
+  assert.equal(textoProgresion(l), "4×8 70% → 4×6 75% → 3×5 80% → 3×3 85%");
+  assert.equal(validarPlan({ ...plan, ejercicios: [l, sinProg] }), null);
+  assert.match(validarPlan({ semanas: 4, inicio: "2027-03-02", ejercicios: [l] }), /lunes/);
+  assert.match(validarPlan({ semanas: 3, inicio: "2027-03-01", ejercicios: [l] }), /todas las semanas/);
+  assert.match(validarPlan({ ...plan, ejercicios: [{ ...l, prog: [...l.prog.slice(0, 3), { series: 3, reps: 3, carga: 120 }] }] }), /30 a 110/);
+  assert.match(validarPlan({ ejercicios: [l] }), /semanas/);
 });
