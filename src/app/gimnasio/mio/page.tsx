@@ -14,7 +14,7 @@ import {
   leerObjetivos,
   leerRutinas,
 } from "@/components/gimnasio/datos";
-import { NombreEjercicio } from "@/components/gimnasio/VideoEjercicio";
+import { LineasRutina } from "@/components/gimnasio/LineasRutina";
 import { Opcion } from "@/components/lesiones/FormLesion";
 import { BarraApp } from "@/components/navegacion/BarraApp";
 import { leerTestsJugador, type ResultadosJugador } from "@/components/tests/datos";
@@ -30,7 +30,6 @@ import {
   RPES,
   rutinasPara,
   sumarDias,
-  textoLinea,
   validarAviso,
   vigente,
   type AvisoGimnasio,
@@ -183,23 +182,16 @@ export default function MiGimnasioPage() {
                           {r.dias.map((d) => DIAS[d - 1].slice(0, 3)).join(", ") || "Sin días fijos"}
                         </span>
                       </div>
-                      <ul className="mt-2 divide-y divide-borde text-sm">
-                        {r.ejercicios.map((l, i) => {
-                          const e = datos.ejercicios.find((x) => x.id === l.ejercicioId);
+                      <LineasRutina
+                        lineas={r.ejercicios}
+                        ejercicios={datos.ejercicios}
+                        extra={(l, i) => {
                           const kg = plan[i]?.kg;
-                          return (
-                            <li key={i} className="flex items-baseline justify-between gap-3 py-1.5">
-                              <NombreEjercicio ejercicio={e} />
-                              <span className="shrink-0 text-right text-suave">
-                                {textoLinea(l)}
-                                {l.pct != null && kg != null && (
-                                  <span className="block text-xs text-acento">≈ {kg.toLocaleString("es-AR")} kg para vos</span>
-                                )}
-                              </span>
-                            </li>
-                          );
-                        })}
-                      </ul>
+                          return l.pct != null && kg != null ? (
+                            <span className="block text-xs text-acento">≈ {kg.toLocaleString("es-AR")} kg para vos</span>
+                          ) : null;
+                        }}
+                      />
                       {abierta === r.id ? (
                         <FormAviso
                           rutina={r}
