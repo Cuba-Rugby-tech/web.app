@@ -14,7 +14,6 @@ import {
   leerObjetivos,
   leerRanking,
   leerRutinas,
-  sumarAlRanking,
 } from "@/components/gimnasio/datos";
 import { borrarBorrador, Entrenar, leerBorrador } from "@/components/gimnasio/Entrenar";
 import { LineasRutina } from "@/components/gimnasio/LineasRutina";
@@ -54,7 +53,7 @@ import {
 import { DIAS } from "@/lib/horarios";
 import { fechaLocal } from "@/lib/presentismo";
 import { resumenTest, testPorId } from "@/lib/tests";
-import { marcasDeLineas, type FilaRanking } from "@/lib/ranking";
+import type { FilaRanking } from "@/lib/ranking";
 import { nombreDivision } from "@/lib/estructura";
 import type { Jugador } from "@/lib/types";
 
@@ -74,6 +73,13 @@ interface Datos {
   ranking: FilaRanking[];
 }
 
+interface Hecho {
+  rutinaId: string;
+  ejercicios: EjercicioHecho[] | null;
+  minutos: number;
+  fecha: string;
+}
+
 const cuantas = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 const fechaCorta = (f: string) => f.split("-").reverse().slice(0, 2).join("/");
 
@@ -86,7 +92,8 @@ export default function MiGimnasioPage() {
   const [abierta, setAbierta] = useState<string | null>(null); // rutina con el formulario abierto
   const [entrenando, setEntrenando] = useState<string | null>(null); // rutina en pantalla de entrenamiento
   // Lo que se entrenó, para el aviso: series tildadas y minutos
-  const [hecho, setHecho] = useState<{ rutinaId: string; ejercicios: EjercicioHecho[] | null; minutos: number } | null>(null);
+  // Lo que se entrenó con Empezar (ya guardado si tiene series), para sumar RPE y wellness al cerrar
+  const [hecho, setHecho] = useState<Hecho | null>(null);
   const confirmar = useConfirmar();
   const hoy = fechaLocal();
 
@@ -236,12 +243,12 @@ export default function MiGimnasioPage() {
                           jugador={datos.jugador}
                           hoy={hoy}
                           hecho={hecho?.rutinaId === r.id ? hecho : null}
-                          onCancelar={() => {
+                          onCancelar={async () => {
                             setAbierta(null);
                             setHecho(null);
+                            await cargar();
                           }}
                           onGuardado={async () => {
-                            if (hecho?.rutinaId === r.id) borrarBorrador(datos.jugador.id, r.id);
                             setAbierta(null);
                             setHecho(null);
                             await cargar();
@@ -353,11 +360,16 @@ export default function MiGimnasioPage() {
           rutina={enPantalla}
           ejercicios={datos.ejercicios}
           rm={rm}
-          jugadorId={datos.jugador.id}
+          jugador={datos.jugador}
           hoy={hoy}
-          onSalir={() => setEntrenando(null)}
-          onTerminar={(ejercicios, minutos) => {
-            setHecho({ rutinaId: enPantalla.id, ejercicios, minutos });
+          onSalir={() => {
+            setEntrenando(null);
+            cargar();
+          }}
+          onTerminar={(ejercicios, minutos, fecha) => {
+            // Las series ya están guardadas: se cierra el borrador y se ofrece sumar RPE y wellness
+            borrarBorrador(datos.jugador.id, enPantalla.id);
+            setHecho({ rutinaId: enPantalla.id, ejercicios, minutos, fecha });
             setAbierta(enPantalla.id);
             setEntrenando(null);
           }}
@@ -378,11 +390,12 @@ function FormAviso({
   rutina: Rutina;
   jugador: Jugador;
   hoy: string;
-  hecho: { ejercicios: EjercicioHecho[] | null; minutos: number } | null;
-  onCancelar: () => void;
+  hecho: Omit<Hecho, "rutinaId"> | null;
+  onCancelar: () => Promise<void>;
   onGuardado: () => Promise<void>;
 }) {
-  const [fecha, setFecha] = useState(hoy);
+  const [fecha, setFecha] = useState(hecho?.fecha ?? hoy);
+  const cierre = !!hecho?.ejercicios; // la sesión ya está guardada: solo se suma RPE, minutos y wellness
   const [rpe, setRpe] = useState<number | null>(null);
   const [minutos, setMinutos] = useState<number | null>(hecho?.minutos ?? null);
   const [wellness, setWellness] = useState<Record<ClaveWellness, number | null>>({
@@ -410,8 +423,6 @@ function FormAviso({
         ...wellness,
         ...(hecho?.ejercicios ? { ejercicios: hecho.ejercicios } : {}),
       });
-      // Ranking: suma las marcas de esta sesión (queda la mejor de la temporada)
-      if (hecho?.ejercicios) await sumarAlRanking(jugador, marcasDeLineas(lineasDeAviso(hecho), fecha));
       await onGuardado();
     } catch (x) {
       setError(`No se pudo guardar: ${(x as Error).message}`);
@@ -423,23 +434,29 @@ function FormAviso({
     <div className="mt-3 border-t border-borde pt-3">
       {hecho?.ejercicios && (
         <p className="mb-3 rounded-xl bg-acento/10 p-2 text-sm text-texto">
+          <span className="font-semibold text-acento">✓ Sesión guardada</span> ·{" "}
           {cuantas(hecho.ejercicios.reduce((n, x) => n + x.series.length, 0), "serie", "series")} en{" "}
           {cuantas(hecho.ejercicios.length, "ejercicio", "ejercicios")} ·{" "}
           {tonelaje({ ejercicios: lineasDeAviso(hecho) }).toLocaleString("es-AR")} kg levantados
+          <span className="mt-1 block text-xs text-suave">Si querés, sumá cómo te fue (opcional).</span>
         </p>
       )}
-      <label htmlFor={`fecha-${rutina.id}`} className="text-sm font-semibold text-texto">
-        ¿Cuándo?
-      </label>
-      <input
-        id={`fecha-${rutina.id}`}
-        type="date"
-        value={fecha}
-        min={sumarDias(hoy, -DIAS_AVISO)}
-        max={hoy}
-        onChange={(e) => setFecha(e.target.value)}
-        className="mt-1 block rounded-xl border border-borde bg-panel px-3 py-2 text-sm text-texto [color-scheme:dark]"
-      />
+      {!cierre && (
+        <>
+          <label htmlFor={`fecha-${rutina.id}`} className="text-sm font-semibold text-texto">
+            ¿Cuándo?
+          </label>
+          <input
+            id={`fecha-${rutina.id}`}
+            type="date"
+            value={fecha}
+            min={sumarDias(hoy, -DIAS_AVISO)}
+            max={hoy}
+            onChange={(e) => setFecha(e.target.value)}
+            className="mt-1 block rounded-xl border border-borde bg-panel px-3 py-2 text-sm text-texto [color-scheme:dark]"
+          />
+        </>
+      )}
       <p className="mt-3 text-sm font-semibold text-texto">
         ¿Cuánto te costó? <span className="font-normal text-tenue">(1 muy fácil · 10 máximo esfuerzo; opcional)</span>
       </p>
@@ -488,10 +505,10 @@ function FormAviso({
           disabled={guardando}
           className="etiqueta corte-angulo bg-acento px-4 py-2 text-fondo hover:bg-acento/90 disabled:opacity-40"
         >
-          {guardando ? "Guardando…" : "Avisar"}
+          {guardando ? "Guardando…" : cierre ? "Guardar" : "Avisar"}
         </button>
         <button onClick={onCancelar} className="text-sm text-suave hover:underline">
-          Cancelar
+          {cierre ? "Listo" : "Cancelar"}
         </button>
       </div>
     </div>
