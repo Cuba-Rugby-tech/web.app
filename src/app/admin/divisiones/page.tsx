@@ -12,6 +12,7 @@ import {
   type PlanMigracion,
 } from "@/components/divisiones/migrarEstructura";
 import { HorariosDeDivision } from "@/components/divisiones/HorariosDeDivision";
+import { TemporadaDeDivision } from "@/components/divisiones/TemporadaDeDivision";
 import { QRDeDivision } from "@/components/divisiones/QRDeDivision";
 import { GenerarAsistenciaJugadores } from "@/components/presentismo/GenerarAsistenciaJugadores";
 import { useDivisiones } from "@/components/divisiones/useDivisiones";
@@ -23,6 +24,7 @@ import { getDb } from "@/lib/firebase/client";
 
 // Constante para no crear un arreglo nuevo en cada render (el editor se reinicia si cambia)
 const SIN_HORARIOS: never[] = [];
+const SIN_TEMPORADAS = {};
 
 const rutaEquipo = (id: string) => doc(getDb(), "temporadas", String(TEMPORADA_ACTUAL), "equipos", id);
 
@@ -308,6 +310,8 @@ export default function DivisionesPage() {
                       {divisiones?.[d.id] ? (
                         <>
                           <HorariosDeDivision divisionId={d.id} horarios={divisiones[d.id].horarios ?? SIN_HORARIOS} />
+                          <p className="etiqueta mt-6 mb-2 text-tenue">Inicio y fin de temporada</p>
+                          <TemporadaDeDivision divisionId={d.id} temporadas={divisiones[d.id].temporadas ?? SIN_TEMPORADAS} />
                           <p className="etiqueta mt-6 mb-2 text-tenue">Presente por QR</p>
                           <QRDeDivision divisionId={d.id} qr={divisiones[d.id].qr} editable={perfil?.rol === "admin"} />
                         </>

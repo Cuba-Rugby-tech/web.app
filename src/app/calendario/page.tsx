@@ -13,7 +13,7 @@ import { leerResumenMes } from "@/components/entrenamientos/datos";
 import { leerPartidos } from "@/components/partidos/datos";
 import { PastillaResultado } from "@/components/partidos/ItemPartido";
 import { useConfirmar } from "@/components/ui/Confirmacion";
-import { deFecha, entrenamientosDeFecha, esLibre, MAX_MOTIVO, semanasDelMes, validarMotivo } from "@/lib/calendario";
+import { deFecha, enReceso, entrenamientosDeFecha, esLibre, MAX_MOTIVO, semanasDelMes, validarMotivo } from "@/lib/calendario";
 import { cargaPlanes, idPlan, totalMinutos, veEntrenamientos, type ResumenPlan } from "@/lib/entrenamientos";
 import { DIVISIONES, nombreDivision } from "@/lib/estructura";
 import { cargaPartidos, resultado, tituloPartido, type Partido } from "@/lib/partidos";
@@ -81,6 +81,7 @@ export default function CalendarioPage() {
   const doc = divisiones?.[div];
   const horarios = doc?.horarios ?? [];
   const libres = doc?.diasLibres ?? {};
+  const temporadas = doc?.temporadas; // fuera del inicio–fin es receso: sin entrenamientos
   const semanas = semanasDelMes(mes.anio, mes.mes);
   const partidosDe = (f: string) => (partidos ?? []).filter((p) => p.fecha === f).sort((a, b) => a.hora.localeCompare(b.hora));
   const mover = (n: number) =>
@@ -92,12 +93,12 @@ export default function CalendarioPage() {
   const diasConAlgo = semanas
     .flat()
     .filter((f): f is string => !!f)
-    .filter((f) => esLibre(libres, f) || entrenamientosDeFecha(horarios, libres, f).length || partidosDe(f).length);
+    .filter((f) => esLibre(libres, f) || entrenamientosDeFecha(horarios, libres, f, temporadas).length || partidosDe(f).length);
 
   // Contenido de un día (grilla y lista)
   function Eventos({ f, compacto }: { f: string; compacto: boolean }) {
     const libre = esLibre(libres, f);
-    const ents = entrenamientosDeFecha(horarios, libres, f);
+    const ents = entrenamientosDeFecha(horarios, libres, f, temporadas);
     const ps = partidosDe(f);
     return (
       <div className={compacto ? "mt-1 space-y-0.5 text-[11px] leading-tight" : "space-y-1 text-sm"}>
@@ -182,7 +183,7 @@ export default function CalendarioPage() {
                 Hoy
               </button>
               <p className="ml-auto text-xs text-tenue">
-                🏉 Entrenamiento · 🏆 Partido · 🌴 Día libre{libresDelMes ? ` (${libresDelMes} este mes)` : ""}
+                🏉 Entrenamiento · 🏆 Partido · 🌴 Día libre{libresDelMes ? ` (${libresDelMes} este mes)` : ""} · ▪ Receso
               </p>
             </div>
 
@@ -209,7 +210,7 @@ export default function CalendarioPage() {
                             key={f}
                             onClick={() => setDia(f)}
                             className={`min-h-24 border-t border-l border-borde p-1.5 text-left first:border-l-0 hover:bg-superficie-alta ${
-                              esLibre(libres, f) ? "bg-green-500/10" : "bg-superficie"
+                              esLibre(libres, f) ? "bg-green-500/10" : enReceso(temporadas, f) ? "bg-fondo" : "bg-superficie"
                             }`}
                           >
                             <span
@@ -257,7 +258,7 @@ export default function CalendarioPage() {
           motivo={esLibre(libres, dia) ? (libres[dia] ?? "") : null}
           otras={todas ? misDivisiones.filter((d) => d.id !== div && !esLibre(divisiones[d.id]?.diasLibres, dia)) : []}
           contenido={
-            esLibre(libres, dia) || entrenamientosDeFecha(horarios, libres, dia).length || partidosDe(dia).length ? (
+            esLibre(libres, dia) || entrenamientosDeFecha(horarios, libres, dia, temporadas).length || partidosDe(dia).length ? (
               <Eventos f={dia} compacto={false} />
             ) : (
               <p className="text-sm text-tenue">Sin entrenamientos ni partidos.</p>

@@ -105,7 +105,7 @@ export default function PlanesPage() {
 
   const docDiv = divisiones?.[div];
   const sesiones = useMemo(
-    () => (docDiv ? sesionesDelMes(div, docDiv.horarios ?? [], docDiv.diasLibres, mes) : []),
+    () => (docDiv ? sesionesDelMes(div, docDiv.horarios ?? [], docDiv.diasLibres, mes, undefined, docDiv.temporadas) : []),
     [div, docDiv, mes],
   );
   const kpis = useMemo(

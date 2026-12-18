@@ -195,12 +195,18 @@ service cloud.firestore {
       return d.get('diasLibres', {}) is map && d.get('diasLibres', {}).size() <= 400;
     }
 
+    // Inicio y fin de temporada por año: { "AAAA": { inicio, fin } } (fuera del rango es receso)
+    function temporadasValidas(d) {
+      return d.get('temporadas', {}) is map && d.get('temporadas', {}).size() <= 10;
+    }
+
     match /divisiones/{divisionId} {
       allow read: if tienePerfil();
       allow write: if esAdmin();
-      // Coordinación solo edita los horarios de entrenamiento y los días libres
+      // Coordinación solo edita los horarios de entrenamiento, los días libres y el inicio y fin de temporada
       allow update: if rol() == 'coordinacion'
-        && soloCambia(['horarios', 'diasLibres'])
+        && soloCambia(['horarios', 'diasLibres', 'temporadas'])
+        && temporadasValidas(request.resource.data)
         && request.resource.data.get('horarios', []) is list
         && request.resource.data.get('horarios', []).size() <= 14
         && diasLibresValidos(request.resource.data);

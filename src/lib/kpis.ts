@@ -1,7 +1,7 @@
 // KPIs del tablero de Inicio: funciones puras (testeables sin Firebase).
 // Los datos salen de los totales precalculados (presentismoTotales) y de las sesiones recientes.
 
-import { esLibre, type DiasLibres } from "./calendario.ts";
+import { sinActividad, type DiasLibres, type TemporadasDivision } from "./calendario.ts";
 import { entrenamientosDelDia, type Horario } from "./horarios.ts";
 import { cuenta, fechaLocal, idSesion, type Asistencia, type EstadoEncuesta } from "./presentismo.ts";
 
@@ -108,6 +108,7 @@ export function listasPendientes(
   ahora: Date,
   dias = DIAS_PENDIENTES,
   libres: Record<string, DiasLibres> = {},
+  temporadas: Record<string, TemporadasDivision> = {},
 ): Pendiente[] {
   const res: Pendiente[] = [];
   const hoy = fechaLocal(ahora);
@@ -116,7 +117,7 @@ export function listasPendientes(
     const dia = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() - i);
     const fecha = fechaLocal(dia);
     for (const [divisionId, hs] of Object.entries(horarios)) {
-      if (esLibre(libres[divisionId], fecha)) continue; // día libre
+      if (sinActividad(libres[divisionId], temporadas[divisionId], fecha)) continue; // día libre o receso
       for (const h of entrenamientosDelDia(hs, dia)) {
         if (fecha === hoy && h.hora > horaAhora) continue; // todavía no empezó
         const id = idSesion(divisionId, fecha, h.hora);
@@ -157,6 +158,7 @@ export function sesionesDeLosUltimosDias(
   ahora: Date,
   dias = DIAS_PENDIENTES,
   libres: Record<string, DiasLibres> = {},
+  temporadas: Record<string, TemporadasDivision> = {},
 ): { id: string; divisionId: string; fecha: string }[] {
   const desde = fechaLocal(new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() - (dias - 1)));
   const por = new Map<string, { id: string; divisionId: string; fecha: string }>();
@@ -165,7 +167,7 @@ export function sesionesDeLosUltimosDias(
     const dia = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() - i);
     const fecha = fechaLocal(dia);
     for (const [divisionId, hs] of Object.entries(horarios)) {
-      if (esLibre(libres[divisionId], fecha)) continue; // día libre
+      if (sinActividad(libres[divisionId], temporadas[divisionId], fecha)) continue; // día libre o receso
       for (const h of entrenamientosDelDia(hs, dia)) {
         const id = idSesion(divisionId, fecha, h.hora);
         if (!por.has(id)) por.set(id, { id, divisionId, fecha });
