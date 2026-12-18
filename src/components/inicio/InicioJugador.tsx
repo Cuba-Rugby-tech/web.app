@@ -5,20 +5,21 @@ import { collection, doc, getDoc, getDocs, query, where } from "firebase/firesto
 import { useEffect, useState } from "react";
 
 import { leerCitasDelJugador } from "@/components/citas/datos";
-import { leerMisAvisos, leerObjetivos } from "@/components/gimnasio/datos";
+import { leerIndividuales, leerMisAvisos, leerObjetivos, leerRutinas } from "@/components/gimnasio/datos";
 import { leerHidratacion } from "@/components/nutricion/datos";
 import { useVisibilidadJugador } from "@/components/navegacion/useVisibilidadJugador";
 import { leerTestsJugador } from "@/components/tests/datos";
 import { proximasActividades, type Actividad, type PartidoAgenda } from "@/lib/agenda";
 import { deFecha, type DiasLibres, type TemporadasDivision } from "@/lib/calendario";
 import { getDb } from "@/lib/firebase/client";
-import { lunesDe } from "@/lib/gimnasio";
+import { tipoPuesto } from "@/lib/equipos";
+import { lunesDe, rutinasPara } from "@/lib/gimnasio";
 import type { Horario } from "@/lib/horarios";
 import { fechaLocal } from "@/lib/presentismo";
 import { formatoValor, testPorId } from "@/lib/tests";
 import type { Perfil } from "@/lib/types";
 
-// Inicio del jugador: dar el presente, su agenda (entrenamientos, partidos y citas), gimnasio, tests, nutrición y,
+// Inicio del jugador: dar el presente, su agenda (entrenamientos, gimnasio, partidos y citas), gimnasio, tests, nutrición y,
 // al final, lesiones. Cada bloque carga por separado: si uno falla, los demás se ven igual.
 
 interface Datos {
@@ -44,12 +45,15 @@ async function leerAgenda(jugadorId: string, hoy: string): Promise<Actividad[]> 
   const j = (await getDoc(doc(getDb(), "jugadores", jugadorId))).data();
   const div = String(j?.divisionActual ?? "");
   if (!div) return [];
-  const [d, ps, citas] = await Promise.all([
+  const [d, ps, citas, rutinas, individuales] = await Promise.all([
     getDoc(doc(getDb(), "divisiones", div)),
     // Una sola igualdad (sin índice compuesto); las fechas pasadas las filtra proximasActividades
     getDocs(query(collection(getDb(), "agendaPartidos"), where("divisionId", "==", div))),
     // Sus citas y las de su división; si fallan, la agenda se muestra igual
     leerCitasDelJugador(jugadorId, div).catch(() => []),
+    // Sus rutinas de gimnasio (de su grupo y las individuales); si fallan, la agenda se muestra igual
+    leerRutinas(div).catch(() => []),
+    leerIndividuales(jugadorId).catch(() => []),
   ]);
   const x = d.data();
   return proximasActividades({
@@ -60,6 +64,7 @@ async function leerAgenda(jugadorId: string, hoy: string): Promise<Actividad[]> 
     partidos: ps.docs.map((p) => ({ id: p.id, ...(p.data() as Omit<PartidoAgenda, "id">) })),
     equipoId: (j?.equipoActual as string | null | undefined) ?? null,
     citas,
+    rutinas: [...rutinasPara(rutinas, tipoPuesto({ puestoNumero: j?.puestoNumero ?? null, puestoNombre: j?.puestoNombre ?? "" })), ...individuales],
   });
 }
 
@@ -123,8 +128,9 @@ export function InicioJugador({ perfil }: { perfil: Perfil }) {
   }, [jugadorId, hoy]);
 
   // Agenda agrupada por día
+  // Los días de gimnasio, solo si la división tiene el módulo activo
   const dias: [string, Actividad[]][] = [];
-  for (const a of datos.agenda ?? []) {
+  for (const a of (datos.agenda ?? []).filter((x) => x.tipo !== "gimnasio" || vis?.gimnasio)) {
     const ult = dias.at(-1);
     if (ult && ult[0] === a.fecha) ult[1].push(a);
     else dias.push([a.fecha, [a]]);
