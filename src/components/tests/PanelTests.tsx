@@ -9,17 +9,18 @@ import type { Estandares, ResultadosJugador } from "@/components/tests/datos";
 import { nombreVista, vistaDe, VISTAS } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { fechaLocal } from "@/lib/presentismo";
-import { conUnidad, MESES_AL_DIA, resumenTestInicio, TESTS, type FilaTestInicio, type TestId } from "@/lib/tests";
+import { conUnidad, MESES_AL_DIA, resumenTestInicio, TESTS, type EstandaresPuesto, type FilaTestInicio, type TestId } from "@/lib/tests";
 
 // Tarjetas de tests físicos del Inicio (staff, coordinación, admin y preparador físico).
 // Se calculan en el navegador con los jugadores activos, sus resultados y los estándares de cada división.
 // Regla de oro: solo muestra datos, no envía nada.
 
 interface Datos {
-  jugadores: { id: string; divisionId: string }[];
+  jugadores: { id: string; divisionId: string; puestoNumero: number | null }[];
   nombres: Record<string, string>;
   resultados: Record<string, ResultadosJugador>;
   estandares: Record<string, Estandares>;
+  porPuesto: Record<string, EstandaresPuesto>;
 }
 
 async function leerDatos(divisiones: string[]): Promise<Datos> {
@@ -29,14 +30,19 @@ async function leerDatos(divisiones: string[]): Promise<Datos> {
   const [js, ts, es] = await Promise.all([
     getDocs(query(collection(db, "jugadores"), where("divisionActual", "in", ids))),
     getDocs(query(collection(db, "testsJugador"), where("divisionId", "in", ids))),
-    Promise.all(divisiones.map((d) => getDoc(doc(db, "testsEstandares", d)).then((s) => [d, (s.data()?.valores ?? {}) as Estandares] as const))),
+    Promise.all(divisiones.map((d) => getDoc(doc(db, "testsEstandares", d)).then((s) => [d, s.data()] as const))),
   ]);
   const activos = js.docs.filter((d) => d.data().activo !== false);
   return {
-    jugadores: activos.map((d) => ({ id: d.id, divisionId: String(d.data().divisionActual) })),
+    jugadores: activos.map((d) => ({
+      id: d.id,
+      divisionId: String(d.data().divisionActual),
+      puestoNumero: typeof d.data().puestoNumero === "number" ? d.data().puestoNumero : null,
+    })),
     nombres: Object.fromEntries(activos.map((d) => [d.id, `${d.data().apellido}, ${d.data().nombre}`])),
     resultados: Object.fromEntries(ts.docs.map((d) => [d.id, (d.data().resultados ?? {}) as ResultadosJugador])),
-    estandares: Object.fromEntries(es),
+    estandares: Object.fromEntries(es.map(([d, x]) => [d, (x?.valores ?? {}) as Estandares])),
+    porPuesto: Object.fromEntries(es.map(([d, x]) => [d, (x?.porPuesto ?? {}) as EstandaresPuesto])),
   };
 }
 
@@ -72,7 +78,7 @@ export function PanelTests({ divisiones }: { divisiones: string[] }) {
 
   const test = TESTS.find((t) => t.id === testId)!;
   const resumen = useMemo(
-    () => (datos ? resumenTestInicio(test, datos.jugadores, datos.resultados, datos.estandares, fechaLocal()) : null),
+    () => (datos ? resumenTestInicio(test, datos.jugadores, datos.resultados, datos.estandares, fechaLocal(), datos.porPuesto) : null),
     [datos, test],
   );
   // Por vista (Plantel incluye M22)
@@ -118,7 +124,7 @@ export function PanelTests({ divisiones }: { divisiones: string[] }) {
     const xs = filas.filter((f) => f.debajo);
     setDetalle({
       titulo,
-      subtitulo: `${test.nombre} · ${xs.length} debajo del estándar de su división`,
+      subtitulo: `${test.nombre} · ${xs.length} debajo del estándar (de su puesto o su división)`,
       filas: xs.map((f) => ({
         jugadorId: f.jugadorId,
         sub: sub(f),

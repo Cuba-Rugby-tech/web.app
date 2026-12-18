@@ -2,21 +2,21 @@
 
 import { useEffect, useState } from "react";
 
-import { leerEstandares, leerTestsJugador, type Estandares, type ResultadosJugador } from "@/components/tests/datos";
-import { conUnidad, cumpleEstandar, formatoValor, mejora, resumenTest, TESTS } from "@/lib/tests";
+import { leerEstandares, leerTestsJugador, type EstandaresDivision, type ResultadosJugador } from "@/components/tests/datos";
+import { conUnidad, cumpleEstandar, estandarDe, formatoValor, mejora, resumenTest, TESTS } from "@/lib/tests";
 
 const fechaCorta = (f: string) => f.split("-").reverse().join("/");
 
-// Último y mejor resultado de cada test, con la evolución y el estándar de la división.
+// Último y mejor resultado de cada test, con la evolución y el estándar de su puesto (o, si no hay, el de la división).
 // La usan la ficha (staff, preparador físico, coordinación, admin) y "Mis tests" del jugador.
-export function TestsDelJugador({ jugadorId, divisionId }: { jugadorId: string; divisionId: string }) {
-  const [datos, setDatos] = useState<{ r: ResultadosJugador; e: Estandares } | null>(null);
+export function TestsDelJugador({ jugadorId, divisionId, puestoNumero }: { jugadorId: string; divisionId: string; puestoNumero: number | null }) {
+  const [datos, setDatos] = useState<{ r: ResultadosJugador; e: EstandaresDivision } | null>(null);
   const [error, setError] = useState(false);
 
   useEffect(() => {
     let vigente = true;
     setDatos(null);
-    Promise.all([leerTestsJugador(jugadorId), leerEstandares(divisionId).catch(() => ({}))])
+    Promise.all([leerTestsJugador(jugadorId), leerEstandares(divisionId).catch((): EstandaresDivision => ({ valores: {}, porPuesto: {} }))])
       .then(([r, e]) => vigente && setDatos({ r, e }))
       .catch(() => vigente && setError(true));
     return () => {
@@ -35,7 +35,8 @@ export function TestsDelJugador({ jugadorId, divisionId }: { jugadorId: string; 
       {filas.map(({ t, r }) => {
         if (!r) return null;
         const m = mejora(t, r);
-        const cumple = cumpleEstandar(t, r.ultimo.valor, datos.e[t.id]);
+        const estandar = estandarDe(t.id, datos.e.valores, datos.e.porPuesto, puestoNumero);
+        const cumple = cumpleEstandar(t, r.ultimo.valor, estandar);
         return (
           <li key={t.id} className="py-2 text-sm">
             <div className="flex items-baseline justify-between gap-3">
@@ -53,7 +54,7 @@ export function TestsDelJugador({ jugadorId, divisionId }: { jugadorId: string; 
               {r.cantidad > 1 && <span>Mejor: {conUnidad(t, r.mejor.valor)}</span>}
               {cumple !== null && (
                 <span className={cumple ? "text-green-300" : "text-amber-300"}>
-                  {cumple ? "✓ Estándar" : "⚠ Debajo del estándar"} ({conUnidad(t, datos.e[t.id]!)})
+                  {cumple ? "✓ Estándar" : "⚠ Debajo del estándar"} ({conUnidad(t, estandar!)})
                 </span>
               )}
             </p>
