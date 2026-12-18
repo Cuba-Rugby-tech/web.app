@@ -43,7 +43,7 @@ Plantel y M22 se muestran juntas como "Plantel" en filtros y tableros; los permi
 | Disponibilidad (🟢 disponible o a revisar / 🟡 / 🔴 / ⛔) | — | Su div. | Su div. | Su div. | Ve (todas) | Ve (todas, desde el resumen `disponibilidad/{división}`, sin ver lesiones) | Ve | Ve |  |
 | Historial: divisiones por temporada, último fichaje UAR | — | Su div. | Su div. | Su div. (sin fichaje UAR) | Ve | — | Ve | Ve |  |
 | Cuenta en la app (vinculada o no) | — | Su div. | Su div. | Su div. | Ve | — | Ve | Ve |  |
-| Foto de perfil (selfie o imagen, en Mi cuenta) | Propio: sube, cambia y borra | Su div.: ve | Su div.: ve | Su div.: ve | Ve | Ve | Ve | Ve |  |
+| Foto de perfil (selfie o imagen, en Mis datos y en Mi cuenta) | Propio: sube, cambia y borra | Su div.: ve | Su div.: ve | Su div.: ve | Ve | Ve | Ve | Ve |  |
 | Equipos de la división (armar M22-A, M22-B…) | — | Su div.: asigna jugadores | Su div.: asigna jugadores | — | — | — | Carga | Carga |  |
 
 ## 3. Rendimiento
