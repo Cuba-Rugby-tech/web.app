@@ -4,8 +4,11 @@ import { useState } from "react";
 
 import { Opcion } from "@/components/lesiones/FormLesion";
 import {
+  BLOQUES_SUGERIDOS,
+  estructura,
   GRUPOS,
   GRUPOS_RUTINA,
+  MAX_BLOQUE,
   MAX_EJERCICIOS,
   validarHasta,
   validarRutina,
@@ -17,21 +20,29 @@ import {
 import { DIAS } from "@/lib/horarios";
 
 // Formulario de una rutina: nombre, para quién (todos / forwards / backs), días y ejercicios
-// (series × repeticiones con carga en kg, en % del 1RM o sin carga).
+// (series × repeticiones con carga en kg, en % del 1RM o sin carga), agrupados en bloques y superseries.
 
 type Carga = "kg" | "pct" | "sin";
 interface Fila {
   ejercicioId: string;
   series: string;
-  reps: string;
+  reps: string; // "8" o un rango "8-10"
   carga: Carga;
   valor: string;
+  bloque: string;
+  junto: boolean;
+  seg: boolean;
+  lado: boolean;
 }
 
 const aFila = (l: LineaRutina): Fila => ({
   ejercicioId: l.ejercicioId,
   series: String(l.series),
-  reps: String(l.reps),
+  reps: l.repsMax ? `${l.reps}-${l.repsMax}` : String(l.reps),
+  bloque: l.bloque ?? "",
+  junto: !!l.junto,
+  seg: !!l.seg,
+  lado: !!l.lado,
   carga: l.pct != null ? "pct" : l.kg != null ? "kg" : "sin",
   valor:
     l.pct != null
@@ -40,24 +51,34 @@ const aFila = (l: LineaRutina): Fila => ({
         ? String(l.kg).replace(".", ",")
         : "",
 });
-const filaNueva = (): Fila => ({
+const filaNueva = (bloque = ""): Fila => ({
   ejercicioId: "",
   series: "3",
   reps: "8",
   carga: "kg",
   valor: "",
+  bloque,
+  junto: false,
+  seg: false,
+  lado: false,
 });
 const numero = (t: string) =>
   t.trim() === "" ? NaN : Number(t.trim().replace(",", "."));
 
-function aLinea(f: Fila): LineaRutina {
+function aLinea(f: Fila, i: number): LineaRutina {
   const v = numero(f.valor);
+  const [desde, hasta] = f.reps.split("-");
   return {
     ejercicioId: f.ejercicioId,
     series: numero(f.series),
-    reps: numero(f.reps),
+    reps: numero(desde),
+    repsMax: hasta === undefined ? null : numero(hasta),
     kg: f.carga === "kg" ? v : null,
     pct: f.carga === "pct" ? v : null,
+    bloque: f.bloque.trim() || null,
+    junto: i > 0 && f.junto,
+    seg: f.seg,
+    lado: f.lado,
   };
 }
 
@@ -115,9 +136,20 @@ export function FormRutina({
 
   const campo =
     "rounded-lg border border-borde bg-superficie px-2 py-1.5 text-sm text-texto [color-scheme:dark]";
+  // Etiqueta de cada fila (A, B1, B2…) según las superseries
+  const etiquetas: Record<number, string> = Object.fromEntries(
+    estructura(filas.map((f, i) => ({ ...aLinea(f, i), bloque: null }))).flatMap((b) =>
+      b.lineas.map((l) => [l.i, l.etiqueta]),
+    ),
+  );
 
   return (
     <div className="pb-8">
+      <datalist id="bloques-gimnasio">
+        {BLOQUES_SUGERIDOS.map((b) => (
+          <option key={b} value={b} />
+        ))}
+      </datalist>
       <label className="mt-4 block text-sm text-suave">
         Nombre
         <input
@@ -180,11 +212,37 @@ export function FormRutina({
         {filas.map((f, i) => (
           <li
             key={i}
-            className="rounded-xl border border-borde bg-superficie p-2"
+            className={`rounded-xl border border-borde bg-superficie p-2 ${f.junto && i > 0 ? "-mt-1 ml-4 border-l-acento" : ""}`}
           >
+            {(i === 0 || f.bloque !== filas[i - 1].bloque) && !f.junto && (
+              <input
+                aria-label={`Bloque ${i + 1}`}
+                list="bloques-gimnasio"
+                value={f.bloque}
+                maxLength={MAX_BLOQUE}
+                onChange={(e) => {
+                  const viejo = f.bloque;
+                  const nuevo = e.target.value;
+                  // Renombra el bloque entero (las filas siguientes con el mismo nombre)
+                  setFilas((fs) => {
+                    let sigue = true;
+                    return fs.map((x, j) => {
+                      if (j < i) return x;
+                      if (j > i && (!sigue || x.bloque !== viejo)) {
+                        sigue = false;
+                        return x;
+                      }
+                      return { ...x, bloque: nuevo };
+                    });
+                  });
+                }}
+                placeholder="Bloque (opcional): Entrada en calor, Fuerza…"
+                className={`etiqueta mb-2 block w-full ${campo} text-acento`}
+              />
+            )}
             <div className="flex items-center gap-2">
-              <span className="w-5 text-center text-xs text-tenue">
-                {i + 1}
+              <span className="w-6 text-center text-xs font-semibold text-acento">
+                {etiquetas[i]}
               </span>
               <select
                 aria-label={`Ejercicio ${i + 1}`}
@@ -226,7 +284,13 @@ export function FormRutina({
               </button>
               <button
                 type="button"
-                onClick={() => setFilas((fs) => fs.filter((_, j) => j !== i))}
+                onClick={() =>
+                  setFilas((fs) =>
+                    fs
+                      .filter((_, j) => j !== i)
+                      .map((x, j) => (j === 0 ? { ...x, junto: false } : x)),
+                  )
+                }
                 aria-label="Quitar ejercicio"
                 className="px-1 text-tenue hover:text-red-300"
               >
@@ -244,11 +308,29 @@ export function FormRutina({
               ×
               <input
                 aria-label={`Repeticiones ${i + 1}`}
-                inputMode="numeric"
                 value={f.reps}
-                onChange={(e) => cambiar(i, { reps: e.target.value })}
-                className={`w-12 text-center ${campo}`}
+                onChange={(e) => cambiar(i, { reps: e.target.value.replace(/[^\d-]/g, "") })}
+                title="Un número o un rango (8-10)"
+                className={`w-16 text-center ${campo}`}
               />
+              <select
+                aria-label={`Unidad ${i + 1}`}
+                value={f.seg ? "seg" : "reps"}
+                onChange={(e) => cambiar(i, { seg: e.target.value === "seg" })}
+                className={campo}
+              >
+                <option value="reps">reps</option>
+                <option value="seg">seg</option>
+              </select>
+              <label className="flex items-center gap-1 text-xs">
+                <input
+                  type="checkbox"
+                  checked={f.lado}
+                  onChange={(e) => cambiar(i, { lado: e.target.checked })}
+                  className="accent-acento"
+                />
+                por lado
+              </label>
               <select
                 aria-label={`Tipo de carga ${i + 1}`}
                 value={f.carga}
@@ -275,20 +357,51 @@ export function FormRutina({
                 />
               )}
             </div>
+            {i > 0 && (
+              <label className="mt-2 flex items-center gap-1.5 pl-7 text-xs text-suave">
+                <input
+                  type="checkbox"
+                  checked={f.junto}
+                  onChange={(e) =>
+                    cambiar(i, {
+                      junto: e.target.checked,
+                      bloque: e.target.checked ? filas[i - 1].bloque : f.bloque,
+                    })
+                  }
+                  className="accent-acento"
+                />
+                En superserie con el anterior
+              </label>
+            )}
           </li>
         ))}
       </ul>
       {filas.length < MAX_EJERCICIOS && (
-        <button
-          type="button"
-          onClick={() => setFilas((fs) => [...fs, filaNueva()])}
-          className="mt-2 text-sm text-acento hover:underline"
-        >
-          + Agregar ejercicio
-        </button>
+        <div className="mt-2 flex gap-4">
+          <button
+            type="button"
+            onClick={() => setFilas((fs) => [...fs, filaNueva(fs[fs.length - 1]?.bloque ?? "")])}
+            className="text-sm text-acento hover:underline"
+          >
+            + Agregar ejercicio
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              setFilas((fs) => {
+                const usados = new Set(fs.map((f) => f.bloque));
+                const libre = BLOQUES_SUGERIDOS.find((b) => !usados.has(b)) ?? `Bloque ${usados.size + 1}`;
+                return [...fs, filaNueva(libre)];
+              })
+            }
+            className="text-sm text-acento hover:underline"
+          >
+            + Nuevo bloque
+          </button>
+        </div>
       )}
       <p className="mt-2 text-xs text-tenue">
-        El % del 1RM se convierte en kg con el último test de Sentadilla o Press
+        Repeticiones: un número o un rango (8-10). Con “seg” es tiempo (15″). El % del 1RM se convierte en kg con el último test de Sentadilla o Press
         de banca de cada jugador.
       </p>
 
