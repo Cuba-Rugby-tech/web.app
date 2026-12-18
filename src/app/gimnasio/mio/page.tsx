@@ -14,6 +14,7 @@ import {
   leerObjetivos,
   leerRutinas,
 } from "@/components/gimnasio/datos";
+import { borrarBorrador, Entrenar, leerBorrador } from "@/components/gimnasio/Entrenar";
 import { LineasRutina } from "@/components/gimnasio/LineasRutina";
 import { Opcion } from "@/components/lesiones/FormLesion";
 import { BarraApp } from "@/components/navegacion/BarraApp";
@@ -38,7 +39,12 @@ import {
   type Ejercicio,
   type Rutina,
   adherencia,
+  lineasDeAviso,
+  maximosDelJugador,
   SEMANAS_ADHERENCIA,
+  tonelaje,
+  type EjercicioHecho,
+  type TestRM,
 } from "@/lib/gimnasio";
 import { DIAS } from "@/lib/horarios";
 import { fechaLocal } from "@/lib/presentismo";
@@ -47,7 +53,8 @@ import type { Jugador } from "@/lib/types";
 
 // Gimnasio del jugador (ampliación autorizada por los admins, 12/2026): ve las rutinas de su división
 // y las rutinas individuales que le asignaron (vigentes),
-// y avisa cuando hizo una. El aviso cuenta directo para el objetivo semanal. Regla de oro: no se envía nada.
+// y avisa cuando hizo una (rápido, o serie por serie con "Empezar"). El aviso cuenta directo para el objetivo
+// semanal. Regla de oro: no se envía nada.
 
 interface Datos {
   jugador: Jugador;
@@ -68,6 +75,9 @@ export default function MiGimnasioPage() {
   const [datos, setDatos] = useState<Datos | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [abierta, setAbierta] = useState<string | null>(null); // rutina con el formulario abierto
+  const [entrenando, setEntrenando] = useState<string | null>(null); // rutina en pantalla de entrenamiento
+  // Lo que se entrenó, para el aviso: series tildadas y minutos
+  const [hecho, setHecho] = useState<{ rutinaId: string; ejercicios: EjercicioHecho[] | null; minutos: number } | null>(null);
   const confirmar = useConfirmar();
   const hoy = fechaLocal();
 
@@ -108,6 +118,12 @@ export default function MiGimnasioPage() {
   const estaSemana = datos?.avisos.filter((a) => lunesDe(a.fecha) === lunesDe(hoy)) ?? [];
   const adh = datos ? adherencia(datos.avisos.map((a) => a.fecha), datos.objetivo, hoy) : null;
   const recientes = datos?.avisos.filter((a) => a.fecha >= sumarDias(hoy, -14)) ?? [];
+  const maximos = datos ? maximosDelJugador(datos.avisos) : [];
+  const rm = (t: TestRM) => {
+    const test = testPorId(t);
+    return test && datos ? (resumenTest(test, datos.tests[t])?.ultimo.valor ?? null) : null;
+  };
+  const enPantalla = datos?.rutinas.find((r) => r.id === entrenando);
 
   async function quitar(a: AvisoGimnasio) {
     const ok = await confirmar({
@@ -163,10 +179,6 @@ export default function MiGimnasioPage() {
             ) : (
               <div className="mt-2 space-y-3">
                 {datos.rutinas.map((r) => {
-                  const rm = (t: "sentadilla" | "banca") => {
-                    const test = testPorId(t);
-                    return test ? (resumenTest(test, datos.tests[t])?.ultimo.valor ?? null) : null;
-                  };
                   const plan = planificado(r, datos.ejercicios, rm);
                   return (
                     <section key={r.id} className="rounded-2xl border border-borde bg-superficie p-4">
@@ -199,19 +211,33 @@ export default function MiGimnasioPage() {
                           rutina={r}
                           jugador={datos.jugador}
                           hoy={hoy}
-                          onCancelar={() => setAbierta(null)}
-                          onGuardado={async () => {
+                          hecho={hecho?.rutinaId === r.id ? hecho : null}
+                          onCancelar={() => {
                             setAbierta(null);
+                            setHecho(null);
+                          }}
+                          onGuardado={async () => {
+                            if (hecho?.rutinaId === r.id) borrarBorrador(datos.jugador.id, r.id);
+                            setAbierta(null);
+                            setHecho(null);
                             await cargar();
                           }}
                         />
                       ) : (
-                        <button
-                          onClick={() => setAbierta(r.id)}
-                          className="etiqueta corte-angulo mt-3 bg-acento px-4 py-2 text-fondo hover:bg-acento/90"
-                        >
-                          ✓ La hice
-                        </button>
+                        <div className="mt-3 flex flex-wrap gap-3">
+                          <button
+                            onClick={() => setEntrenando(r.id)}
+                            className="etiqueta corte-angulo bg-acento px-4 py-2 text-fondo hover:bg-acento/90"
+                          >
+                            {leerBorrador(datos.jugador.id, r.id, hoy) ? "▶ Seguir entrenando" : "▶ Empezar"}
+                          </button>
+                          <button
+                            onClick={() => setAbierta(r.id)}
+                            className="etiqueta corte-angulo border border-borde px-4 py-2 text-texto hover:border-acento"
+                          >
+                            ✓ La hice
+                          </button>
+                        </div>
                       )}
                     </section>
                   );
@@ -232,6 +258,9 @@ export default function MiGimnasioPage() {
                         {fechaCorta(a.fecha)}
                         {a.rpe ? ` · RPE ${a.rpe}` : ""}
                         {a.minutos ? ` · ${a.minutos} min` : ""}
+                        {a.ejercicios?.length
+                          ? ` · ${a.ejercicios.reduce((n, x) => n + x.series.length, 0)} series · ${tonelaje({ ejercicios: lineasDeAviso(a) }).toLocaleString("es-AR")} kg`
+                          : ""}
                       </span>
                     </span>
                     {a.fecha >= sumarDias(hoy, -DIAS_AVISO) && (
@@ -243,6 +272,43 @@ export default function MiGimnasioPage() {
                 ))}
               </ul>
             )}
+            {maximos.length > 0 && (
+              <>
+                <h2 className="etiqueta mt-8 text-tenue">Mis máximos</h2>
+                <ul className="mt-2 rounded-2xl border border-borde bg-superficie px-3 text-sm">
+                  {maximos.map((m) => (
+                    <li key={m.ejercicioId} className="border-t border-borde py-2 first:border-t-0">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="min-w-0 truncate text-texto">
+                          {datos.ejercicios.find((e) => e.id === m.ejercicioId)?.nombre ?? "Ejercicio borrado"}
+                        </span>
+                        <span className="shrink-0 text-right">
+                          <span className="titulo text-xl text-texto">{m.mejorKg.toLocaleString("es-AR")} kg</span>
+                          <span className="text-xs text-tenue"> × {m.reps} · {fechaCorta(m.fecha)}</span>
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-xs text-tenue">
+                        {m.rmEstimado ? `1RM estimado ${m.rmEstimado.toLocaleString("es-AR")} kg` : ""}
+                        {m.delta != null && (
+                          <span className={m.delta > 0 ? "text-acento" : m.delta < 0 ? "text-amber-300" : ""}>
+                            {m.rmEstimado ? " · " : ""}
+                            {m.delta > 0 ? "▲" : m.delta < 0 ? "▼" : "="} {Math.abs(m.delta).toLocaleString("es-AR")} kg vs. la anterior
+                          </span>
+                        )}
+                      </p>
+                      <p className="mt-0.5 text-xs text-tenue">
+                        {m.historial
+                          .slice(-6)
+                          .map((h) => `${fechaCorta(h.fecha)}: ${h.kg.toLocaleString("es-AR")}`)
+                          .join(" · ")}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-2 text-xs text-tenue">La mejor serie de cada ejercicio en las sesiones que registraste serie por serie.</p>
+              </>
+            )}
+
             <p className="mt-3 text-xs text-tenue">
               Lo que avisás lo ve tu staff y el preparador físico, y cuenta para el objetivo semanal. Podés avisar hasta{" "}
               {DIAS_AVISO} días después.
@@ -250,6 +316,21 @@ export default function MiGimnasioPage() {
           </>
         )}
       </main>
+      {datos && enPantalla && (
+        <Entrenar
+          rutina={enPantalla}
+          ejercicios={datos.ejercicios}
+          rm={rm}
+          jugadorId={datos.jugador.id}
+          hoy={hoy}
+          onSalir={() => setEntrenando(null)}
+          onTerminar={(ejercicios, minutos) => {
+            setHecho({ rutinaId: enPantalla.id, ejercicios, minutos });
+            setAbierta(enPantalla.id);
+            setEntrenando(null);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -258,18 +339,20 @@ function FormAviso({
   rutina,
   jugador,
   hoy,
+  hecho,
   onCancelar,
   onGuardado,
 }: {
   rutina: Rutina;
   jugador: Jugador;
   hoy: string;
+  hecho: { ejercicios: EjercicioHecho[] | null; minutos: number } | null;
   onCancelar: () => void;
   onGuardado: () => Promise<void>;
 }) {
   const [fecha, setFecha] = useState(hoy);
   const [rpe, setRpe] = useState<number | null>(null);
-  const [minutos, setMinutos] = useState<number | null>(null);
+  const [minutos, setMinutos] = useState<number | null>(hecho?.minutos ?? null);
   const [wellness, setWellness] = useState<Record<ClaveWellness, number | null>>({
     sueno: null,
     energia: null,
@@ -293,6 +376,7 @@ function FormAviso({
         rpe,
         minutos,
         ...wellness,
+        ...(hecho?.ejercicios ? { ejercicios: hecho.ejercicios } : {}),
       });
       await onGuardado();
     } catch (x) {
@@ -303,6 +387,12 @@ function FormAviso({
 
   return (
     <div className="mt-3 border-t border-borde pt-3">
+      {hecho?.ejercicios && (
+        <p className="mb-3 rounded-xl bg-acento/10 p-2 text-sm text-texto">
+          {hecho.ejercicios.reduce((n, x) => n + x.series.length, 0)} series en {hecho.ejercicios.length} ejercicios ·{" "}
+          {tonelaje({ ejercicios: lineasDeAviso(hecho) }).toLocaleString("es-AR")} kg levantados
+        </p>
+      )}
       <label htmlFor={`fecha-${rutina.id}`} className="text-sm font-semibold text-texto">
         ¿Cuándo?
       </label>
@@ -329,7 +419,7 @@ function FormAviso({
         Minutos <span className="font-normal text-tenue">(opcional)</span>
       </p>
       <div className="mt-1 flex flex-wrap gap-1.5">
-        {DURACIONES_GIMNASIO.map((n) => (
+        {[...DURACIONES_GIMNASIO, ...(hecho && !DURACIONES_GIMNASIO.includes(hecho.minutos) ? [hecho.minutos] : [])].map((n) => (
           <Opcion key={n} activo={minutos === n} onClick={() => setMinutos(minutos === n ? null : n)}>
             {n}′
           </Opcion>
