@@ -621,3 +621,25 @@ export function semanasDelJugador(
     };
   });
 }
+
+// Adherencia (idea de Spectrum Coach): sesiones de las últimas `semanas` semanas completas (sin la actual),
+// con tope en el objetivo de cada semana (una semana de más no tapa una de menos), ÷ objetivo × semanas.
+// `fechas`: una por sesión hecha (sin repetir la misma sesión).
+export const SEMANAS_ADHERENCIA = 4;
+
+export function adherencia(
+  fechas: string[],
+  objetivo: number,
+  hoy: string,
+  semanas = SEMANAS_ADHERENCIA,
+): { pct: number | null; hechas: number; esperadas: number } {
+  const esperadas = objetivo * semanas;
+  if (!esperadas) return { pct: null, hechas: 0, esperadas: 0 };
+  const actual = lunesDe(hoy);
+  let hechas = 0;
+  for (let i = 1; i <= semanas; i++) {
+    const lunes = sumarDias(actual, -7 * i);
+    hechas += Math.min(objetivo, fechas.filter((f) => lunesDe(f) === lunes).length);
+  }
+  return { pct: Math.round((hechas / esperadas) * 100), hechas, esperadas };
+}

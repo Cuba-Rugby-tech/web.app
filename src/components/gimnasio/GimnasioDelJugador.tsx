@@ -20,6 +20,8 @@ import {
   sesionesConAvisos,
   type Ejercicio,
   type SesionGimnasio,
+  adherencia,
+  SEMANAS_ADHERENCIA,
 } from "@/lib/gimnasio";
 import { fechaLocal } from "@/lib/presentismo";
 import { resumenTest, testPorId } from "@/lib/tests";
@@ -98,6 +100,11 @@ export function GimnasioDelJugador({
     );
 
   const semanas = semanasDelJugador(datos.sesiones, jugadorId, fechaLocal());
+  const adh = adherencia(
+    datos.sesiones.map((s) => s.fecha),
+    datos.objetivo,
+    fechaLocal(),
+  );
   const max = Math.max(1, ...semanas.map((s) => s.cargaInterna));
   const ejercicios = ejerciciosDelJugador(
     datos.sesiones,
@@ -116,7 +123,18 @@ export function GimnasioDelJugador({
 
   return (
     <div className="mt-2">
-      <p className="text-xs text-tenue">
+      {adh.pct !== null && (
+        <p className="text-sm text-suave">
+          Adherencia:{" "}
+          <span className={`font-semibold ${adh.pct >= 80 ? "text-texto" : "text-amber-300"}`}>
+            {adh.pct}%
+          </span>{" "}
+          <span className="text-xs text-tenue">
+            ({adh.hechas} de {adh.esperadas} sesiones · {SEMANAS_ADHERENCIA} semanas completas)
+          </span>
+        </p>
+      )}
+      <p className="mt-2 text-xs text-tenue">
         Últimas {semanas.length} semanas · objetivo {datos.objetivo} sesiones
       </p>
       <div
