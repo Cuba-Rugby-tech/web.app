@@ -1072,6 +1072,40 @@ service cloud.firestore {
       allow delete: if tomaLista(resource.data.divisionId);
     }
 
+    // ---------- Citas (ampliación autorizada 12/2026) ----------
+    // El médico / kine, la nutricionista o el PF citan a un jugador o a toda una división (jugadorId null).
+    // Cada tipo lo gestiona su rol y el admin (igual que tiposDe() en src/lib/citas.ts). El jugador ve las suyas y
+    // las de su división en su Inicio. No se envía nada (regla de oro).
+
+    function gestionaCita(tipo) {
+      return esAdmin() || (tipo == 'test' && esPF()) || (tipo == 'medica' && esMedico())
+        || (tipo == 'nutricion' && esNutri());
+    }
+
+    function citaValida(d) {
+      return d.keys().hasOnly(['tipo', 'divisionId', 'jugadorId', 'jugadorNombre', 'fecha', 'hora', 'lugar', 'nota',
+             'creadaPor', 'creada', 'actualizada'])
+        && d.tipo in ['test', 'medica', 'nutricion']
+        && divisionValida(d.divisionId)
+        && (d.jugadorId == null || (d.jugadorId is string && divisionDe(d.jugadorId) == d.divisionId))
+        && textoOpcional(d.get('jugadorNombre', null), 80)
+        && d.fecha is string && d.fecha.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.hora is string && d.hora.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+        && d.lugar is string && d.lugar.size() > 0 && d.lugar.size() <= 60
+        && d.nota is string && d.nota.size() <= 100;
+    }
+
+    match /citas/{citaId} {
+      allow read: if gestionaCita(resource.data.tipo) || esElJugador(resource.data.jugadorId)
+        || (resource.data.jugadorId == null && esJugadorDe(resource.data.divisionId));
+      allow create: if gestionaCita(request.resource.data.tipo) && citaValida(request.resource.data)
+        && request.resource.data.creadaPor == request.auth.uid;
+      allow update: if gestionaCita(resource.data.tipo) && gestionaCita(request.resource.data.tipo)
+        && citaValida(request.resource.data)
+        && request.resource.data.creadaPor == resource.data.creadaPor;
+      allow delete: if gestionaCita(resource.data.tipo);
+    }
+
     // ---------- Registro de importaciones (auditoría) ----------
 
     match /importaciones/{importacionId} {
