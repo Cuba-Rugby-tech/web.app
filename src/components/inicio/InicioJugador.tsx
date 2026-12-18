@@ -9,7 +9,8 @@ import { leerIndividuales, leerMisAvisos, leerObjetivos, leerRutinas } from "@/c
 import { leerHidratacion } from "@/components/nutricion/datos";
 import { useVisibilidadJugador } from "@/components/navegacion/useVisibilidadJugador";
 import { leerTestsJugador } from "@/components/tests/datos";
-import { proximasActividades, type Actividad, type PartidoAgenda } from "@/lib/agenda";
+import { TituloConEscudos } from "@/components/partidos/EscudoRival";
+import { proximasActividades, proximosPartidos, type Actividad, type PartidoAgenda } from "@/lib/agenda";
 import { deFecha, type DiasLibres, type TemporadasDivision } from "@/lib/calendario";
 import { getDb } from "@/lib/firebase/client";
 import { tipoPuesto } from "@/lib/equipos";
@@ -19,11 +20,12 @@ import { fechaLocal } from "@/lib/presentismo";
 import { formatoValor, testPorId } from "@/lib/tests";
 import type { Perfil } from "@/lib/types";
 
-// Inicio del jugador: dar el presente, su agenda (entrenamientos, gimnasio, partidos y citas), gimnasio, tests, nutrición y,
+// Inicio del jugador: dar el presente, su agenda (entrenamientos, gimnasio, partidos y citas), sus próximos 3 partidos, gimnasio, tests, nutrición y,
 // al final, lesiones. Cada bloque carga por separado: si uno falla, los demás se ven igual.
 
 interface Datos {
   agenda: Actividad[] | null;
+  partidos: PartidoAgenda[] | null; // los próximos 3, aunque falte mucho
   gimnasio: { hechas: number; objetivo: number } | null;
   ultimoTest: { nombre: string; valor: string; fecha: string } | null | undefined; // null = sin tests
   aguaHoyMl: number | null;
@@ -41,10 +43,10 @@ function nombreDia(f: string, hoy: string) {
   return f === fechaLocal(m) ? "Mañana" : corto(f);
 }
 
-async function leerAgenda(jugadorId: string, hoy: string): Promise<Actividad[]> {
+async function leerAgenda(jugadorId: string, hoy: string): Promise<Pick<Datos, "agenda" | "partidos">> {
   const j = (await getDoc(doc(getDb(), "jugadores", jugadorId))).data();
   const div = String(j?.divisionActual ?? "");
-  if (!div) return [];
+  if (!div) return { agenda: [], partidos: [] };
   const [d, ps, citas, rutinas, individuales] = await Promise.all([
     getDoc(doc(getDb(), "divisiones", div)),
     // Una sola igualdad (sin índice compuesto); las fechas pasadas las filtra proximasActividades
@@ -56,16 +58,19 @@ async function leerAgenda(jugadorId: string, hoy: string): Promise<Actividad[]> 
     leerIndividuales(jugadorId).catch(() => []),
   ]);
   const x = d.data();
-  return proximasActividades({
+  const partidos = ps.docs.map((p) => ({ id: p.id, ...(p.data() as Omit<PartidoAgenda, "id">) }));
+  const equipoId = (j?.equipoActual as string | null | undefined) ?? null;
+  const agenda = proximasActividades({
     hoy,
     horarios: (x?.horarios ?? []) as Horario[],
     libres: x?.diasLibres as DiasLibres | undefined,
     temporadas: x?.temporadas as TemporadasDivision | undefined,
-    partidos: ps.docs.map((p) => ({ id: p.id, ...(p.data() as Omit<PartidoAgenda, "id">) })),
-    equipoId: (j?.equipoActual as string | null | undefined) ?? null,
+    partidos,
+    equipoId,
     citas,
     rutinas: [...rutinasPara(rutinas, tipoPuesto({ puestoNumero: j?.puestoNumero ?? null, puestoNombre: j?.puestoNombre ?? "" })), ...individuales],
   });
+  return { agenda, partidos: proximosPartidos(partidos, hoy, equipoId) };
 }
 
 async function leerGimnasio(jugadorId: string, hoy: string) {
@@ -114,14 +119,14 @@ const Enlace = ({ href, children }: { href: string; children: React.ReactNode })
 export function InicioJugador({ perfil }: { perfil: Perfil }) {
   const jugadorId = perfil.jugadorId;
   const hoy = fechaLocal();
-  const [datos, setDatos] = useState<Datos>({ agenda: null, gimnasio: null, ultimoTest: undefined, aguaHoyMl: null });
+  const [datos, setDatos] = useState<Datos>({ agenda: null, partidos: null, gimnasio: null, ultimoTest: undefined, aguaHoyMl: null });
   // Módulos de su división (admin y Capitanía los apagan): se muestran recién cuando se sabe
   const vis = useVisibilidadJugador(perfil);
 
   useEffect(() => {
     if (!jugadorId) return;
     const poner = (p: Partial<Datos>) => setDatos((d) => ({ ...d, ...p }));
-    leerAgenda(jugadorId, hoy).then((agenda) => poner({ agenda })).catch(() => poner({ agenda: [] }));
+    leerAgenda(jugadorId, hoy).then(poner).catch(() => poner({ agenda: [], partidos: [] }));
     leerGimnasio(jugadorId, hoy).then((gimnasio) => poner({ gimnasio })).catch(() => {});
     leerUltimoTest(jugadorId).then((ultimoTest) => poner({ ultimoTest })).catch(() => poner({ ultimoTest: null }));
     leerHidratacion(jugadorId, [hoy]).then(([d]) => poner({ aguaHoyMl: d.totalMl })).catch(() => {});
@@ -179,6 +184,39 @@ export function InicioJugador({ perfil }: { perfil: Perfil }) {
             </ul>
           )}
         </Tarjeta>
+
+        {jugadorId && (
+          <Tarjeta titulo="Próximos partidos">
+            {datos.partidos === null ? (
+              <p className="mt-2 text-sm text-tenue">Cargando…</p>
+            ) : datos.partidos.length === 0 ? (
+              <p className="mt-2 text-sm text-suave">Todavía no hay partidos programados.</p>
+            ) : (
+              <ul className="mt-2 divide-y divide-borde">
+                {datos.partidos.map((x) => {
+                  const [dia, fecha] = corto(x.fecha).split(" ");
+                  return (
+                    <li key={x.id} className="flex items-start gap-3 py-3">
+                      {/* Fecha a la altura de los escudos; hora y lugar abajo */}
+                      <p className="flex h-7 w-20 shrink-0 items-center gap-1.5">
+                        <span className="etiqueta text-[11px] text-tenue">{dia}</span>
+                        <span className="titulo text-base text-texto">{fecha}</span>
+                      </p>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold text-texto">
+                          <TituloConEscudos p={x} tam={28} cortar />
+                        </p>
+                        <p className="mt-1 text-sm text-suave">
+                          {x.hora} · {x.lugar || "Lugar a confirmar"}
+                        </p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Tarjeta>
+        )}
 
         {vis?.gimnasio && (
           <Tarjeta titulo="Gimnasio">
