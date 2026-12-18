@@ -7,9 +7,11 @@ import { useEffect, useState } from "react";
 
 import { salir } from "@/components/auth/acciones";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { useVisibilidadJugador } from "@/components/navegacion/useVisibilidadJugador";
 import { gestionaCitas } from "@/lib/citas";
 import { veEntrenamientos } from "@/lib/entrenamientos";
 import { NOMBRE_ROL, type Perfil, esStaff } from "@/lib/types";
+import type { Visibilidad } from "@/lib/modulos";
 import { veNutricion } from "@/lib/nutricion";
 
 // Navegación de las pantallas internas:
@@ -24,6 +26,7 @@ interface Item {
   texto: string;
   icono: Icono;
   visible: (p: Perfil | null) => boolean;
+  modulo?: keyof Visibilidad; // solo del jugador: se oculta si su división lo tiene apagado
 }
 
 interface Seccion {
@@ -51,11 +54,11 @@ const SECCIONES: Seccion[] = [
     titulo: "Mi R-360",
     items: [
       { href: "/", texto: "Inicio", icono: "inicio", visible: esJugador },
-      { href: "/presentismo/qr/", texto: "Dar el presente", icono: "presentismo", visible: esJugador },
-      { href: "/gimnasio/mio/", texto: "Mi gimnasio", icono: "gimnasio", visible: esJugador },
-      { href: "/nutricion/registro/", texto: "Agua y peso", icono: "agua", visible: esJugador },
-      { href: "/tests/mios/", texto: "Mis tests", icono: "tests", visible: esJugador },
-      { href: "/nutricion/", texto: "Mi nutrición", icono: "nutricion", visible: esJugador },
+      { href: "/presentismo/qr/", texto: "Dar el presente", icono: "presentismo", visible: esJugador, modulo: "presente" },
+      { href: "/gimnasio/mio/", texto: "Mi gimnasio", icono: "gimnasio", visible: esJugador, modulo: "gimnasio" },
+      { href: "/nutricion/registro/", texto: "Agua y peso", icono: "agua", visible: esJugador, modulo: "nutricion" },
+      { href: "/tests/mios/", texto: "Mis tests", icono: "tests", visible: esJugador, modulo: "tests" },
+      { href: "/nutricion/", texto: "Mi nutrición", icono: "nutricion", visible: esJugador, modulo: "nutricion" },
       { href: "/lesiones/mias/", texto: "Mis lesiones", icono: "lesiones", visible: esJugador },
       { href: "/mis-datos/", texto: "Mis datos", icono: "jugadores", visible: esJugador },
     ],
@@ -154,7 +157,7 @@ function Svg({ icono, className = "h-5 w-5" }: { icono: Icono; className?: strin
   );
 }
 
-function Contenido({ perfil, ruta, expandida, onNavegar }: { perfil: Perfil | null; ruta: string; expandida: boolean; onNavegar?: () => void }) {
+function Contenido({ perfil, vis, ruta, expandida, onNavegar }: { perfil: Perfil | null; vis: Visibilidad | null; ruta: string; expandida: boolean; onNavegar?: () => void }) {
   // Clase para textos que solo se ven con la barra expandida (hover en escritorio, siempre en celular)
   const txt = expandida ? "" : "lg:opacity-0 lg:group-hover:opacity-100";
   return (
@@ -166,7 +169,8 @@ function Contenido({ perfil, ruta, expandida, onNavegar }: { perfil: Perfil | nu
 
       <nav className="flex-1 overflow-y-auto overflow-x-hidden px-3 pb-4">
         {SECCIONES.map((s) => {
-          const items = s.items.filter((i) => i.visible(perfil));
+          // Los módulos del jugador se muestran recién cuando se sabe si su división los tiene prendidos
+          const items = s.items.filter((i) => i.visible(perfil) && (!i.modulo || (vis?.[i.modulo] ?? false)));
           if (items.length === 0) return null;
           return (
             <div key={s.titulo} className="mt-4">
@@ -234,21 +238,24 @@ function Contenido({ perfil, ruta, expandida, onNavegar }: { perfil: Perfil | nu
 }
 
 // Accesos rápidos del jugador (celular): lo que hace todos los días, a un toque
-const ACCESOS_JUGADOR: { href: string; ruta: string; texto: string; icono: Icono }[] = [
-  { href: "/presentismo/qr/", ruta: "/presentismo/qr/", texto: "Presente", icono: "presentismo" },
-  { href: "/gimnasio/mio/", ruta: "/gimnasio/mio/", texto: "Gimnasio", icono: "gimnasio" },
-  { href: "/nutricion/registro/", ruta: "/nutricion/registro/", texto: "Agua", icono: "agua" },
+const ACCESOS_JUGADOR: { href: string; ruta: string; texto: string; icono: Icono; modulo?: keyof Visibilidad }[] = [
+  { href: "/presentismo/qr/", ruta: "/presentismo/qr/", texto: "Presente", icono: "presentismo", modulo: "presente" },
+  { href: "/gimnasio/mio/", ruta: "/gimnasio/mio/", texto: "Gimnasio", icono: "gimnasio", modulo: "gimnasio" },
+  { href: "/nutricion/registro/", ruta: "/nutricion/registro/", texto: "Agua", icono: "agua", modulo: "nutricion" },
   { href: "/lesiones/mias/?avisar=1", ruta: "/lesiones/mias/", texto: "Lesión", icono: "lesiones" },
 ];
 
-function BarraInferior({ ruta }: { ruta: string }) {
+const COLUMNAS: Record<number, string> = { 1: "grid-cols-1", 2: "grid-cols-2", 3: "grid-cols-3", 4: "grid-cols-4" };
+
+function BarraInferior({ ruta, vis }: { ruta: string; vis: Visibilidad }) {
+  const accesos = ACCESOS_JUGADOR.filter((a) => !a.modulo || vis[a.modulo]);
   return (
     <nav
       aria-label="Accesos rápidos"
       className="barra-inferior fixed inset-x-0 bottom-0 z-30 border-t border-borde bg-fondo/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
     >
-      <ul className="grid grid-cols-4">
-        {ACCESOS_JUGADOR.map((a) => {
+      <ul className={`grid ${COLUMNAS[accesos.length] ?? "grid-cols-4"}`}>
+        {accesos.map((a) => {
           const activo = ruta === a.ruta;
           return (
             <li key={a.href}>
@@ -273,6 +280,7 @@ export function BarraApp() {
   const ruta = usePathname();
   const perfil = sesion.estado === "conSesion" && sesion.perfil !== "cargando" ? sesion.perfil : null;
   const [abierta, setAbierta] = useState(false); // menú en celular
+  const vis = useVisibilidadJugador(perfil);
 
   // Cerrar el menú del celular con Escape
   useEffect(() => {
@@ -286,7 +294,7 @@ export function BarraApp() {
     <>
       {/* Computadora: barra lateral que se despliega al pasar el mouse */}
       <aside className="barra-lateral group fixed inset-y-0 left-0 z-40 hidden w-[72px] border-r border-borde bg-fondo/90 backdrop-blur-md transition-[width] duration-200 hover:w-64 hover:shadow-2xl hover:shadow-black/50 lg:block">
-        <Contenido perfil={perfil} ruta={ruta} expandida={false} />
+        <Contenido perfil={perfil} vis={vis} ruta={ruta} expandida={false} />
       </aside>
 
       {/* Celular: barra superior + menú desplegable */}
@@ -306,13 +314,13 @@ export function BarraApp() {
             <button onClick={() => setAbierta(false)} aria-label="Cerrar menú" className="absolute right-3 top-4 rounded-lg p-1 text-suave hover:bg-superficie-alta">
               <Svg icono="cerrar" />
             </button>
-            <Contenido perfil={perfil} ruta={ruta} expandida onNavegar={() => setAbierta(false)} />
+            <Contenido perfil={perfil} vis={vis} ruta={ruta} expandida onNavegar={() => setAbierta(false)} />
           </aside>
         </div>
       )}
 
       {/* Celular, solo el jugador: accesos rápidos abajo */}
-      {esJugador(perfil) && <BarraInferior ruta={ruta} />}
+      {vis && <BarraInferior ruta={ruta} vis={vis} />}
     </>
   );
 }

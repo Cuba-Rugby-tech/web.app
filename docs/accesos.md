@@ -120,6 +120,7 @@ Ampliación 12/2026. El médico / kine, la nutricionista y el PF citan a un juga
 | Funcionalidad | Jugador | Staff | Manager | AT | Médico | PF | Capitanía | Admin | OK |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Divisiones: equipos, horarios, días libres e inicio/fin de temporada | — | — | — | — | — | — | Carga (no crea divisiones) | Carga |  |
+| Divisiones: qué ve el jugador (Gimnasio, Nutrición, Tests físicos; apagar solo lo oculta en su menú, Inicio y barra, sin tocar las reglas). Sin configurar: prendidos, salvo Infantiles (M14 a M6). El presente sigue el ajuste de QR (solo admin) | Ve lo prendido en su división | — | — | — | — | — | Carga | Carga |  |
 | Divisiones: presente por QR sí / no | — | — | — | — | — | — | — | Carga |  |
 | Usuarios: autorizar staff, manager, AT, médico, PF y Capitanía | — | — | — | — | — | — | — | Carga |  |
 | Invitaciones de jugadores (habilitar desde la ficha) | — | — | — | — | — | — | — | Carga |  |
@@ -131,7 +132,7 @@ Ampliación 12/2026. El médico / kine, la nutricionista y el PF citan a un juga
 
 ## Notas para revisar
 
-- **Jugador:** presentismo, sus lesiones, sus tests, el gimnasio, Mis datos y nutrición — excepción autorizada 12/2026. Carga su peso y su estatura en casa (Mi nutrición). En el menú ve solo el grupo **Mi R-360** (y en el celular, una barra abajo con Presente, Gimnasio, Agua y Lesión: los mismos accesos, sin permisos nuevos) y en el Inicio, sus próximas actividades (entrenamientos y partidos de su equipo, desde `agendaPartidos`: nunca lee el partido entero) — ampliación 12/2026. También ve sus citas (test, control médico o nutricional) y las de su división, sin que la app le avise.
+- **Jugador:** presentismo, sus lesiones, sus tests, el gimnasio, Mis datos y nutrición — excepción autorizada 12/2026. Carga su peso y su estatura en casa (Mi nutrición). En el menú ve solo el grupo **Mi R-360** (y en el celular, una barra abajo con Presente, Gimnasio, Agua y Lesión: los mismos accesos, sin permisos nuevos). Lo que ve depende de su división: admin y Capitanía apagan Gimnasio, Nutrición o Tests en Divisiones (solo se oculta) y en el Inicio, sus próximas actividades (entrenamientos y partidos de su equipo, desde `agendaPartidos`: nunca lee el partido entero) — ampliación 12/2026. También ve sus citas (test, control médico o nutricional) y las de su división, sin que la app le avise.
 - **Peso y altura → Nutrición (12/2026):** se quitó la pantalla "Peso y altura" y el KPI `medicionesMes`. Peso y estatura se cargan en los controles de Nutrición (nutricionista y admin; el jugador, en casa). Staff, PF, médico y Capitanía dejan de cargar y siguen viendo.
 - **Staff:** ve contacto y obra social de su división, y las notas médicas de las lesiones de su división. ¿Es lo que queremos?
 - **PF:** no ve lesiones, contacto ni historial. Ve la disponibilidad (lista, Inicio y ficha) desde el resumen `disponibilidad/{división}`: solo el estado de cada jugador con lesión abierta, sin zona, tipo ni comentario. Lo actualizan quienes cargan, editan o borran lesiones (y el jugador al avisar o borrar su aviso), y se corrige solo cuando alguien que gestiona lesiones abre la disponibilidad (decisión 12/2026).

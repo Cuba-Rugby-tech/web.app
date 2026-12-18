@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { leerCitasDelJugador } from "@/components/citas/datos";
 import { leerMisAvisos, leerObjetivos } from "@/components/gimnasio/datos";
 import { leerHidratacion } from "@/components/nutricion/datos";
+import { useVisibilidadJugador } from "@/components/navegacion/useVisibilidadJugador";
 import { leerTestsJugador } from "@/components/tests/datos";
 import { proximasActividades, type Actividad, type PartidoAgenda } from "@/lib/agenda";
 import { deFecha, type DiasLibres, type TemporadasDivision } from "@/lib/calendario";
@@ -109,6 +110,8 @@ export function InicioJugador({ perfil }: { perfil: Perfil }) {
   const jugadorId = perfil.jugadorId;
   const hoy = fechaLocal();
   const [datos, setDatos] = useState<Datos>({ agenda: null, gimnasio: null, ultimoTest: undefined, aguaHoyMl: null });
+  // Módulos de su división (admin y Capitanía los apagan): se muestran recién cuando se sabe
+  const vis = useVisibilidadJugador(perfil);
 
   useEffect(() => {
     if (!jugadorId) return;
@@ -131,9 +134,11 @@ export function InicioJugador({ perfil }: { perfil: Perfil }) {
     <div className="max-w-xl">
       <h1 className="titulo text-4xl text-texto">Inicio</h1>
       <p className="etiqueta mt-1 text-acento">Hola, {perfil.nombre.split(" ")[0]}</p>
-      <Link href="/presentismo/qr/" className="etiqueta corte-angulo mt-6 inline-block bg-acento px-6 py-3 text-fondo hover:bg-acento/90">
-        Dar el presente
-      </Link>
+      {vis?.presente && (
+        <Link href="/presentismo/qr/" className="etiqueta corte-angulo mt-6 inline-block bg-acento px-6 py-3 text-fondo hover:bg-acento/90">
+          Dar el presente
+        </Link>
+      )}
 
       <div className="mt-6">
         <Tarjeta titulo="Próximas actividades">
@@ -169,41 +174,47 @@ export function InicioJugador({ perfil }: { perfil: Perfil }) {
           )}
         </Tarjeta>
 
-        <Tarjeta titulo="Gimnasio">
-          <p className="mt-2 text-sm text-suave">
-            {datos.gimnasio
-              ? datos.gimnasio.objetivo
-                ? `Esta semana: ${datos.gimnasio.hechas} de ${datos.gimnasio.objetivo} sesiones.`
-                : `Esta semana: ${datos.gimnasio.hechas} ${datos.gimnasio.hechas === 1 ? "sesión" : "sesiones"}.`
-              : "Tus rutinas y el aviso de cada sesión que hacés."}
-          </p>
-          <div className="mt-4 flex flex-wrap items-center gap-4">
-            <Boton href="/gimnasio/mio/">✓ Avisar una sesión</Boton>
-            <Enlace href="/gimnasio/mio/">Ver mis rutinas →</Enlace>
-          </div>
-        </Tarjeta>
+        {vis?.gimnasio && (
+          <Tarjeta titulo="Gimnasio">
+            <p className="mt-2 text-sm text-suave">
+              {datos.gimnasio
+                ? datos.gimnasio.objetivo
+                  ? `Esta semana: ${datos.gimnasio.hechas} de ${datos.gimnasio.objetivo} sesiones.`
+                  : `Esta semana: ${datos.gimnasio.hechas} ${datos.gimnasio.hechas === 1 ? "sesión" : "sesiones"}.`
+                : "Tus rutinas y el aviso de cada sesión que hacés."}
+            </p>
+            <div className="mt-4 flex flex-wrap items-center gap-4">
+              <Boton href="/gimnasio/mio/">✓ Avisar una sesión</Boton>
+              <Enlace href="/gimnasio/mio/">Ver mis rutinas →</Enlace>
+            </div>
+          </Tarjeta>
+        )}
 
-        <Tarjeta titulo="Tus tests físicos" extra={<Enlace href="/tests/mios/">Ver todos →</Enlace>}>
-          <p className="mt-2 text-sm text-suave">
-            {datos.ultimoTest
-              ? `Último: ${datos.ultimoTest.nombre} · ${datos.ultimoTest.valor} (${corto(datos.ultimoTest.fecha)}).`
-              : datos.ultimoTest === null
-                ? "Todavía no tenés tests cargados."
-                : "Tus resultados, cómo cambiaron y el estándar de tu división."}
-          </p>
-        </Tarjeta>
+        {vis?.tests && (
+          <Tarjeta titulo="Tus tests físicos" extra={<Enlace href="/tests/mios/">Ver todos →</Enlace>}>
+            <p className="mt-2 text-sm text-suave">
+              {datos.ultimoTest
+                ? `Último: ${datos.ultimoTest.nombre} · ${datos.ultimoTest.valor} (${corto(datos.ultimoTest.fecha)}).`
+                : datos.ultimoTest === null
+                  ? "Todavía no tenés tests cargados."
+                  : "Tus resultados, cómo cambiaron y el estándar de tu división."}
+            </p>
+          </Tarjeta>
+        )}
 
-        <Tarjeta titulo="Nutrición">
-          <p className="mt-2 text-sm text-suave">
-            {datos.aguaHoyMl !== null
-              ? `Agua de hoy: ${(datos.aguaHoyMl / 1000).toLocaleString("es-AR", { maximumFractionDigits: 1 })} l.`
-              : "Tu resumen, el agua que tomás y tu peso en casa."}
-          </p>
-          <div className="mt-4 flex flex-wrap items-center gap-4">
-            <Boton href="/nutricion/registro/">💧 Cargar agua</Boton>
-            <Enlace href="/nutricion/">Ver mi resumen →</Enlace>
-          </div>
-        </Tarjeta>
+        {vis?.nutricion && (
+          <Tarjeta titulo="Nutrición">
+            <p className="mt-2 text-sm text-suave">
+              {datos.aguaHoyMl !== null
+                ? `Agua de hoy: ${(datos.aguaHoyMl / 1000).toLocaleString("es-AR", { maximumFractionDigits: 1 })} l.`
+                : "Tu resumen, el agua que tomás y tu peso en casa."}
+            </p>
+            <div className="mt-4 flex flex-wrap items-center gap-4">
+              <Boton href="/nutricion/registro/">💧 Cargar agua</Boton>
+              <Enlace href="/nutricion/">Ver mi resumen →</Enlace>
+            </div>
+          </Tarjeta>
+        )}
 
         <Tarjeta titulo="Lesiones">
           <p className="mt-2 text-sm text-suave">¿Te lesionaste? Avisalo en cualquier momento; lo revisa tu staff o el médico.</p>

@@ -1008,6 +1008,20 @@ describe("citas (médico, nutricionista y PF)", () => {
   });
 });
 
+describe("módulos del jugador por división", () => {
+  test("admin y Capitanía los cambian; staff y jugador no; valida el formato", async () => {
+    await assertSucceeds(updateDoc(doc(db(COORD), "divisiones", "plantel"), { modulosJugador: { gimnasio: false, nutricion: true, tests: true } }));
+    await assertSucceeds(updateDoc(doc(db(ADMIN), "divisiones", "plantel"), { modulosJugador: { gimnasio: true, nutricion: true, tests: false } }));
+    await assertFails(updateDoc(doc(db(COORD), "divisiones", "plantel"), { modulosJugador: { gimnasio: "no" } }));
+    await assertFails(updateDoc(doc(db(COORD), "divisiones", "plantel"), { modulosJugador: { lesiones: false } }));
+    await assertFails(updateDoc(doc(db(COORD), "divisiones", "plantel"), { modulosJugador: { gimnasio: false }, qr: false }));
+    for (const u of [STAFF, MAN, PF, NUT, JUG]) {
+      await assertFails(updateDoc(doc(db(u), "divisiones", "plantel"), { modulosJugador: { gimnasio: false } }));
+    }
+    await assertSucceeds(getDoc(doc(db(JUG), "divisiones", "plantel")));
+  });
+});
+
 describe("calendario (días libres)", () => {
   test("el staff marca y quita días libres de su división; nada más", async () => {
     await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "divisiones", "m19"), { nombre: "M19", orden: 3 }));
