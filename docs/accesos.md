@@ -108,7 +108,7 @@ Ampliación 12/2026. El médico / kine, la nutricionista y el PF citan a un juga
 | Funcionalidad / dato | Jugador | Staff | Manager | AT | Médico | PF | Capitanía | Admin | OK |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Partidos: fixture y resultados | — | Su div.: carga | Su div.: carga | Su div.: ve | — | — | Carga | Carga |  |
-| Agenda de partidos (`agendaPartidos`: fecha, hora, rival, condición, lugar y estado; sin planilla, formación ni resultado). Se escribe al guardar o borrar el partido | Su div.: ve sus próximos partidos en el Inicio | Su div.: carga | Su div.: carga | Su div.: ve | — | — | Carga | Carga |  |
+| Agenda de partidos (`agendaPartidos`: fecha, hora, rival, condición, lugar y estado; sin planilla, formación ni resultado). Se escribe al guardar o borrar el partido; el admin copia los cargados antes con "Sincronizar agenda de jugadores" (Partidos) | Su div.: ve sus próximos partidos en el Inicio | Su div.: carga | Su div.: carga | Su div.: ve | — | — | Carga | Carga |  |
 | Partidos: planilla (formación precargada, tries, tarjetas) | — | Su div.: carga | Su div.: carga | — | — | — | Carga | Carga |  |
 | Día de partido: convocatoria y en vivo (reloj, eventos, minutos) | — | Su div.: carga | Su div.: carga | — | — | — | Carga | Carga |  |
 | Convocatorias y confirmación de las familias (Partidos → Convocatorias: citación, generar el link, ver y corregir respuestas, cerrar el link) | — | Su div.: carga | Su div.: carga | Su div.: ve | — | — | Carga | Carga |  |
