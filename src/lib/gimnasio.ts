@@ -143,6 +143,15 @@ export interface LineaRutina {
   repsMax?: number | null; // rango: reps–repsMax
   seg?: boolean;
   lado?: boolean;
+  // Planificación en varias semanas (12/2026, idea de Spectrum Coach): series, reps y carga de cada semana
+  // (la semana 1 es la misma que la línea). La carga va en la unidad de la línea (kg o %); sin carga, null.
+  prog?: SemanaLinea[] | null;
+}
+
+export interface SemanaLinea {
+  series: number;
+  reps: number;
+  carga: number | null;
 }
 
 export const MAX_BLOQUE = 24;
@@ -178,6 +187,77 @@ export interface Rutina {
   grupo: GrupoRutina;
   dias: number[]; // 1 = lunes … 7 = domingo
   ejercicios: LineaRutina[];
+  // Planificación en varias semanas (opcional): cantidad de semanas (2 a 8) y lunes en que empieza
+  semanas?: number | null;
+  inicio?: string | null;
+}
+
+export const MAX_SEMANAS_PLAN = 8;
+
+// Semana del plan para una fecha (1 = la del inicio). Antes del inicio vale la 1; después del final, la última.
+export function semanaDelPlan(
+  r: Pick<Rutina, "semanas" | "inicio">,
+  fecha: string,
+): { n: number; total: number; estado: "antes" | "en curso" | "terminado" } | null {
+  if (!r.semanas || !r.inicio) return null;
+  const dias = Math.round((Date.parse(`${lunesDe(fecha)}T12:00:00Z`) - Date.parse(`${r.inicio}T12:00:00Z`)) / 86400000);
+  const n = Math.floor(dias / 7) + 1;
+  return {
+    n: Math.min(r.semanas, Math.max(1, n)),
+    total: r.semanas,
+    estado: n < 1 ? "antes" : n > r.semanas ? "terminado" : "en curso",
+  };
+}
+
+// La línea con lo de la semana n (si tiene progresión; con progresión no hay rango de reps)
+export function lineaDeSemana(l: LineaRutina, n: number): LineaRutina {
+  const w = l.prog?.[n - 1];
+  if (!w) return l;
+  return {
+    ...l,
+    series: w.series,
+    reps: w.reps,
+    repsMax: null,
+    kg: l.kg != null ? w.carga : null,
+    pct: l.pct != null ? w.carga : null,
+  };
+}
+
+// La rutina como se hace en la semana de esa fecha (sin plan, queda igual)
+export function rutinaDeSemana<R extends Pick<Rutina, "semanas" | "inicio" | "ejercicios">>(r: R, fecha: string): R {
+  const s = semanaDelPlan(r, fecha);
+  return s ? { ...r, ejercicios: r.ejercicios.map((l) => lineaDeSemana(l, s.n)) } : r;
+}
+
+// "4×8 70% → 4×6 75% → 3×5 80%"
+export function textoProgresion(l: LineaRutina): string | null {
+  if (!l.prog?.length) return null;
+  const u = l.pct != null ? "%" : l.kg != null ? " kg" : "";
+  return l.prog
+    .map((w) => `${w.series}×${w.reps}${l.seg ? "″" : ""}${w.carga != null && u ? ` ${w.carga.toLocaleString("es-AR")}${u}` : ""}`)
+    .join(" → ");
+}
+
+export function validarPlan(r: Pick<Rutina, "semanas" | "inicio" | "ejercicios">): string | null {
+  if (r.semanas == null && r.inicio == null) {
+    return r.ejercicios.some((l) => l.prog?.length) ? "Elegí la cantidad de semanas del plan." : null;
+  }
+  if (!entero(r.semanas, 2, MAX_SEMANAS_PLAN)) return `Plan: de 2 a ${MAX_SEMANAS_PLAN} semanas.`;
+  if (!r.inicio || !/^\d{4}-\d{2}-\d{2}$/.test(r.inicio) || lunesDe(r.inicio) !== r.inicio)
+    return "El plan empieza un lunes: elegí la fecha.";
+  for (const l of r.ejercicios) {
+    if (!l.prog) continue;
+    if (l.prog.length !== r.semanas) return "Completá todas las semanas de cada ejercicio.";
+    for (const w of l.prog) {
+      if (!entero(w.series, 1, 10)) return "Series: de 1 a 10 (en cada semana).";
+      if (l.seg ? !entero(w.reps, 1, MAX_SEGUNDOS) : !entero(w.reps, 1, 50))
+        return l.seg ? `Segundos: de 1 a ${MAX_SEGUNDOS} (en cada semana).` : "Repeticiones: de 1 a 50 (en cada semana).";
+      if (l.pct != null && !entero(w.carga, 30, 110)) return "Porcentaje del 1RM: de 30 a 110 (en cada semana).";
+      if (l.kg != null && !(typeof w.carga === "number" && w.carga > 0 && w.carga <= 500))
+        return "Carga: de 0,5 a 500 kg (en cada semana).";
+    }
+  }
+  return null;
 }
 
 // Rutina individual (readaptación, trabajo extra): asignada a un jugador, con vencimiento opcional

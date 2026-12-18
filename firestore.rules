@@ -747,19 +747,22 @@ service cloud.firestore {
         && d.grupo in ['todos', 'forwards', 'backs']
         && d.dias is list && d.dias.size() <= 7
         && d.ejercicios is list && d.ejercicios.size() > 0 && d.ejercicios.size() <= 20
-        && d.temporada == temporadaActual();
+        && d.temporada == temporadaActual()
+        // Plan en varias semanas (opcional): 2 a 8 semanas desde un lunes; cada semana se valida en la app
+        && (d.get('semanas', null) == null || (d.semanas is int && d.semanas >= 2 && d.semanas <= 8))
+        && (d.get('inicio', null) == null || (d.inicio is string && d.inicio.size() == 10));
     }
 
     match /gimnasioRutinas/{rutinaId} {
       allow read: if veTests(resource.data.divisionId) || esJugadorDe(resource.data.divisionId);
       allow create: if cargaTests()
         && request.resource.data.keys().hasOnly(['divisionId', 'temporada', 'nombre', 'grupo', 'dias', 'ejercicios',
-             'actualizada', 'actualizadaPor'])
+             'semanas', 'inicio', 'actualizada', 'actualizadaPor'])
         && divisionValida(request.resource.data.divisionId)
         && rutinaValida(request.resource.data)
         && request.resource.data.actualizadaPor == request.auth.uid;
       allow update: if cargaTests()
-        && soloCambia(['nombre', 'grupo', 'dias', 'ejercicios', 'actualizada', 'actualizadaPor'])
+        && soloCambia(['nombre', 'grupo', 'dias', 'ejercicios', 'semanas', 'inicio', 'actualizada', 'actualizadaPor'])
         && rutinaValida(request.resource.data)
         && request.resource.data.actualizadaPor == request.auth.uid;
       allow delete: if cargaTests();

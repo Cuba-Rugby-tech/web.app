@@ -1095,6 +1095,10 @@ describe("gimnasio", () => {
     const l = { ejercicioId: "remo", series: 3, reps: 8, repsMax: 10, kg: null, pct: null, bloque: "Fuerza", junto: true, seg: false, lado: false };
     await assertSucceeds(setDoc(doc(db(PF), "gimnasioRutinas", "r20"), rutina({ ejercicios: Array(20).fill(l) })));
     await assertFails(setDoc(doc(db(PF), "gimnasioRutinas", "r21"), rutina({ ejercicios: Array(21).fill(l) })));
+    // Plan en varias semanas (opcional): 2 a 8 semanas
+    await assertSucceeds(setDoc(doc(db(PF), "gimnasioRutinas", "rp"), rutina({ semanas: 4, inicio: "2027-03-01" })));
+    await assertFails(setDoc(doc(db(PF), "gimnasioRutinas", "rp9"), rutina({ semanas: 9, inicio: "2027-03-01" })));
+    await assertFails(setDoc(doc(db(PF), "gimnasioRutinas", "rp1"), rutina({ semanas: 4, inicio: 20270301 })));
   });
 
   test("staff, médico y jugador no arman rutinas; el jugador lee solo las de su división", async () => {
