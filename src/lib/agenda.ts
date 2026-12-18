@@ -10,6 +10,7 @@ import { diaISO, type Horario } from "./horarios.ts";
 import { tituloPartido, type Condicion, type EstadoPartido } from "./partidos.ts";
 
 export const DIAS_AGENDA = 14;
+export const POR_TIPO = 3; // máximo de cada tipo en el Inicio
 
 // Documento agendaPartidos/{partidoId}
 export interface PartidoAgenda {
@@ -68,6 +69,7 @@ export function proximasActividades(p: {
   citas?: Pick<Cita, "tipo" | "fecha" | "hora" | "lugar" | "nota">[];
   // Rutinas de gimnasio que le tocan (de su grupo y las individuales): van los días de la rutina, sin hora.
   // No salen después del vencimiento (individuales) ni con el plan en semanas terminado. Sin receso: el gimnasio sigue.
+  porTipo?: number;
   rutinas?: (Pick<Rutina, "nombre" | "dias"> & Partial<Pick<Rutina, "semanas" | "inicio">> & { hasta?: string | null })[];
 }): Actividad[] {
   const dias = p.dias ?? DIAS_AGENDA;
@@ -99,5 +101,9 @@ export function proximasActividades(p: {
     if (c.fecha < p.hoy || c.fecha > hasta) continue;
     out.push({ fecha: c.fecha, hora: c.hora, tipo: "cita", texto: textoTipo(c.tipo), icono: iconoTipo(c.tipo), lugar: c.lugar, nota: c.nota || undefined });
   }
-  return out.sort((a, b) => a.fecha.localeCompare(b.fecha) || a.hora.localeCompare(b.hora));
+  // Las primeras `porTipo` de cada cosa (entrenamientos, gimnasio, partidos y citas), para que el Inicio no se alargue
+  const cuenta: Record<string, number> = {};
+  return out
+    .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.hora.localeCompare(b.hora))
+    .filter((a) => (cuenta[a.tipo] = (cuenta[a.tipo] ?? 0) + 1) <= (p.porTipo ?? POR_TIPO));
 }
