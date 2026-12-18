@@ -1,0 +1,211 @@
+"use client";
+
+import Link from "next/link";
+import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
+import { useEffect, useState } from "react";
+
+import { leerMisAvisos, leerObjetivos } from "@/components/gimnasio/datos";
+import { leerHidratacion } from "@/components/nutricion/datos";
+import { leerTestsJugador } from "@/components/tests/datos";
+import { proximasActividades, type Actividad, type PartidoAgenda } from "@/lib/agenda";
+import { deFecha, type DiasLibres, type TemporadasDivision } from "@/lib/calendario";
+import { getDb } from "@/lib/firebase/client";
+import { lunesDe } from "@/lib/gimnasio";
+import type { Horario } from "@/lib/horarios";
+import { fechaLocal } from "@/lib/presentismo";
+import { formatoValor, testPorId } from "@/lib/tests";
+import type { Perfil } from "@/lib/types";
+
+// Inicio del jugador: dar el presente, su agenda (entrenamientos y partidos), gimnasio, tests, nutrición y,
+// al final, lesiones. Cada bloque carga por separado: si uno falla, los demás se ven igual.
+
+interface Datos {
+  agenda: Actividad[] | null;
+  gimnasio: { hechas: number; objetivo: number } | null;
+  ultimoTest: { nombre: string; valor: string; fecha: string } | null | undefined; // null = sin tests
+  aguaHoyMl: number | null;
+}
+
+const corto = (f: string) => {
+  const d = deFecha(f);
+  return `${["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"][d.getDay()]} ${d.getDate()}/${d.getMonth() + 1}`;
+};
+
+function nombreDia(f: string, hoy: string) {
+  if (f === hoy) return "Hoy";
+  const m = deFecha(hoy);
+  m.setDate(m.getDate() + 1);
+  return f === fechaLocal(m) ? "Mañana" : corto(f);
+}
+
+async function leerAgenda(jugadorId: string, hoy: string): Promise<Actividad[]> {
+  const j = (await getDoc(doc(getDb(), "jugadores", jugadorId))).data();
+  const div = String(j?.divisionActual ?? "");
+  if (!div) return [];
+  const [d, ps] = await Promise.all([
+    getDoc(doc(getDb(), "divisiones", div)),
+    // Una sola igualdad (sin índice compuesto); las fechas pasadas las filtra proximasActividades
+    getDocs(query(collection(getDb(), "agendaPartidos"), where("divisionId", "==", div))),
+  ]);
+  const x = d.data();
+  return proximasActividades({
+    hoy,
+    horarios: (x?.horarios ?? []) as Horario[],
+    libres: x?.diasLibres as DiasLibres | undefined,
+    temporadas: x?.temporadas as TemporadasDivision | undefined,
+    partidos: ps.docs.map((p) => ({ id: p.id, ...(p.data() as Omit<PartidoAgenda, "id">) })),
+    equipoId: (j?.equipoActual as string | null | undefined) ?? null,
+  });
+}
+
+async function leerGimnasio(jugadorId: string, hoy: string) {
+  const j = (await getDoc(doc(getDb(), "jugadores", jugadorId))).data();
+  const div = String(j?.divisionActual ?? "");
+  const [avisos, obj] = await Promise.all([leerMisAvisos(jugadorId), div ? leerObjetivos([div]) : Promise.resolve({} as Record<string, number>)]);
+  const lunes = lunesDe(hoy);
+  return { hechas: avisos.filter((a) => lunesDe(a.fecha) === lunes).length, objetivo: obj[div] ?? 0 };
+}
+
+async function leerUltimoTest(jugadorId: string) {
+  const rs = await leerTestsJugador(jugadorId);
+  let mejor: { nombre: string; valor: string; fecha: string } | null = null;
+  for (const [id, porFecha] of Object.entries(rs)) {
+    const t = testPorId(id);
+    if (!t || !porFecha) continue;
+    for (const [fecha, v] of Object.entries(porFecha)) {
+      if (!mejor || fecha > mejor.fecha) mejor = { nombre: t.nombre, valor: `${formatoValor(t, v)} ${t.tiempo ? "" : t.unidad}`.trim(), fecha };
+    }
+  }
+  return mejor;
+}
+
+const Tarjeta = ({ titulo, extra, children }: { titulo: string; extra?: React.ReactNode; children: React.ReactNode }) => (
+  <section className="mt-3 rounded-2xl border border-borde bg-superficie p-5">
+    <div className="flex items-center justify-between gap-3">
+      <h2 className="etiqueta text-tenue">{titulo}</h2>
+      {extra}
+    </div>
+    {children}
+  </section>
+);
+
+const Boton = ({ href, children }: { href: string; children: React.ReactNode }) => (
+  <Link href={href} className="etiqueta corte-angulo bg-acento px-5 py-2.5 text-fondo hover:bg-acento/90">
+    {children}
+  </Link>
+);
+
+const Enlace = ({ href, children }: { href: string; children: React.ReactNode }) => (
+  <Link href={href} className="text-sm text-acento hover:underline">
+    {children}
+  </Link>
+);
+
+export function InicioJugador({ perfil }: { perfil: Perfil }) {
+  const jugadorId = perfil.jugadorId;
+  const hoy = fechaLocal();
+  const [datos, setDatos] = useState<Datos>({ agenda: null, gimnasio: null, ultimoTest: undefined, aguaHoyMl: null });
+
+  useEffect(() => {
+    if (!jugadorId) return;
+    const poner = (p: Partial<Datos>) => setDatos((d) => ({ ...d, ...p }));
+    leerAgenda(jugadorId, hoy).then((agenda) => poner({ agenda })).catch(() => poner({ agenda: [] }));
+    leerGimnasio(jugadorId, hoy).then((gimnasio) => poner({ gimnasio })).catch(() => {});
+    leerUltimoTest(jugadorId).then((ultimoTest) => poner({ ultimoTest })).catch(() => poner({ ultimoTest: null }));
+    leerHidratacion(jugadorId, [hoy]).then(([d]) => poner({ aguaHoyMl: d.totalMl })).catch(() => {});
+  }, [jugadorId, hoy]);
+
+  // Agenda agrupada por día
+  const dias: [string, Actividad[]][] = [];
+  for (const a of datos.agenda ?? []) {
+    const ult = dias.at(-1);
+    if (ult && ult[0] === a.fecha) ult[1].push(a);
+    else dias.push([a.fecha, [a]]);
+  }
+
+  return (
+    <div className="max-w-xl">
+      <h1 className="titulo text-4xl text-texto">Inicio</h1>
+      <p className="etiqueta mt-1 text-acento">Hola, {perfil.nombre.split(" ")[0]}</p>
+      <Link href="/presentismo/qr/" className="etiqueta corte-angulo mt-6 inline-block bg-acento px-6 py-3 text-fondo hover:bg-acento/90">
+        Dar el presente
+      </Link>
+
+      <div className="mt-6">
+        <Tarjeta titulo="Próximas actividades">
+          {!jugadorId ? (
+            <p className="mt-2 text-sm text-suave">Tu cuenta no está vinculada a una ficha.</p>
+          ) : datos.agenda === null ? (
+            <p className="mt-2 text-sm text-tenue">Cargando…</p>
+          ) : dias.length === 0 ? (
+            <p className="mt-2 text-sm text-suave">No hay entrenamientos ni partidos en los próximos 14 días.</p>
+          ) : (
+            <ul className="mt-3 space-y-3">
+              {dias.map(([f, xs]) => (
+                <li key={f}>
+                  <p className="etiqueta text-xs text-acento">{nombreDia(f, hoy)}</p>
+                  <ul className="mt-1 space-y-1">
+                    {xs.map((a, i) => (
+                      <li key={i} className="flex items-baseline gap-3 text-sm">
+                        <span className="w-12 shrink-0 tabular-nums text-suave">{a.hora}</span>
+                        <span className={a.tipo === "partido" ? "font-semibold text-texto" : "text-texto"}>
+                          {a.tipo === "partido" ? "🏉 " : ""}
+                          {a.texto}
+                        </span>
+                        {a.lugar && <span className="truncate text-tenue">· {a.lugar}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Tarjeta>
+
+        <Tarjeta titulo="Gimnasio">
+          <p className="mt-2 text-sm text-suave">
+            {datos.gimnasio
+              ? datos.gimnasio.objetivo
+                ? `Esta semana: ${datos.gimnasio.hechas} de ${datos.gimnasio.objetivo} sesiones.`
+                : `Esta semana: ${datos.gimnasio.hechas} ${datos.gimnasio.hechas === 1 ? "sesión" : "sesiones"}.`
+              : "Tus rutinas y el aviso de cada sesión que hacés."}
+          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-4">
+            <Boton href="/gimnasio/mio/">✓ Avisar una sesión</Boton>
+            <Enlace href="/gimnasio/mio/">Ver mis rutinas →</Enlace>
+          </div>
+        </Tarjeta>
+
+        <Tarjeta titulo="Tus tests físicos" extra={<Enlace href="/tests/mios/">Ver todos →</Enlace>}>
+          <p className="mt-2 text-sm text-suave">
+            {datos.ultimoTest
+              ? `Último: ${datos.ultimoTest.nombre} · ${datos.ultimoTest.valor} (${corto(datos.ultimoTest.fecha)}).`
+              : datos.ultimoTest === null
+                ? "Todavía no tenés tests cargados."
+                : "Tus resultados, cómo cambiaron y el estándar de tu división."}
+          </p>
+        </Tarjeta>
+
+        <Tarjeta titulo="Nutrición">
+          <p className="mt-2 text-sm text-suave">
+            {datos.aguaHoyMl !== null
+              ? `Agua de hoy: ${(datos.aguaHoyMl / 1000).toLocaleString("es-AR", { maximumFractionDigits: 1 })} l.`
+              : "Tu resumen, el agua que tomás y tu peso en casa."}
+          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-4">
+            <Boton href="/nutricion/registro/">💧 Cargar agua</Boton>
+            <Enlace href="/nutricion/">Ver mi resumen →</Enlace>
+          </div>
+        </Tarjeta>
+
+        <Tarjeta titulo="Lesiones">
+          <p className="mt-2 text-sm text-suave">¿Te lesionaste? Avisalo en cualquier momento; lo revisa tu staff o el médico.</p>
+          <div className="mt-4 flex flex-wrap items-center gap-4">
+            <Boton href="/lesiones/mias/?avisar=1">🩹 Avisar una lesión</Boton>
+            <Enlace href="/lesiones/mias/">Ver mis lesiones →</Enlace>
+          </div>
+        </Tarjeta>
+      </div>
+    </div>
+  );
+}

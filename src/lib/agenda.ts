@@ -1,0 +1,73 @@
+// Agenda del jugador (Inicio): próximos entrenamientos de su división y próximos partidos de su equipo.
+// Funciones puras. Los partidos salen de agendaPartidos/{partidoId}: copia sin planilla ni formación que
+// escribe el staff al guardar un partido (el jugador no lee el partido entero).
+
+import { deFecha, entrenamientosDeFecha, type DiasLibres, type TemporadasDivision } from "./calendario.ts";
+import type { Horario } from "./horarios.ts";
+import { tituloPartido, type Condicion, type EstadoPartido } from "./partidos.ts";
+
+export const DIAS_AGENDA = 14;
+
+// Documento agendaPartidos/{partidoId}
+export interface PartidoAgenda {
+  id: string;
+  divisionId: string;
+  equipoId: string | null;
+  fecha: string; // AAAA-MM-DD
+  hora: string; // HH:MM
+  rival: string;
+  condicion: Condicion;
+  lugar: string | null;
+  estado: EstadoPartido;
+}
+
+export const CAMPOS_AGENDA = ["divisionId", "equipoId", "fecha", "hora", "rival", "condicion", "lugar", "estado"] as const;
+
+export interface Actividad {
+  fecha: string;
+  hora: string;
+  tipo: "entrenamiento" | "partido";
+  texto: string;
+  lugar: string | null;
+}
+
+const sumarDias = (fecha: string, n: number) => {
+  const d = deFecha(fecha);
+  d.setDate(d.getDate() + n);
+  const p = (x: number) => String(x).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+};
+
+// Actividades desde hoy (inclusive) y los `dias` siguientes, ordenadas por fecha y hora.
+// Partidos: los del equipo del jugador y los sin equipo (si no tiene equipo, todos los de su división). Sin suspendidos.
+export function proximasActividades(p: {
+  hoy: string;
+  dias?: number;
+  horarios: Horario[];
+  libres?: DiasLibres;
+  temporadas?: TemporadasDivision;
+  partidos: PartidoAgenda[];
+  equipoId?: string | null;
+}): Actividad[] {
+  const dias = p.dias ?? DIAS_AGENDA;
+  const hasta = sumarDias(p.hoy, dias - 1);
+  const out: Actividad[] = [];
+  for (let i = 0; i < dias; i++) {
+    const f = sumarDias(p.hoy, i);
+    for (const h of entrenamientosDeFecha(p.horarios, p.libres, f, p.temporadas)) {
+      out.push({ fecha: f, hora: h.hora, tipo: "entrenamiento", texto: "Entrenamiento", lugar: h.lugar });
+    }
+  }
+  for (const x of p.partidos) {
+    if (x.fecha < p.hoy || x.fecha > hasta || x.estado === "suspendido") continue;
+    if (p.equipoId && x.equipoId && x.equipoId !== p.equipoId) continue;
+    out.push({
+      fecha: x.fecha,
+      hora: x.hora,
+      tipo: "partido",
+      texto: tituloPartido(x),
+      lugar: x.lugar,
+    });
+  }
+  return out.sort((a, b) => a.fecha.localeCompare(b.fecha) || a.hora.localeCompare(b.hora));
+}

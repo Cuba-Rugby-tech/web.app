@@ -42,11 +42,27 @@ const veTests = (p: Perfil | null) => esStaffOMas(p) || p?.rol === "preparador" 
 const armaEquipos = (p: Perfil | null) =>
   esAdminOCoord(p) || (esStaff(p?.rol) && (p.divisiones ?? []).length > 0);
 
+const esJugador = (p: Perfil | null) => p?.rol === "jugador";
+
 const SECCIONES: Seccion[] = [
+  // El jugador ve solo este grupo (en el orden de uso: lo de todos los días primero)
+  {
+    titulo: "Mi R-360",
+    items: [
+      { href: "/", texto: "Inicio", icono: "inicio", visible: esJugador },
+      { href: "/presentismo/qr/", texto: "Dar el presente", icono: "presentismo", visible: esJugador },
+      { href: "/gimnasio/mio/", texto: "Mi gimnasio", icono: "gimnasio", visible: esJugador },
+      { href: "/nutricion/registro/", texto: "Agua y peso", icono: "agua", visible: esJugador },
+      { href: "/tests/mios/", texto: "Mis tests", icono: "tests", visible: esJugador },
+      { href: "/nutricion/", texto: "Mi nutrición", icono: "nutricion", visible: esJugador },
+      { href: "/lesiones/mias/", texto: "Mis lesiones", icono: "lesiones", visible: esJugador },
+      { href: "/mis-datos/", texto: "Mis datos", icono: "jugadores", visible: esJugador },
+    ],
+  },
   {
     titulo: "General",
     items: [
-      { href: "/", texto: "Inicio", icono: "inicio", visible: (p) => !!p },
+      { href: "/", texto: "Inicio", icono: "inicio", visible: (p) => !!p && !esJugador(p) },
       { href: "/calendario/", texto: "Calendario", icono: "calendario", visible: staffOAT },
     ],
   },
@@ -55,23 +71,16 @@ const SECCIONES: Seccion[] = [
     items: [
       { href: "/plantel/", texto: "Lista", icono: "jugadores", visible: veJugadores },
       { href: "/plantel/equipos/", texto: "Equipos", icono: "equipos", visible: armaEquipos },
-      { href: "/mis-datos/", texto: "Mis datos", icono: "jugadores", visible: (p) => p?.rol === "jugador" },
     ],
   },
   {
     titulo: "Rendimiento",
     items: [
       { href: "/presentismo/", texto: "Presentismo", icono: "presentismo", visible: esStaffOMas },
-      { href: "/presentismo/qr/", texto: "Dar el presente", icono: "presentismo", visible: (p) => p?.rol === "jugador" },
       { href: "/tests/", texto: "Tests físicos", icono: "tests", visible: veTests },
       { href: "/gimnasio/", texto: "Gimnasio", icono: "gimnasio", visible: veTests },
-      { href: "/tests/mios/", texto: "Mis tests", icono: "tests", visible: (p) => p?.rol === "jugador" },
-      { href: "/gimnasio/mio/", texto: "Mi gimnasio", icono: "gimnasio", visible: (p) => p?.rol === "jugador" },
       { href: "/nutricion/", texto: "Nutrición", icono: "nutricion", visible: veNutricion },
-      { href: "/nutricion/", texto: "Mi nutrición", icono: "nutricion", visible: (p) => p?.rol === "jugador" },
-      { href: "/nutricion/registro/", texto: "Agua y peso", icono: "agua", visible: (p) => p?.rol === "jugador" },
       { href: "/lesiones/", texto: "Lesiones", icono: "lesiones", visible: veLesiones },
-      { href: "/lesiones/mias/", texto: "Mis lesiones", icono: "lesiones", visible: (p) => p?.rol === "jugador" },
     ],
   },
   {
