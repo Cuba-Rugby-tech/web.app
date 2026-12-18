@@ -3,8 +3,8 @@
 import Link from "next/link";
 
 import { useAuth } from "@/components/auth/AuthProvider";
+import { InicioJugador } from "@/components/inicio/InicioJugador";
 import { Portada } from "@/components/inicio/Portada";
-import { AsistenciaDelJugador } from "@/components/presentismo/AsistenciaDelJugador";
 import { PanelDisponibilidad } from "@/components/disponibilidad/PanelDisponibilidad";
 import { Tablero } from "@/components/inicio/Tablero";
 import { PanelLesiones } from "@/components/lesiones/PanelLesiones";
@@ -16,7 +16,7 @@ import { DIVISIONES } from "@/lib/estructura";
 import { porDivision } from "@/lib/types";
 
 // Sin sesión: portada pública. Con sesión: Inicio con el resumen de lo que cada uno puede ver
-// (admin y coordinación: todas las divisiones; staff: las suyas; jugador: acceso a dar el presente).
+// (admin y coordinación: todas las divisiones; staff: las suyas; jugador: su agenda y sus accesos, ver InicioJugador).
 export default function Inicio() {
   const sesion = useAuth();
 
@@ -44,67 +44,7 @@ export default function Inicio() {
             </Link>
           </p>
         ) : perfil.rol === "jugador" ? (
-          <>
-            <h1 className="titulo text-4xl text-texto">Inicio</h1>
-            <p className="etiqueta mt-1 text-acento">Hola, {perfil.nombre.split(" ")[0]}</p>
-            <Link
-              href="/presentismo/qr/"
-              className="etiqueta corte-angulo mt-6 inline-block bg-acento px-6 py-3 text-fondo hover:bg-acento/90"
-            >
-              Dar el presente
-            </Link>
-            {perfil.jugadorId && (
-              <section className="mt-6 max-w-xl rounded-2xl border border-borde bg-superficie p-5">
-                <h2 className="etiqueta text-tenue">Tu asistencia</h2>
-                <AsistenciaDelJugador jugadorId={perfil.jugadorId} />
-              </section>
-            )}
-            <section className="mt-3 max-w-xl rounded-2xl border border-borde bg-superficie p-5">
-              <h2 className="etiqueta text-tenue">Lesiones</h2>
-              <p className="mt-2 text-sm text-suave">¿Te lesionaste? Avisalo en cualquier momento; lo revisa tu staff o el médico.</p>
-              <div className="mt-4 flex flex-wrap items-center gap-4">
-                <Link href="/lesiones/mias/?avisar=1" className="etiqueta corte-angulo bg-acento px-5 py-2.5 text-fondo hover:bg-acento/90">
-                  🩹 Avisar una lesión
-                </Link>
-                <Link href="/lesiones/mias/" className="text-sm text-acento hover:underline">
-                  Ver mis lesiones →
-                </Link>
-              </div>
-            </section>
-            <section className="mt-3 max-w-xl rounded-2xl border border-borde bg-superficie p-5">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="etiqueta text-tenue">Tus tests físicos</h2>
-                <Link href="/tests/mios/" className="text-sm text-acento hover:underline">
-                  Ver todos →
-                </Link>
-              </div>
-              <p className="mt-2 text-sm text-suave">Tus resultados, cómo cambiaron y el estándar de tu división.</p>
-            </section>
-            <section className="mt-3 max-w-xl rounded-2xl border border-borde bg-superficie p-5">
-              <h2 className="etiqueta text-tenue">Gimnasio</h2>
-              <p className="mt-2 text-sm text-suave">Tus rutinas y el aviso de cada sesión que hacés.</p>
-              <div className="mt-4 flex flex-wrap items-center gap-4">
-                <Link href="/gimnasio/mio/" className="etiqueta corte-angulo bg-acento px-5 py-2.5 text-fondo hover:bg-acento/90">
-                  ✓ Avisar una sesión
-                </Link>
-                <Link href="/gimnasio/mio/" className="text-sm text-acento hover:underline">
-                  Ver mis rutinas →
-                </Link>
-              </div>
-            </section>
-            <section className="mt-3 max-w-xl rounded-2xl border border-borde bg-superficie p-5">
-              <h2 className="etiqueta text-tenue">Nutrición</h2>
-              <p className="mt-2 text-sm text-suave">Tu resumen, el agua que tomás y tu peso en casa.</p>
-              <div className="mt-4 flex flex-wrap items-center gap-4">
-                <Link href="/nutricion/registro/" className="etiqueta corte-angulo bg-acento px-5 py-2.5 text-fondo hover:bg-acento/90">
-                  💧 Cargar agua
-                </Link>
-                <Link href="/nutricion/" className="text-sm text-acento hover:underline">
-                  Ver mi resumen →
-                </Link>
-              </div>
-            </section>
-          </>
+          <InicioJugador perfil={perfil} />
         ) : perfil.rol === "nutricionista" ? (
           <>
             <h1 className="titulo text-4xl text-texto">Inicio</h1>

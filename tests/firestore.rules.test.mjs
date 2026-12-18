@@ -895,6 +895,57 @@ describe("partidos", () => {
   });
 });
 
+describe("agenda de partidos (jugador)", () => {
+  const partido = (extra = {}) => ({
+    divisionId: "plantel", equipoId: null, temporada: "2026", fecha: "2026-04-04", hora: "15:30", rival: "Rival Ficticio",
+    condicion: "local", lugar: null, torneo: null, estado: "programado", puntosFavor: null, puntosContra: null, planilla: {},
+    creadoPor: STAFF.uid, ...extra,
+  });
+  const agenda = (extra = {}) => ({
+    divisionId: "plantel", equipoId: null, fecha: "2026-04-04", hora: "15:30", rival: "Rival Ficticio",
+    condicion: "local", lugar: null, estado: "programado", ...extra,
+  });
+
+  test("el staff la escribe junto con el partido y la borra con él", async () => {
+    const s = db(STAFF);
+    const lote = writeBatch(s);
+    lote.set(doc(s, "partidos", "p1"), partido());
+    lote.set(doc(s, "agendaPartidos", "p1"), agenda());
+    await assertSucceeds(lote.commit());
+    await assertSucceeds(setDoc(doc(s, "agendaPartidos", "p1"), agenda({ hora: "16:00" })));
+    const borrar = writeBatch(s);
+    borrar.delete(doc(s, "partidos", "p1"));
+    borrar.delete(doc(s, "agendaPartidos", "p1"));
+    await assertSucceeds(borrar.commit());
+  });
+
+  test("sin partido, de otra división o con campos de más: no", async () => {
+    const s = db(STAFF);
+    await assertFails(setDoc(doc(s, "agendaPartidos", "p9"), agenda()));
+    await assertSucceeds(setDoc(doc(s, "partidos", "p1"), partido()));
+    await assertFails(setDoc(doc(s, "agendaPartidos", "p1"), agenda({ planilla: {} })));
+    await assertFails(setDoc(doc(db(COORD), "agendaPartidos", "p1"), agenda({ divisionId: "m19" })));
+    await assertFails(setDoc(doc(db(JUG), "agendaPartidos", "p1"), agenda()));
+  });
+
+  test("el jugador lee la agenda de su división, no la de otra ni el partido", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const d = ctx.firestore();
+      await setDoc(doc(d, "partidos", "p1"), partido());
+      await setDoc(doc(d, "agendaPartidos", "p1"), agenda());
+      await setDoc(doc(d, "agendaPartidos", "p2"), agenda({ divisionId: "m19" }));
+    });
+    const j = db(JUG);
+    await assertSucceeds(getDoc(doc(j, "agendaPartidos", "p1")));
+    await assertSucceeds(getDocs(query(collection(j, "agendaPartidos"), where("divisionId", "==", "plantel"))));
+    await assertFails(getDoc(doc(j, "agendaPartidos", "p2")));
+    await assertFails(getDocs(query(collection(j, "agendaPartidos"), where("divisionId", "==", "m19"))));
+    await assertFails(getDoc(doc(j, "partidos", "p1")));
+    for (const u of [MED, PF, NUT]) await assertFails(getDoc(doc(db(u), "agendaPartidos", "p1")));
+    await assertSucceeds(getDoc(doc(db(AT), "agendaPartidos", "p1")));
+  });
+});
+
 describe("calendario (días libres)", () => {
   test("el staff marca y quita días libres de su división; nada más", async () => {
     await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "divisiones", "m19"), { nombre: "M19", orden: 3 }));
