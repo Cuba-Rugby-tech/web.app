@@ -22,6 +22,13 @@ export async function leerPartidos(divisiones: string[], temporada: number = TEM
   return snaps.flatMap((s) => s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Partido, "id">) })));
 }
 
+// Partidos de la temporada actual y de la siguiente: para mostrar los próximos sin importar el año
+// (ej.: en diciembre ya se ve el fixture del año que viene). Los jugados se siguen viendo por temporada.
+export async function leerPartidosVigentes(divisiones: string[]): Promise<Partido[]> {
+  const [actual, siguiente] = await Promise.all([leerPartidos(divisiones), leerPartidos(divisiones, TEMPORADA_ACTUAL + 1)]);
+  return [...actual, ...siguiente];
+}
+
 // Saca los ceros de cada línea (la planilla queda más chica)
 function limpiarPlanilla(p: Planilla): Planilla {
   return Object.fromEntries(
