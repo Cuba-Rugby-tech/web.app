@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { proximasActividades } from "../src/lib/agenda.ts";
+import { proximasActividades, proximosPartidos } from "../src/lib/agenda.ts";
 
 const horarios = [{ dia: 2, hora: "19:00", lugar: "Núñez" }, { dia: 4, hora: "19:00", lugar: "Núñez" }];
 const partido = (x) => ({ id: "p", divisionId: "m19", equipoId: null, hora: "15:30", rival: "CASI", condicion: "local", lugar: null, estado: "programado", ...x });
@@ -58,5 +58,20 @@ describe("agenda del jugador: gimnasio", () => {
     // Empieza el lunes 14, dos semanas: termina el domingo 27
     const a = proximasActividades({ ...base, rutinas: [{ nombre: "Plan", dias: [1], semanas: 2, inicio: "2026-12-14" }] });
     assert.deepEqual(a.map((x) => x.fecha), ["2026-12-21"]);
+  });
+});
+
+describe("próximos partidos", () => {
+  test("los 3 siguientes de su equipo, aunque falte mucho, sin suspendidos ni pasados", () => {
+    const ps = [
+      partido({ id: "a", fecha: "2027-03-14" }),
+      partido({ id: "b", fecha: "2026-12-10" }),
+      partido({ id: "c", fecha: "2026-12-19", equipoId: "m19-b" }),
+      partido({ id: "d", fecha: "2026-12-27", estado: "suspendido" }),
+      partido({ id: "e", fecha: "2026-12-19", equipoId: "m19-a" }),
+      partido({ id: "f", fecha: "2027-04-01" }),
+      partido({ id: "g", fecha: "2027-05-01" }),
+    ];
+    assert.deepEqual(proximosPartidos(ps, "2026-12-18", "m19-a").map((x) => x.id), ["e", "a", "f"]);
   });
 });

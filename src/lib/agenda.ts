@@ -43,6 +43,18 @@ const sumarDias = (fecha: string, n: number) => {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 };
 
+// Partido de hoy en adelante, no suspendido, de su equipo o sin equipo (si no tiene equipo, todos los de su división)
+const partidoQueLeToca = (x: PartidoAgenda, hoy: string, equipoId?: string | null) =>
+  x.fecha >= hoy && x.estado !== "suspendido" && !(equipoId && x.equipoId && x.equipoId !== equipoId);
+
+// Próximos partidos (Inicio): los n siguientes que le tocan, aunque falte mucho, por fecha y hora
+export function proximosPartidos(partidos: PartidoAgenda[], hoy: string, equipoId?: string | null, n = 3): PartidoAgenda[] {
+  return partidos
+    .filter((x) => partidoQueLeToca(x, hoy, equipoId))
+    .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.hora.localeCompare(b.hora))
+    .slice(0, n);
+}
+
 // Actividades desde hoy (inclusive) y los `dias` siguientes, ordenadas por fecha y hora.
 // Partidos: los del equipo del jugador y los sin equipo (si no tiene equipo, todos los de su división). Sin suspendidos.
 export function proximasActividades(p: {
@@ -74,8 +86,7 @@ export function proximasActividades(p: {
     }
   }
   for (const x of p.partidos) {
-    if (x.fecha < p.hoy || x.fecha > hasta || x.estado === "suspendido") continue;
-    if (p.equipoId && x.equipoId && x.equipoId !== p.equipoId) continue;
+    if (x.fecha > hasta || !partidoQueLeToca(x, p.hoy, p.equipoId)) continue;
     out.push({
       fecha: x.fecha,
       hora: x.hora,
