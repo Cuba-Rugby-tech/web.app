@@ -1040,6 +1040,12 @@ describe("gimnasio", () => {
     await assertSucceeds(deleteDoc(doc(db(PF), "gimnasioRutinas", "r1")));
   });
 
+  test("rutina con bloques y superseries: hasta 20 ejercicios", async () => {
+    const l = { ejercicioId: "remo", series: 3, reps: 8, repsMax: 10, kg: null, pct: null, bloque: "Fuerza", junto: true, seg: false, lado: false };
+    await assertSucceeds(setDoc(doc(db(PF), "gimnasioRutinas", "r20"), rutina({ ejercicios: Array(20).fill(l) })));
+    await assertFails(setDoc(doc(db(PF), "gimnasioRutinas", "r21"), rutina({ ejercicios: Array(21).fill(l) })));
+  });
+
   test("staff, médico y jugador no arman rutinas; el jugador lee solo las de su división", async () => {
     await assertFails(setDoc(doc(db(STAFF), "gimnasioRutinas", "r1"), rutina({ actualizadaPor: STAFF.uid })));
     await assertFails(setDoc(doc(db(MED), "gimnasioRutinas", "r1"), rutina({ actualizadaPor: MED.uid })));

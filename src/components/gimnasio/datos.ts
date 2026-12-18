@@ -128,6 +128,11 @@ const limpiar = (d: DatosRutina) => ({
     reps: l.reps,
     kg: l.kg ?? null,
     pct: l.pct ?? null,
+    bloque: l.bloque?.trim() || null,
+    junto: !!l.junto,
+    repsMax: l.repsMax ?? null,
+    seg: !!l.seg,
+    lado: !!l.lado,
   })),
 });
 

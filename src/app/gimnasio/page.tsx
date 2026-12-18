@@ -19,6 +19,7 @@ import {
   guardarObjetivo,
 } from "@/components/gimnasio/datos";
 import { FormRutina } from "@/components/gimnasio/FormRutina";
+import { LineasRutina } from "@/components/gimnasio/LineasRutina";
 import { NombreEjercicio } from "@/components/gimnasio/VideoEjercicio";
 import { Opcion } from "@/components/lesiones/FormLesion";
 import { BarraApp } from "@/components/navegacion/BarraApp";
@@ -36,7 +37,6 @@ import {
   GRUPOS_RUTINA,
   kgDesdePct,
   resumenSesion,
-  textoLinea,
   MAX_NOTA,
   validarDetalle,
   validarEjercicio,
@@ -310,40 +310,39 @@ export default function GimnasioPage() {
                           </p>
                         </div>
                         {carga && (
-                          <button
-                            onClick={() => setAbierta(r)}
-                            className="shrink-0 text-sm text-acento hover:underline"
-                          >
-                            Editar
-                          </button>
+                          <span className="flex shrink-0 gap-3">
+                            <button
+                              onClick={() =>
+                                setAbierta({ ...r, id: "", nombre: `${r.nombre} (copia)`.slice(0, 40) })
+                              }
+                              className="text-sm text-acento hover:underline"
+                            >
+                              Duplicar
+                            </button>
+                            <button
+                              onClick={() => setAbierta(r)}
+                              className="text-sm text-acento hover:underline"
+                            >
+                              Editar
+                            </button>
+                          </span>
                         )}
                       </div>
-                      <ol className="mt-3 space-y-1.5 text-sm">
-                        {r.ejercicios.map((l, i) => {
-                          const e = ejercicio(l.ejercicioId);
-                          const base = l.pct != null ? rm(e?.test) : null;
+                      <LineasRutina
+                        lineas={r.ejercicios}
+                        ejercicios={ejercicios}
+                        extra={(l) => {
+                          if (l.pct == null || !jugador) return null;
+                          const base = rm(ejercicio(l.ejercicioId)?.test);
                           return (
-                            <li
-                              key={i}
-                              className="flex items-baseline justify-between gap-3 border-t border-borde pt-1.5 first:border-t-0 first:pt-0"
-                            >
-                              <NombreEjercicio ejercicio={e} />
-                              <span className="shrink-0 text-right text-suave">
-                                {textoLinea(l)}
-                                {l.pct != null && jugador && (
-                                  <span
-                                    className={`block text-xs ${base ? "text-acento" : "text-tenue"}`}
-                                  >
-                                    {base
-                                      ? `→ ${kgDesdePct(l.pct, base).toLocaleString("es-AR")} kg`
-                                      : "sin 1RM cargado"}
-                                  </span>
-                                )}
-                              </span>
-                            </li>
+                            <span className={`block text-xs ${base ? "text-acento" : "text-tenue"}`}>
+                              {base
+                                ? `→ ${kgDesdePct(l.pct, base).toLocaleString("es-AR")} kg`
+                                : "sin 1RM cargado"}
+                            </span>
                           );
-                        })}
-                      </ol>
+                        }}
+                      />
                     </section>
                   ))}
                 </div>
@@ -439,13 +438,13 @@ export default function GimnasioPage() {
               </button>
             </div>
             <FormRutina
-              key={abierta === "nueva" ? "nueva" : abierta.id}
+              key={abierta === "nueva" ? "nueva" : abierta.id || "copia"}
               rutina={abierta === "nueva" ? null : abierta}
               ejercicios={ejercicios}
               onCancelar={() => setAbierta(null)}
               onGuardar={async (d) => {
                 await guardarRutina(
-                  abierta === "nueva" ? null : abierta.id,
+                  abierta === "nueva" ? null : abierta.id || null,
                   div,
                   d,
                   uid,
@@ -454,7 +453,7 @@ export default function GimnasioPage() {
                 cargar();
               }}
               onBorrar={
-                abierta === "nueva"
+                abierta === "nueva" || !abierta.id
                   ? undefined
                   : async () => {
                       const ok = await confirmar({

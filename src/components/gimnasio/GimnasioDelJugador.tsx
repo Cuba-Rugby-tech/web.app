@@ -24,6 +24,8 @@ import {
   sesionesConAvisos,
   type Ejercicio,
   type SesionGimnasio,
+  adherencia,
+  SEMANAS_ADHERENCIA,
 } from "@/lib/gimnasio";
 import { fechaLocal } from "@/lib/presentismo";
 import { resumenTest, testPorId } from "@/lib/tests";
@@ -108,6 +110,11 @@ export function GimnasioDelJugador({
     );
 
   const semanas = semanasDelJugador(datos.sesiones, jugadorId, fechaLocal());
+  const adh = adherencia(
+    datos.sesiones.map((s) => s.fecha),
+    datos.objetivo,
+    fechaLocal(),
+  );
   const max = Math.max(1, ...semanas.map((s) => s.cargaInterna));
   const ejercicios = ejerciciosDelJugador(
     datos.sesiones,
