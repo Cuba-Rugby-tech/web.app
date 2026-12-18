@@ -749,6 +749,21 @@ service cloud.firestore {
       allow delete: if cargaTests();
     }
 
+    // Video y nota técnica de cualquier ejercicio (del catálogo fijo o propio). Los carga el PF; los ve quien ve el catálogo.
+    match /gimnasioDetalles/{ejercicioId} {
+      allow read: if veGimnasio() || rol() in ['jugador', 'medico', 'at'];
+      allow create, update: if cargaTests()
+        && request.resource.data.keys().hasOnly(['video', 'nota', 'actualizado', 'actualizadoPor'])
+        && (request.resource.data.video == null
+          || (request.resource.data.video is string && request.resource.data.video.size() <= 300
+            && request.resource.data.video.matches('^https://((www|m)[.])?(youtube[.]com|youtu[.]be|drive[.]google[.]com)/[^ ]*$')))
+        && (request.resource.data.nota == null
+          || (request.resource.data.nota is string && request.resource.data.nota.size() <= 200))
+        && request.resource.data.actualizado == request.time
+        && request.resource.data.actualizadoPor == request.auth.uid;
+      allow delete: if cargaTests();
+    }
+
     function rutinaValida(d) {
       return d.nombre is string && d.nombre.size() > 0 && d.nombre.size() <= 40
         && d.grupo in ['todos', 'forwards', 'backs']

@@ -7,12 +7,14 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import {
   borrarAviso,
   guardarAviso,
+  leerDetalles,
   leerEjercicios,
   leerIndividuales,
   leerMisAvisos,
   leerObjetivos,
   leerRutinas,
 } from "@/components/gimnasio/datos";
+import { NombreEjercicio } from "@/components/gimnasio/VideoEjercicio";
 import { Opcion } from "@/components/lesiones/FormLesion";
 import { BarraApp } from "@/components/navegacion/BarraApp";
 import { leerTestsJugador, type ResultadosJugador } from "@/components/tests/datos";
@@ -73,10 +75,11 @@ export default function MiGimnasioPage() {
       if (!s.exists()) throw new Error("No encontramos tu ficha.");
       const jugador = { id: s.id, ...(s.data() as Omit<Jugador, "id">) };
       const div = jugador.divisionActual;
-      const [individuales, rutinas, propios, tests, obj, avisos] = await Promise.all([
+      const [individuales, rutinas, propios, detalles, tests, obj, avisos] = await Promise.all([
         leerIndividuales(jugadorId),
         leerRutinas(div),
         leerEjercicios(),
+        leerDetalles(),
         leerTestsJugador(jugadorId).catch(() => ({})),
         leerObjetivos([div]),
         leerMisAvisos(jugadorId),
@@ -85,7 +88,7 @@ export default function MiGimnasioPage() {
         jugador,
         rutinas: [...individuales.filter((r) => vigente(r, fechaLocal())), ...rutinasPara(rutinas, tipoPuesto(jugador))],
         individuales: Object.fromEntries(individuales.map((r) => [r.id, r.hasta])),
-        ejercicios: catalogo(propios),
+        ejercicios: catalogo(propios, detalles),
         tests,
         objetivo: obj[div],
         avisos,
@@ -175,7 +178,7 @@ export default function MiGimnasioPage() {
                           const kg = plan[i]?.kg;
                           return (
                             <li key={i} className="flex items-baseline justify-between gap-3 py-1.5">
-                              <span className="min-w-0 truncate text-texto">{e?.nombre ?? "Ejercicio"}</span>
+                              <NombreEjercicio ejercicio={e} />
                               <span className="shrink-0 text-right text-suave">
                                 {textoLinea(l)}
                                 {l.pct != null && kg != null && (

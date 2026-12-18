@@ -1394,6 +1394,25 @@ describe("rutinas individuales", () => {
     await assertFails(setDoc(doc(db(JUG), "gimnasioAvisos", `11111111_${hoy}_nada`), aviso("nada")));
   });
 
+  test("video y nota del ejercicio: los carga el PF; los leen staff, jugador, médico y AT", async () => {
+    const d = (uid, extra = {}) => ({
+      video: "https://youtu.be/abc123", nota: "Espalda neutra", actualizado: serverTimestamp(), actualizadoPor: uid, ...extra,
+    });
+    await assertSucceeds(setDoc(doc(db(PF), "gimnasioDetalles", "sentadilla"), d(PF.uid)));
+    await assertSucceeds(setDoc(doc(db(COORD), "gimnasioDetalles", "banca"), d(COORD.uid, { video: "https://drive.google.com/file/d/x/view", nota: null })));
+    await assertSucceeds(setDoc(doc(db(PF), "gimnasioDetalles", "sentadilla"), d(PF.uid, { video: null })));
+    await assertFails(setDoc(doc(db(PF), "gimnasioDetalles", "remo"), d(PF.uid, { video: "https://vimeo.com/1" })));
+    await assertFails(setDoc(doc(db(PF), "gimnasioDetalles", "remo"), d(PF.uid, { nota: "x".repeat(201) })));
+    await assertFails(setDoc(doc(db(PF), "gimnasioDetalles", "remo"), d(PF.uid, { otro: 1 })));
+    await assertFails(setDoc(doc(db(PF), "gimnasioDetalles", "remo"), d(COORD.uid)));
+    for (const u of [STAFF, JUG, MED, AT]) {
+      await assertFails(setDoc(doc(db(u), "gimnasioDetalles", `x-${u.uid}`), d(u.uid)));
+      await assertSucceeds(getDocs(collection(db(u), "gimnasioDetalles")));
+    }
+    await assertFails(deleteDoc(doc(db(STAFF), "gimnasioDetalles", "sentadilla")));
+    await assertSucceeds(deleteDoc(doc(db(PF), "gimnasioDetalles", "sentadilla")));
+  });
+
   test("médico y AT leen el catálogo de ejercicios", async () => {
     await assertSucceeds(getDocs(collection(db(MED), "gimnasioEjercicios")));
     await assertSucceeds(getDocs(collection(db(AT), "gimnasioEjercicios")));

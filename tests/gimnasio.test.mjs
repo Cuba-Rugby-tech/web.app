@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { ejerciciosDelJugador, epley, lunesDe, resumenSemana, semanasDelJugador, sumarDias, totalesSemana, variacion, cargaInterna, catalogo, jugadoresDeRutina, planificado, resumenSesion, tonelaje, validarDuracion, validarRegistro, EJERCICIOS_BASE, idEjercicio, kgDesdePct, rutinasPara, textoLinea, validarEjercicio, validarRutina, totalesConAvisos, validarAviso, sesionesConAvisos, vigente, validarHasta } from "../src/lib/gimnasio.ts";
+import { ejerciciosDelJugador, epley, lunesDe, resumenSemana, semanasDelJugador, sumarDias, totalesSemana, variacion, cargaInterna, catalogo, jugadoresDeRutina, planificado, resumenSesion, tonelaje, validarDuracion, validarRegistro, EJERCICIOS_BASE, idEjercicio, kgDesdePct, rutinasPara, textoLinea, validarEjercicio, validarRutina, totalesConAvisos, validarAviso, sesionesConAvisos, vigente, validarHasta, validarDetalle } from "../src/lib/gimnasio.ts";
 
 test("idEjercicio arma un id sin tildes ni símbolos", () => {
   assert.equal(idEjercicio("Press inclinado c/ mancuernas"), "press-inclinado-c-mancuernas");
@@ -188,4 +188,21 @@ describe("rutinas individuales", () => {
     assert.equal(validarHasta("2026-12-31"), null);
     assert.ok(validarHasta("31/12/2026"));
   });
+});
+
+test("catálogo: suma el video y la nota de cada ejercicio (base o propio)", () => {
+  const c = catalogo([{ id: "face-pull", nombre: "Face pull", grupo: "traccion" }], {
+    sentadilla: { video: "https://youtu.be/abc123", nota: null },
+    "face-pull": { video: null, nota: "Codos altos" },
+  });
+  assert.equal(c.find((e) => e.id === "sentadilla").video, "https://youtu.be/abc123");
+  assert.equal(c.find((e) => e.id === "face-pull").nota, "Codos altos");
+  assert.equal(c.find((e) => e.id === "banca").video, null);
+});
+
+test("validarDetalle: link de YouTube o Drive y nota de hasta 200", () => {
+  assert.equal(validarDetalle({ video: "https://youtu.be/abc123", nota: "ok" }), null);
+  assert.equal(validarDetalle({ video: null, nota: null }), null);
+  assert.match(validarDetalle({ video: "https://vimeo.com/1", nota: null }), /YouTube/);
+  assert.match(validarDetalle({ video: null, nota: "x".repeat(201) }), /200/);
 });

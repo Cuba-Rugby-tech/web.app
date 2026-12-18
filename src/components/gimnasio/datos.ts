@@ -23,6 +23,7 @@ import { TEMPORADA_ACTUAL } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import {
   idEjercicio,
+  type DetalleEjercicio,
   type Ejercicio,
   type Grupo,
   type Rutina,
@@ -65,8 +66,41 @@ export async function crearEjercicio(
   });
 }
 
+// Borra el ejercicio propio y su video / nota
 export const borrarEjercicio = (id: string) =>
-  deleteDoc(doc(getDb(), "gimnasioEjercicios", id));
+  Promise.all([
+    deleteDoc(doc(getDb(), "gimnasioEjercicios", id)),
+    deleteDoc(doc(getDb(), "gimnasioDetalles", id)),
+  ]);
+
+// Video y nota de cada ejercicio (gimnasioDetalles/{ejercicioId})
+export async function leerDetalles(): Promise<Record<string, DetalleEjercicio>> {
+  const snap = await getDocs(collection(getDb(), "gimnasioDetalles"));
+  return Object.fromEntries(
+    snap.docs.map((d) => [
+      d.id,
+      { video: d.data().video ?? null, nota: d.data().nota ?? null },
+    ]),
+  );
+}
+
+// Sin video ni nota se borra el documento
+export async function guardarDetalle(
+  ejercicioId: string,
+  d: DetalleEjercicio,
+  uid: string,
+) {
+  const ref = doc(getDb(), "gimnasioDetalles", ejercicioId);
+  const video = d.video?.trim() || null;
+  const nota = d.nota?.trim() || null;
+  if (!video && !nota) return deleteDoc(ref);
+  await setDoc(ref, {
+    video,
+    nota,
+    actualizado: serverTimestamp(),
+    actualizadoPor: uid,
+  });
+}
 
 export async function leerRutinas(divisionId: string): Promise<Rutina[]> {
   const snap = await getDocs(
