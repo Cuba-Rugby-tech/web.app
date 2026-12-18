@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { ejerciciosDelJugador, epley, lunesDe, resumenSemana, semanasDelJugador, sumarDias, totalesSemana, variacion, cargaInterna, catalogo, jugadoresDeRutina, planificado, resumenSesion, tonelaje, validarDuracion, validarRegistro, EJERCICIOS_BASE, idEjercicio, kgDesdePct, rutinasPara, textoLinea, validarEjercicio, validarRutina, totalesConAvisos, validarAviso, sesionesConAvisos, vigente, validarHasta, validarDetalle, promedioWellness } from "../src/lib/gimnasio.ts";
+import { ejerciciosDelJugador, epley, lunesDe, resumenSemana, semanasDelJugador, sumarDias, totalesSemana, variacion, cargaInterna, catalogo, jugadoresDeRutina, planificado, resumenSesion, tonelaje, validarDuracion, validarRegistro, EJERCICIOS_BASE, idEjercicio, kgDesdePct, rutinasPara, textoLinea, validarEjercicio, validarRutina, totalesConAvisos, validarAviso, sesionesConAvisos, vigente, validarHasta, validarDetalle, adherencia, promedioWellness } from "../src/lib/gimnasio.ts";
 
 test("idEjercicio arma un id sin tildes ni símbolos", () => {
   assert.equal(idEjercicio("Press inclinado c/ mancuernas"), "press-inclinado-c-mancuernas");
@@ -218,4 +218,18 @@ test("wellness: promedios de los avisos que respondieron y validación de 1 a 5"
   const hoy = "2026-12-18";
   assert.equal(validarAviso({ fecha: hoy, rpe: null, minutos: null, sueno: 5, energia: 1, estres: null }, hoy), null);
   assert.match(validarAviso({ fecha: hoy, rpe: null, minutos: null, sueno: 6 }, hoy), /1 a 5/);
+});
+
+test("adherencia: 4 semanas completas, con tope en el objetivo de cada semana", () => {
+  const hoy = "2026-12-18"; // viernes; semana actual desde el lunes 14 (no cuenta)
+  const fechas = [
+    "2026-12-15", "2026-12-16", "2026-12-17", // semana actual: no cuenta
+    "2026-12-07", "2026-12-09", "2026-12-11", // 3 sesiones, tope 2
+    "2026-11-30", "2026-12-02", // 2
+    "2026-11-24", // 1
+    // semana del 16/11: 0
+    "2026-11-10", // fuera de las 4 semanas
+  ];
+  assert.deepEqual(adherencia(fechas, 2, hoy), { pct: 63, hechas: 5, esperadas: 8 });
+  assert.deepEqual(adherencia([], 0, hoy), { pct: null, hechas: 0, esperadas: 0 });
 });
