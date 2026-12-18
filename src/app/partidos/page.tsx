@@ -33,7 +33,8 @@ import { porDivision, type Jugador } from "@/lib/types";
 const TEMPORADAS = [TEMPORADA_ACTUAL - 1, TEMPORADA_ACTUAL, TEMPORADA_ACTUAL + 1];
 
 interface Datos {
-  partidos: Partido[];
+  partidos: Partido[]; // de la temporada elegida
+  siguientes: Partido[]; // de la temporada siguiente (solo si se mira la actual): suman a "Próximos"
   jugadores: Jugador[];
   estados: Record<string, EstadoDisponibilidad>; // disponibilidad de hoy
 }
@@ -82,8 +83,9 @@ export default function PartidosPage() {
     setDatos(null);
     setError(null);
     try {
-      const [partidos, js, lesiones] = await Promise.all([
+      const [partidos, siguientes, js, lesiones] = await Promise.all([
         leerPartidos([div], temporada),
+        temporada === TEMPORADA_ACTUAL ? leerPartidos([div], TEMPORADA_ACTUAL + 1) : Promise.resolve([]),
         getDocs(query(collection(getDb(), "jugadores"), where("divisionActual", "==", div))),
         leerLesionesAbiertas([div]).catch(() => []),
       ]);
@@ -93,6 +95,7 @@ export default function PartidosPage() {
         .sort((a, b) => `${a.apellido} ${a.nombre}`.localeCompare(`${b.apellido} ${b.nombre}`, "es"));
       setDatos({
         partidos,
+        siguientes,
         jugadores,
         estados: Object.fromEntries(disponibilidadDe(jugadores, lesiones, fechaLocal()).map((f) => [f.jugadorId, f.estado])),
       });
@@ -107,16 +110,20 @@ export default function PartidosPage() {
 
   useEffect(() => {
     if (!pedido || !datos) return;
-    const p = datos.partidos.find((x) => x.id === pedido);
+    const p = [...datos.partidos, ...datos.siguientes].find((x) => x.id === pedido);
     if (p && carga) setAbierto(p);
     setPedido(null);
   }, [pedido, datos, carga]);
 
-  const visibles = (datos?.partidos ?? []).filter((p) => !equipo || claveEquipo(p) === equipo);
-  const proximos = visibles.filter((p) => p.estado === "programado" && p.fecha >= hoy).sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora));
-  const pasados = visibles.filter((p) => !proximos.includes(p)).sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora));
+  const delEquipo = (ps: Partido[]) => ps.filter((p) => !equipo || claveEquipo(p) === equipo);
+  const visibles = delEquipo(datos?.partidos ?? []);
+  const esProximo = (p: Partido) => p.estado === "programado" && p.fecha >= hoy;
+  // Próximos: de la temporada elegida y, si es la actual, también los de la siguiente (sin elegir el año)
+  const proximos = [...visibles, ...delEquipo(datos?.siguientes ?? [])].filter(esProximo).sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora));
+  const pasados = visibles.filter((p) => !esProximo(p)).sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora));
+  const todos = [...(datos?.partidos ?? []), ...(datos?.siguientes ?? [])];
   const claves = equipos.length ? equipos.map((e) => e.id) : [div];
-  const resumenes = resumenPorEquipo(equipo ? [equipo] : claves, datos?.partidos ?? [], hoy);
+  const resumenes = resumenPorEquipo(equipo ? [equipo] : claves, todos, hoy);
   const nombreClave = (c: string) => nombreEquipo(c) ?? nombreDivision(c);
   // Convocatorias: una por día con partidos (toda la división citada junta; los suspendidos no cuentan)
   const delDia = (f: string) => (datos?.partidos ?? []).filter((p) => p.fecha === f && p.estado !== "suspendido");
@@ -356,7 +363,7 @@ export default function PartidosPage() {
                   {abierto === "nuevo" ? "Nuevo partido" : <TituloConEscudos p={abierto} tam={40} />}
                 </h2>
                 <p className="text-sm text-acento">{nombreDivision(div)}</p>
-                {abierto !== "nuevo" && esActual && (
+                {abierto !== "nuevo" && abierto.temporada === String(TEMPORADA_ACTUAL) && (
                   <div className="flex flex-wrap items-start gap-x-3">
                     <Link href={`/partidos/vivo/?id=${abierto.id}`} className="etiqueta corte-angulo mt-3 inline-block bg-acento px-4 py-2 text-fondo hover:bg-acento/90">
                       Día de partido →
@@ -402,7 +409,7 @@ export default function PartidosPage() {
               key={abierto === "nuevo" ? "nuevo" : abierto.id}
               partido={abierto === "nuevo" ? null : abierto}
               divisionId={div}
-              partidos={datos.partidos}
+              partidos={todos}
               equipos={equipos}
               jugadores={datos.jugadores}
               estados={datos.estados}

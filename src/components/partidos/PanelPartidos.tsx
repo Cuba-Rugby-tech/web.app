@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { useEquipos } from "@/components/equipos/useEquipos";
-import { leerPartidos } from "@/components/partidos/datos";
+import { leerPartidosVigentes } from "@/components/partidos/datos";
 import { fechaPartido, PastillaResultado } from "@/components/partidos/ItemPartido";
 import { nombreDivision } from "@/lib/estructura";
 import { resumenPorEquipo, tituloPartido, type Partido } from "@/lib/partidos";
@@ -21,7 +21,7 @@ export function PanelPartidos({ divisiones }: { divisiones: string[] }) {
 
   useEffect(() => {
     let vigente = true;
-    leerPartidos(clave.split(","))
+    leerPartidosVigentes(clave.split(","))
       .then((ps) => vigente && setPartidos(ps))
       .catch((e) => vigente && setError((e as Error).message));
     return () => {
