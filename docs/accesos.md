@@ -25,7 +25,7 @@ Plantel y M22 se muestran juntas como "Plantel" en filtros y tableros; los permi
 | Funcionalidad | Jugador | Staff | Manager | AT | Médico | PF | Capitanía | Admin | OK |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Entrar con Google | Sí, con invitación habilitada | Sí, autorizado por un admin | Sí, autorizado (por división) | Sí, autorizado (por división) | Sí, autorizado | Sí, autorizado | Sí, autorizado | Sí (lista fija: Sebastián y Diego) |  |
-| Inicio: tablero de KPIs | Propio: próximas actividades (entrenamientos de su división y partidos de su equipo, 14 días), gimnasio de la semana, último test, agua de hoy y lesiones; no muestra su asistencia (oculta 12/2026) | Su div.: asistencia, disponibilidad, lesiones, partidos, tests, gimnasio | Su div.: asistencia, disponibilidad, lesiones, partidos, tests, gimnasio | Su div.: asistencia, disponibilidad, lesiones, partidos | Todas: disponibilidad, lesiones, tests, gimnasio | Todas: disponibilidad, tests, gimnasio | Todas: todo el tablero | Todas: todo el tablero |  |
+| Inicio: tablero de KPIs | Propio: próximas actividades (entrenamientos de su división, partidos de su equipo y sus citas, 14 días), gimnasio de la semana, último test, agua de hoy y lesiones; no muestra su asistencia (oculta 12/2026) | Su div.: asistencia, disponibilidad, lesiones, partidos, tests, gimnasio | Su div.: asistencia, disponibilidad, lesiones, partidos, tests, gimnasio | Su div.: asistencia, disponibilidad, lesiones, partidos | Todas: disponibilidad, lesiones, tests, gimnasio | Todas: disponibilidad, tests, gimnasio | Todas: todo el tablero | Todas: todo el tablero |  |
 | Calendario (entrenamientos, días libres, receso) | — | Su div.: ve y marca días libres | Su div.: ve y marca días libres | Su div.: ve | — | — | Carga horarios, días libres e inicio/fin de temporada | Carga |  |
 | Organigrama R-360 (`/organigrama/`, público: cualquiera con el link lo ve sin login) | Ve | Ve | Ve | Ve | Ve | Ve | Ve | Ve; editan solo los admins iniciales (Sebastián y Diego) |  |
 
@@ -43,7 +43,7 @@ Plantel y M22 se muestran juntas como "Plantel" en filtros y tableros; los permi
 | Disponibilidad (🟢 disponible o a revisar / 🟡 / 🔴 / ⛔) | — | Su div. | Su div. | Su div. | Ve (todas) | Ve (todas, desde el resumen `disponibilidad/{división}`, sin ver lesiones) | Ve | Ve |  |
 | Historial: divisiones por temporada, último fichaje UAR | — | Su div. | Su div. | Su div. (sin fichaje UAR) | Ve | — | Ve | Ve |  |
 | Cuenta en la app (vinculada o no) | — | Su div. | Su div. | Su div. | Ve | — | Ve | Ve |  |
-| Foto de perfil (selfie o imagen, en Mi cuenta) | Propio: sube, cambia y borra | Su div.: ve | Su div.: ve | Su div.: ve | Ve | Ve | Ve | Ve |  |
+| Foto de perfil (selfie o imagen, en Mis datos y en Mi cuenta) | Propio: sube, cambia y borra | Su div.: ve | Su div.: ve | Su div.: ve | Ve | Ve | Ve | Ve |  |
 | Equipos de la división (armar M22-A, M22-B…) | — | Su div.: asigna jugadores | Su div.: asigna jugadores | — | — | — | Carga | Carga |  |
 
 ## 3. Rendimiento
@@ -84,6 +84,16 @@ En el menú la sección se llama **Nutrición** (ya no hay "Composición corpora
 | Inicio de la nutricionista: objetivo de mediciones (meta, desde, hasta), medidos vs plan semana a semana, se pesan en casa, peso de medición vs objetivo, próximas mediciones y alertas de pesos en casa (`nutricionKpi/{año}`) | — | — | — | — | Ve (datos) | — | Ve y define el objetivo | Ve (datos) | Ve y define el objetivo |  |
 | Plan de comidas, recetas, fotos de comidas | Pronto | Pronto | Pronto | — | Pronto | Pronto | Pronto | Pronto | Pronto |  |
 
+## 3 ter. Citas
+
+Ampliación 12/2026. El médico / kine, la nutricionista y el PF citan a un jugador o a toda una división (fecha, hora, lugar y una nota corta, sin datos médicos). Cada tipo lo gestiona su rol y el admin. El jugador las ve en "Próximas actividades" de su Inicio y **la app no envía nada** (regla de oro). Colección `citas`; menú **Citas** y sección "Próximas citas" de la ficha.
+
+| Funcionalidad / dato | Jugador | Staff | Manager | AT | Médico | PF | Nutricionista | Capitanía | Admin | OK |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Citas de test físico | Propio: las suyas y las de su división (Inicio) | — | — | — | — | Carga, edita y borra (todas) | — | — | Carga |  |
+| Citas médicas (control, análisis) | Propio: las suyas y las de su división (Inicio) | — | — | — | Carga, edita y borra (todas) | — | — | — | Carga |  |
+| Citas nutricionales | Propio: las suyas y las de su división (Inicio) | — | — | — | — | — | Carga, edita y borra (todas) | — | Carga |  |
+
 ## 4. Entrenamientos
 
 | Funcionalidad / dato | Jugador | Staff | Manager | AT | Médico | PF | Capitanía | Admin | OK |
@@ -110,6 +120,7 @@ En el menú la sección se llama **Nutrición** (ya no hay "Composición corpora
 | Funcionalidad | Jugador | Staff | Manager | AT | Médico | PF | Capitanía | Admin | OK |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Divisiones: equipos, horarios, días libres e inicio/fin de temporada | — | — | — | — | — | — | Carga (no crea divisiones) | Carga |  |
+| Divisiones: qué ve el jugador (Gimnasio, Nutrición, Tests físicos; apagar solo lo oculta en su menú, Inicio y barra, sin tocar las reglas). Sin configurar: prendidos, salvo Infantiles (M14 a M6). El presente sigue el ajuste de QR (solo admin) | Ve lo prendido en su división | — | — | — | — | — | Carga | Carga |  |
 | Divisiones: presente por QR sí / no | — | — | — | — | — | — | — | Carga |  |
 | Usuarios: autorizar staff, manager, AT, médico, PF y Capitanía | — | — | — | — | — | — | — | Carga |  |
 | Invitaciones de jugadores (habilitar desde la ficha) | — | — | — | — | — | — | — | Carga |  |
@@ -121,7 +132,7 @@ En el menú la sección se llama **Nutrición** (ya no hay "Composición corpora
 
 ## Notas para revisar
 
-- **Jugador:** presentismo, sus lesiones, sus tests, el gimnasio, Mis datos y nutrición — excepción autorizada 12/2026. Carga su peso y su estatura en casa (Mi nutrición). En el menú ve solo el grupo **Mi R-360** y en el Inicio, sus próximas actividades (entrenamientos y partidos de su equipo, desde `agendaPartidos`: nunca lee el partido entero) — ampliación 12/2026.
+- **Jugador:** presentismo, sus lesiones, sus tests, el gimnasio, Mis datos y nutrición — excepción autorizada 12/2026. Carga su peso y su estatura en casa (Mi nutrición). En el menú ve solo el grupo **Mi R-360** (y en el celular, una barra abajo con Presente, Gimnasio, Agua y Lesión: los mismos accesos, sin permisos nuevos). Lo que ve depende de su división: admin y Capitanía apagan Gimnasio, Nutrición o Tests en Divisiones (solo se oculta) y en el Inicio, sus próximas actividades (entrenamientos y partidos de su equipo, desde `agendaPartidos`: nunca lee el partido entero) — ampliación 12/2026. También ve sus citas (test, control médico o nutricional) y las de su división, sin que la app le avise.
 - **Peso y altura → Nutrición (12/2026):** se quitó la pantalla "Peso y altura" y el KPI `medicionesMes`. Peso y estatura se cargan en los controles de Nutrición (nutricionista y admin; el jugador, en casa). Staff, PF, médico y Capitanía dejan de cargar y siguen viendo.
 - **Staff:** ve contacto y obra social de su división, y las notas médicas de las lesiones de su división. ¿Es lo que queremos?
 - **PF:** no ve lesiones, contacto ni historial. Ve la disponibilidad (lista, Inicio y ficha) desde el resumen `disponibilidad/{división}`: solo el estado de cada jugador con lesión abierta, sin zona, tipo ni comentario. Lo actualizan quienes cargan, editan o borran lesiones (y el jugador al avisar o borrar su aviso), y se corrige solo cuando alguien que gestiona lesiones abre la disponibilidad (decisión 12/2026).

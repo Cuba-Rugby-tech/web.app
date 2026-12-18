@@ -12,6 +12,7 @@ import {
   type PlanMigracion,
 } from "@/components/divisiones/migrarEstructura";
 import { HorariosDeDivision } from "@/components/divisiones/HorariosDeDivision";
+import { ModulosDeDivision } from "@/components/divisiones/ModulosDeDivision";
 import { TemporadaDeDivision } from "@/components/divisiones/TemporadaDeDivision";
 import { QRDeDivision } from "@/components/divisiones/QRDeDivision";
 import { GenerarAsistenciaJugadores } from "@/components/presentismo/GenerarAsistenciaJugadores";
@@ -314,6 +315,8 @@ export default function DivisionesPage() {
                           <TemporadaDeDivision divisionId={d.id} temporadas={divisiones[d.id].temporadas ?? SIN_TEMPORADAS} />
                           <p className="etiqueta mt-6 mb-2 text-tenue">Presente por QR</p>
                           <QRDeDivision divisionId={d.id} qr={divisiones[d.id].qr} editable={perfil?.rol === "admin"} />
+                          <p className="etiqueta mt-6 mb-2 text-tenue">Qué ve el jugador</p>
+                          <ModulosDeDivision divisionId={d.id} modulos={divisiones[d.id].modulosJugador} />
                         </>
                       ) : (
                         <p className="text-sm text-tenue">
