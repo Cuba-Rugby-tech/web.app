@@ -25,7 +25,7 @@ Plantel y M22 se muestran juntas como "Plantel" en filtros y tableros; los permi
 | Funcionalidad | Jugador | Staff | Manager | AT | Médico | PF | Capitanía | Admin | OK |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Entrar con Google | Sí, con invitación habilitada | Sí, autorizado por un admin | Sí, autorizado (por división) | Sí, autorizado (por división) | Sí, autorizado | Sí, autorizado | Sí, autorizado | Sí (lista fija: Sebastián y Diego) |  |
-| Inicio: tablero de KPIs | Propio: su asistencia, sus lesiones, sus tests | Su div.: asistencia, disponibilidad, lesiones, partidos, tests, gimnasio | Su div.: asistencia, disponibilidad, lesiones, partidos, tests, gimnasio | Su div.: asistencia, disponibilidad, lesiones, partidos | Todas: disponibilidad, lesiones, tests, gimnasio | Todas: disponibilidad, tests, gimnasio | Todas: todo el tablero | Todas: todo el tablero |  |
+| Inicio: tablero de KPIs | Propio: próximas actividades (entrenamientos de su división y partidos de su equipo, 14 días), gimnasio de la semana, último test, agua de hoy y lesiones; no muestra su asistencia (oculta 12/2026) | Su div.: asistencia, disponibilidad, lesiones, partidos, tests, gimnasio | Su div.: asistencia, disponibilidad, lesiones, partidos, tests, gimnasio | Su div.: asistencia, disponibilidad, lesiones, partidos | Todas: disponibilidad, lesiones, tests, gimnasio | Todas: disponibilidad, tests, gimnasio | Todas: todo el tablero | Todas: todo el tablero |  |
 | Calendario (entrenamientos, días libres, receso) | — | Su div.: ve y marca días libres | Su div.: ve y marca días libres | Su div.: ve | — | — | Carga horarios, días libres e inicio/fin de temporada | Carga |  |
 | Organigrama R-360 (`/organigrama/`, público: cualquiera con el link lo ve sin login) | Ve | Ve | Ve | Ve | Ve | Ve | Ve | Ve; editan solo los admins iniciales (Sebastián y Diego) |  |
 
@@ -97,6 +97,7 @@ En el menú la sección se llama **Nutrición** (ya no hay "Composición corpora
 | Funcionalidad / dato | Jugador | Staff | Manager | AT | Médico | PF | Capitanía | Admin | OK |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Partidos: fixture y resultados | — | Su div.: carga | Su div.: carga | Su div.: ve | — | — | Carga | Carga |  |
+| Agenda de partidos (`agendaPartidos`: fecha, hora, rival, condición, lugar y estado; sin planilla, formación ni resultado). Se escribe al guardar o borrar el partido | Su div.: ve sus próximos partidos en el Inicio | Su div.: carga | Su div.: carga | Su div.: ve | — | — | Carga | Carga |  |
 | Partidos: planilla (formación precargada, tries, tarjetas) | — | Su div.: carga | Su div.: carga | — | — | — | Carga | Carga |  |
 | Día de partido: convocatoria y en vivo (reloj, eventos, minutos) | — | Su div.: carga | Su div.: carga | — | — | — | Carga | Carga |  |
 | Convocatorias y confirmación de las familias (Partidos → Convocatorias: citación, generar el link, ver y corregir respuestas, cerrar el link) | — | Su div.: carga | Su div.: carga | Su div.: ve | — | — | Carga | Carga |  |
@@ -120,7 +121,7 @@ En el menú la sección se llama **Nutrición** (ya no hay "Composición corpora
 
 ## Notas para revisar
 
-- **Jugador:** presentismo, sus lesiones, sus tests, el gimnasio, Mis datos y nutrición — excepción autorizada 12/2026. Carga su peso y su estatura en casa (Mi nutrición).
+- **Jugador:** presentismo, sus lesiones, sus tests, el gimnasio, Mis datos y nutrición — excepción autorizada 12/2026. Carga su peso y su estatura en casa (Mi nutrición). En el menú ve solo el grupo **Mi R-360** y en el Inicio, sus próximas actividades (entrenamientos y partidos de su equipo, desde `agendaPartidos`: nunca lee el partido entero) — ampliación 12/2026.
 - **Peso y altura → Nutrición (12/2026):** se quitó la pantalla "Peso y altura" y el KPI `medicionesMes`. Peso y estatura se cargan en los controles de Nutrición (nutricionista y admin; el jugador, en casa). Staff, PF, médico y Capitanía dejan de cargar y siguen viendo.
 - **Staff:** ve contacto y obra social de su división, y las notas médicas de las lesiones de su división. ¿Es lo que queremos?
 - **PF:** no ve lesiones, contacto ni historial. Ve la disponibilidad (lista, Inicio y ficha) desde el resumen `disponibilidad/{división}`: solo el estado de cada jugador con lesión abierta, sin zona, tipo ni comentario. Lo actualizan quienes cargan, editan o borran lesiones (y el jugador al avisar o borrar su aviso), y se corrige solo cuando alguien que gestiona lesiones abre la disponibilidad (decisión 12/2026).

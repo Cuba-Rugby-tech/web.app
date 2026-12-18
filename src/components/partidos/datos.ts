@@ -1,6 +1,6 @@
 "use client";
 
-import { addDoc, collection, deleteDoc, deleteField, doc, FieldPath, getDocs, onSnapshot, query, runTransaction, serverTimestamp, updateDoc, where } from "firebase/firestore";
+import { addDoc, collection, deleteDoc, deleteField, doc, FieldPath, getDocs, onSnapshot, query, runTransaction, serverTimestamp, updateDoc, where, writeBatch } from "firebase/firestore";
 
 import { TEMPORADA_ACTUAL } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
@@ -63,17 +63,32 @@ export async function guardarPartido(p: {
     ...(p.formacionDe !== undefined ? { formacionDe: p.formacionDe } : {}),
   };
   const db = getDb();
-  if (p.id) {
-    await updateDoc(doc(db, "partidos", p.id), { ...campos, actualizado: serverTimestamp() });
-    return p.id;
-  }
-  const ref = await addDoc(collection(db, "partidos"), {
-    ...campos,
+  // Copia para la agenda del jugador (sin planilla ni formación): se escribe junto con el partido
+  const agenda = {
     divisionId: p.divisionId,
-    temporada: String(TEMPORADA_ACTUAL),
-    creadoPor: p.uid,
-    creado: serverTimestamp(),
-  });
+    equipoId: campos.equipoId,
+    fecha: campos.fecha,
+    hora: campos.hora,
+    rival: campos.rival,
+    condicion: campos.condicion,
+    lugar: campos.lugar,
+    estado: campos.estado,
+  };
+  const lote = writeBatch(db);
+  const ref = p.id ? doc(db, "partidos", p.id) : doc(collection(db, "partidos"));
+  if (p.id) {
+    lote.update(ref, { ...campos, actualizado: serverTimestamp() });
+  } else {
+    lote.set(ref, {
+      ...campos,
+      divisionId: p.divisionId,
+      temporada: String(TEMPORADA_ACTUAL),
+      creadoPor: p.uid,
+      creado: serverTimestamp(),
+    });
+  }
+  lote.set(doc(db, "agendaPartidos", ref.id), agenda);
+  await lote.commit();
   return ref.id;
 }
 
@@ -97,7 +112,13 @@ export const repetirFormacion = (partidoId: string, planilla: Planilla, desdeId:
 export const vaciarFormacion = (partidoId: string) =>
   updateDoc(doc(getDb(), "partidos", partidoId), { planilla: {}, formacionDe: null, actualizado: serverTimestamp() });
 
-export const borrarPartido = (id: string) => deleteDoc(doc(getDb(), "partidos", id));
+export async function borrarPartido(id: string) {
+  const db = getDb();
+  const lote = writeBatch(db);
+  lote.delete(doc(db, "partidos", id));
+  lote.delete(doc(db, "agendaPartidos", id));
+  await lote.commit();
+}
 
 // Guarda solo los jugadores que cambiaron (campo por campo): varias personas pueden armar la planilla a la vez
 export async function guardarCambiosPlanilla(partidoId: string, antes: Planilla, despues: Planilla) {

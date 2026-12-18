@@ -1048,6 +1048,20 @@ service cloud.firestore {
       }
     }
 
+    // Agenda del jugador (ampliación autorizada 12/2026): copia de cada partido sin planilla, formación ni resultado.
+    // id = id del partido. La escribe quien guarda o borra el partido, en el mismo lote. El jugador la lee para
+    // ver sus próximos partidos en el Inicio (no lee el partido entero). No se envía nada (regla de oro).
+    match /agendaPartidos/{partidoId} {
+      allow read: if veTodo() || esStaffDe(resource.data.divisionId) || esATDe(resource.data.divisionId)
+        || esJugadorDe(resource.data.divisionId);
+      allow create, update: if tomaLista(request.resource.data.divisionId)
+        && request.resource.data.keys().hasOnly(['divisionId', 'equipoId', 'fecha', 'hora', 'rival', 'condicion', 'lugar', 'estado'])
+        && existsAfter(/databases/$(database)/documents/partidos/$(partidoId))
+        && getAfter(/databases/$(database)/documents/partidos/$(partidoId)).data.divisionId == request.resource.data.divisionId
+        && partidoValido(request.resource.data);
+      allow delete: if tomaLista(resource.data.divisionId);
+    }
+
     // ---------- Registro de importaciones (auditoría) ----------
 
     match /importaciones/{importacionId} {
