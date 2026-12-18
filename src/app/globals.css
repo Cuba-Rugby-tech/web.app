@@ -80,6 +80,13 @@ option {
   }
 }
 
+/* Espacio para la barra inferior del jugador (solo en celular) */
+@media (max-width: 1023px) {
+  body:has(.barra-inferior) {
+    padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+  }
+}
+
 /* Barras de desplazamiento finas y con los colores del tema */
 * {
   scrollbar-width: thin;
