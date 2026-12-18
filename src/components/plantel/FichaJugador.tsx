@@ -18,6 +18,8 @@ import { GimnasioDelJugador } from "@/components/gimnasio/GimnasioDelJugador";
 import { RutinasIndividuales, veIndividuales } from "@/components/gimnasio/RutinasIndividuales";
 import { cargaGimnasio } from "@/lib/gimnasio";
 import { AsistenciaDelJugador } from "@/components/presentismo/AsistenciaDelJugador";
+import { CitasDelJugador } from "@/components/citas/CitasDelJugador";
+import { gestionaCitas } from "@/lib/citas";
 import { nombreDivision, TEMPORADA_ACTUAL } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { veDisponibilidad } from "@/lib/lesiones";
@@ -268,6 +270,10 @@ export function FichaJugador({
             <h3 className="border-b border-borde pb-1 text-sm font-semibold text-acento">Rutinas individuales</h3>
             <RutinasIndividuales perfil={perfil} uid={sesion.user.uid} jugador={jugador} />
           </section>
+        )}
+
+        {perfil && gestionaCitas(perfil) && sesion.estado === "conSesion" && (
+          <CitasDelJugador perfil={perfil} uid={sesion.user.uid} jugador={jugador} />
         )}
 
         {error && <p className="mt-6 text-sm text-red-400">No se pudo cargar el resto de la ficha.</p>}

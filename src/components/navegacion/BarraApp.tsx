@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 
 import { salir } from "@/components/auth/acciones";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { gestionaCitas } from "@/lib/citas";
 import { veEntrenamientos } from "@/lib/entrenamientos";
 import { NOMBRE_ROL, type Perfil, esStaff } from "@/lib/types";
 import { veNutricion } from "@/lib/nutricion";
@@ -81,6 +82,7 @@ const SECCIONES: Seccion[] = [
       { href: "/gimnasio/", texto: "Gimnasio", icono: "gimnasio", visible: veTests },
       { href: "/nutricion/", texto: "Nutrición", icono: "nutricion", visible: veNutricion },
       { href: "/lesiones/", texto: "Lesiones", icono: "lesiones", visible: veLesiones },
+      { href: "/citas/", texto: "Citas", icono: "calendario", visible: gestionaCitas },
     ],
   },
   {

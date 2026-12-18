@@ -4,6 +4,7 @@ import Link from "next/link";
 import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
 import { useEffect, useState } from "react";
 
+import { leerCitasDelJugador } from "@/components/citas/datos";
 import { leerMisAvisos, leerObjetivos } from "@/components/gimnasio/datos";
 import { leerHidratacion } from "@/components/nutricion/datos";
 import { leerTestsJugador } from "@/components/tests/datos";
@@ -16,7 +17,7 @@ import { fechaLocal } from "@/lib/presentismo";
 import { formatoValor, testPorId } from "@/lib/tests";
 import type { Perfil } from "@/lib/types";
 
-// Inicio del jugador: dar el presente, su agenda (entrenamientos y partidos), gimnasio, tests, nutrición y,
+// Inicio del jugador: dar el presente, su agenda (entrenamientos, partidos y citas), gimnasio, tests, nutrición y,
 // al final, lesiones. Cada bloque carga por separado: si uno falla, los demás se ven igual.
 
 interface Datos {
@@ -42,10 +43,12 @@ async function leerAgenda(jugadorId: string, hoy: string): Promise<Actividad[]> 
   const j = (await getDoc(doc(getDb(), "jugadores", jugadorId))).data();
   const div = String(j?.divisionActual ?? "");
   if (!div) return [];
-  const [d, ps] = await Promise.all([
+  const [d, ps, citas] = await Promise.all([
     getDoc(doc(getDb(), "divisiones", div)),
     // Una sola igualdad (sin índice compuesto); las fechas pasadas las filtra proximasActividades
     getDocs(query(collection(getDb(), "agendaPartidos"), where("divisionId", "==", div))),
+    // Sus citas y las de su división; si fallan, la agenda se muestra igual
+    leerCitasDelJugador(jugadorId, div).catch(() => []),
   ]);
   const x = d.data();
   return proximasActividades({
@@ -55,6 +58,7 @@ async function leerAgenda(jugadorId: string, hoy: string): Promise<Actividad[]> 
     temporadas: x?.temporadas as TemporadasDivision | undefined,
     partidos: ps.docs.map((p) => ({ id: p.id, ...(p.data() as Omit<PartidoAgenda, "id">) })),
     equipoId: (j?.equipoActual as string | null | undefined) ?? null,
+    citas,
   });
 }
 
@@ -138,7 +142,7 @@ export function InicioJugador({ perfil }: { perfil: Perfil }) {
           ) : datos.agenda === null ? (
             <p className="mt-2 text-sm text-tenue">Cargando…</p>
           ) : dias.length === 0 ? (
-            <p className="mt-2 text-sm text-suave">No hay entrenamientos ni partidos en los próximos 14 días.</p>
+            <p className="mt-2 text-sm text-suave">No hay entrenamientos, partidos ni citas en los próximos 14 días.</p>
           ) : (
             <ul className="mt-3 space-y-3">
               {dias.map(([f, xs]) => (
@@ -148,11 +152,14 @@ export function InicioJugador({ perfil }: { perfil: Perfil }) {
                     {xs.map((a, i) => (
                       <li key={i} className="flex items-baseline gap-3 text-sm">
                         <span className="w-12 shrink-0 tabular-nums text-suave">{a.hora}</span>
-                        <span className={a.tipo === "partido" ? "font-semibold text-texto" : "text-texto"}>
-                          {a.tipo === "partido" ? "🏉 " : ""}
-                          {a.texto}
+                        <span className="min-w-0">
+                          <span className={a.tipo === "entrenamiento" ? "text-texto" : "font-semibold text-texto"}>
+                            {a.tipo === "partido" ? "🏉 " : a.icono ? `${a.icono} ` : ""}
+                            {a.texto}
+                          </span>
+                          {a.lugar && <span className="text-tenue"> · {a.lugar}</span>}
+                          {a.nota && <span className="block text-xs text-suave">{a.nota}</span>}
                         </span>
-                        {a.lugar && <span className="truncate text-tenue">· {a.lugar}</span>}
                       </li>
                     ))}
                   </ul>

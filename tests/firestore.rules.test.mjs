@@ -946,6 +946,68 @@ describe("agenda de partidos (jugador)", () => {
   });
 });
 
+describe("citas (médico, nutricionista y PF)", () => {
+  const cita = (u, extra = {}) => ({
+    tipo: "test", divisionId: "plantel", jugadorId: null, jugadorNombre: null, fecha: "2027-03-10", hora: "18:00",
+    lugar: "Gimnasio Núñez", nota: "", creadaPor: u.uid, ...extra,
+  });
+
+  test("cada rol carga solo su tipo; el admin, todos", async () => {
+    await assertSucceeds(setDoc(doc(db(PF), "citas", "c1"), cita(PF)));
+    await assertFails(setDoc(doc(db(PF), "citas", "c2"), cita(PF, { tipo: "medica" })));
+    await assertSucceeds(setDoc(doc(db(MED), "citas", "c3"), cita(MED, { tipo: "medica", jugadorId: "11111111", jugadorNombre: "Uno, Jug" })));
+    await assertFails(setDoc(doc(db(MED), "citas", "c4"), cita(MED, { tipo: "nutricion" })));
+    await assertSucceeds(setDoc(doc(db(NUT), "citas", "c5"), cita(NUT, { tipo: "nutricion" })));
+    await assertSucceeds(setDoc(doc(db(ADMIN), "citas", "c6"), cita(ADMIN, { tipo: "medica" })));
+    for (const u of [STAFF, MAN, AT, COORD, JUG]) await assertFails(setDoc(doc(db(u), "citas", "x"), cita(u)));
+  });
+
+  test("valida campos: jugador de la división, fecha, hora, lugar, nota y creador", async () => {
+    const s = db(PF);
+    await assertFails(setDoc(doc(s, "citas", "c1"), cita(PF, { jugadorId: "22222222" }))); // es de M19
+    await assertFails(setDoc(doc(s, "citas", "c1"), cita(PF, { hora: "25:00" })));
+    await assertFails(setDoc(doc(s, "citas", "c1"), cita(PF, { lugar: "" })));
+    await assertFails(setDoc(doc(s, "citas", "c1"), cita(PF, { nota: "x".repeat(101) })));
+    await assertFails(setDoc(doc(s, "citas", "c1"), cita(PF, { creadaPor: "otro" })));
+    await assertFails(setDoc(doc(s, "citas", "c1"), cita(PF, { divisionId: "primera" })));
+    await assertFails(setDoc(doc(s, "citas", "c1"), cita(PF, { diagnostico: "x" })));
+  });
+
+  test("el mismo rol edita y borra; otro rol no ve ni toca", async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), "citas", "c1"), cita({ uid: "otro-pf" }, { tipo: "test" })));
+    await assertSucceeds(updateDoc(doc(db(PF), "citas", "c1"), { hora: "19:00" }));
+    await assertFails(updateDoc(doc(db(PF), "citas", "c1"), { tipo: "medica" }));
+    await assertFails(updateDoc(doc(db(PF), "citas", "c1"), { creadaPor: PF.uid }));
+    for (const u of [MED, NUT, STAFF, MAN, AT, COORD]) {
+      await assertFails(getDoc(doc(db(u), "citas", "c1")));
+      await assertFails(deleteDoc(doc(db(u), "citas", "c1")));
+    }
+    await assertSucceeds(getDocs(query(collection(db(PF), "citas"), where("tipo", "==", "test"))));
+    await assertFails(getDocs(query(collection(db(PF), "citas"), where("tipo", "==", "medica"))));
+    await assertSucceeds(deleteDoc(doc(db(PF), "citas", "c1")));
+  });
+
+  test("el jugador ve las suyas y las de su división, no las de otro", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const d = ctx.firestore();
+      await setDoc(doc(d, "citas", "suya"), cita(MED, { tipo: "medica", jugadorId: "11111111" }));
+      await setDoc(doc(d, "citas", "div"), cita(PF));
+      await setDoc(doc(d, "citas", "otro"), cita(MED, { tipo: "medica", divisionId: "m19", jugadorId: "22222222" }));
+      await setDoc(doc(d, "citas", "otradiv"), cita(PF, { divisionId: "m19" }));
+    });
+    const j = db(JUG);
+    await assertSucceeds(getDoc(doc(j, "citas", "suya")));
+    await assertSucceeds(getDoc(doc(j, "citas", "div")));
+    await assertFails(getDoc(doc(j, "citas", "otro")));
+    await assertFails(getDoc(doc(j, "citas", "otradiv")));
+    await assertSucceeds(getDocs(query(collection(j, "citas"), where("jugadorId", "==", "11111111"))));
+    await assertSucceeds(getDocs(query(collection(j, "citas"), where("divisionId", "==", "plantel"), where("jugadorId", "==", null))));
+    await assertFails(getDocs(query(collection(j, "citas"), where("divisionId", "==", "plantel"))));
+    await assertFails(updateDoc(doc(j, "citas", "suya"), { hora: "10:00" }));
+  });
+});
+
 describe("calendario (días libres)", () => {
   test("el staff marca y quita días libres de su división; nada más", async () => {
     await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "divisiones", "m19"), { nombre: "M19", orden: 3 }));
