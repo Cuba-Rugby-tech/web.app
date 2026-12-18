@@ -26,6 +26,7 @@ import type { Perfil } from "@/lib/types";
 interface Datos {
   agenda: Actividad[] | null;
   partidos: PartidoAgenda[] | null; // los próximos 3, aunque falte mucho
+  nombre: string | null; // de su ficha (en "Ver como", el perfil trae el nombre del admin)
   gimnasio: { hechas: number; objetivo: number } | null;
   ultimoTest: { nombre: string; valor: string; fecha: string } | null | undefined; // null = sin tests
   aguaHoyMl: number | null;
@@ -43,10 +44,11 @@ function nombreDia(f: string, hoy: string) {
   return f === fechaLocal(m) ? "Mañana" : corto(f);
 }
 
-async function leerAgenda(jugadorId: string, hoy: string): Promise<Pick<Datos, "agenda" | "partidos">> {
+async function leerAgenda(jugadorId: string, hoy: string): Promise<Pick<Datos, "agenda" | "partidos" | "nombre">> {
   const j = (await getDoc(doc(getDb(), "jugadores", jugadorId))).data();
   const div = String(j?.divisionActual ?? "");
-  if (!div) return { agenda: [], partidos: [] };
+  const nombre = (j?.nombre as string | undefined)?.trim() || null;
+  if (!div) return { agenda: [], partidos: [], nombre };
   const [d, ps, citas, rutinas, individuales] = await Promise.all([
     getDoc(doc(getDb(), "divisiones", div)),
     // Una sola igualdad (sin índice compuesto); las fechas pasadas las filtra proximasActividades
@@ -70,7 +72,7 @@ async function leerAgenda(jugadorId: string, hoy: string): Promise<Pick<Datos, "
     citas,
     rutinas: [...rutinasPara(rutinas, tipoPuesto({ puestoNumero: j?.puestoNumero ?? null, puestoNombre: j?.puestoNombre ?? "" })), ...individuales],
   });
-  return { agenda, partidos: proximosPartidos(partidos, hoy, equipoId) };
+  return { agenda, partidos: proximosPartidos(partidos, hoy, equipoId), nombre };
 }
 
 async function leerGimnasio(jugadorId: string, hoy: string) {
@@ -119,7 +121,7 @@ const Enlace = ({ href, children }: { href: string; children: React.ReactNode })
 export function InicioJugador({ perfil }: { perfil: Perfil }) {
   const jugadorId = perfil.jugadorId;
   const hoy = fechaLocal();
-  const [datos, setDatos] = useState<Datos>({ agenda: null, partidos: null, gimnasio: null, ultimoTest: undefined, aguaHoyMl: null });
+  const [datos, setDatos] = useState<Datos>({ agenda: null, partidos: null, nombre: null, gimnasio: null, ultimoTest: undefined, aguaHoyMl: null });
   // Módulos de su división (admin y Capitanía los apagan): se muestran recién cuando se sabe
   const vis = useVisibilidadJugador(perfil);
 
@@ -144,7 +146,7 @@ export function InicioJugador({ perfil }: { perfil: Perfil }) {
   return (
     <div className="max-w-xl">
       <h1 className="titulo text-4xl text-texto">Inicio</h1>
-      <p className="etiqueta mt-1 text-acento">Hola, {perfil.nombre.split(" ")[0]}</p>
+      <p className="etiqueta mt-1 text-acento">Hola, {(datos.nombre ?? perfil.nombre).split(" ")[0]}</p>
       {vis?.presente && (
         <Link href="/presentismo/qr/" className="etiqueta corte-angulo mt-6 inline-block bg-acento px-6 py-3 text-fondo hover:bg-acento/90">
           Dar el presente
@@ -167,7 +169,7 @@ export function InicioJugador({ perfil }: { perfil: Perfil }) {
                   <ul className="mt-1 space-y-1">
                     {xs.map((a, i) => (
                       <li key={i} className="flex items-baseline gap-3 text-sm">
-                        <span className="w-12 shrink-0 tabular-nums text-suave">{a.hora}</span>
+                        {a.hora && <span className="w-12 shrink-0 tabular-nums text-suave">{a.hora}</span>}
                         <span className="min-w-0">
                           <span className={a.tipo === "entrenamiento" ? "text-texto" : "font-semibold text-texto"}>
                             {a.tipo === "partido" ? "🏉 " : a.icono ? `${a.icono} ` : ""}

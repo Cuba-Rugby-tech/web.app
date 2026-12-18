@@ -15,6 +15,7 @@ import { leerLesionesAbiertas } from "@/components/disponibilidad/datos";
 import { borrarPartido, guardarPartido, leerPartidos } from "@/components/partidos/datos";
 import { FormPartido } from "@/components/partidos/FormPartido";
 import { TituloConEscudos } from "@/components/partidos/EscudoRival";
+import { SincronizarAgenda } from "@/components/partidos/SincronizarAgenda";
 import { fechaPartido, ItemPartido, PastillaResultado } from "@/components/partidos/ItemPartido";
 import { useConfirmar } from "@/components/ui/Confirmacion";
 import { esInfantil } from "@/lib/confirmaciones";
@@ -166,6 +167,8 @@ export default function PartidosPage() {
             </button>
           )}
         </div>
+        {/* Admin: copia a la agenda de los jugadores los partidos cargados antes de agendaPartidos */}
+        {perfil?.rol === "admin" && <SincronizarAgenda />}
 
         {sesion.estado === "cargando" || (sesion.estado === "conSesion" && sesion.perfil === "cargando") ? (
           <p className="mt-6 text-tenue">Cargando…</p>

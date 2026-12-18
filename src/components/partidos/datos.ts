@@ -1,8 +1,8 @@
 "use client";
 
-import { addDoc, collection, deleteDoc, deleteField, doc, FieldPath, getDocs, onSnapshot, query, runTransaction, serverTimestamp, updateDoc, where, writeBatch } from "firebase/firestore";
+import { addDoc, collection, deleteDoc, deleteField, doc, FieldPath, getDocs, onSnapshot, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch } from "firebase/firestore";
 
-import { TEMPORADA_ACTUAL } from "@/lib/estructura";
+import { DIVISIONES, TEMPORADA_ACTUAL } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { bonus, marcador, planillaFinal, type Evento, type Reloj } from "@/lib/partidoVivo";
 import type { DatosPartido, Partido, Planilla } from "@/lib/partidos";
@@ -36,6 +36,28 @@ function limpiarPlanilla(p: Planilla): Planilla {
   ) as Planilla;
 }
 
+// Copia del partido para la agenda del jugador (agendaPartidos/{id}): sin planilla, formación ni resultado
+const copiaAgenda = (x: Pick<Partido, "divisionId" | "equipoId" | "fecha" | "hora" | "rival" | "condicion" | "lugar" | "estado">) => ({
+  divisionId: x.divisionId,
+  equipoId: x.equipoId ?? null,
+  fecha: x.fecha,
+  hora: x.hora,
+  rival: x.rival,
+  condicion: x.condicion,
+  lugar: x.lugar ?? null,
+  estado: x.estado,
+});
+
+// Admin: crea o actualiza la copia de agenda de los partidos de hoy en adelante (los cargados antes de que existiera
+// agendaPartidos no la tienen). Devuelve cuántos se copiaron y cuántos fallaron (datos viejos que no pasan las reglas).
+export async function sincronizarAgenda(hoy: string): Promise<{ ok: number; error: number }> {
+  const db = getDb();
+  const ps = (await leerPartidosVigentes(DIVISIONES.map((d) => d.id))).filter((x) => x.fecha >= hoy);
+  const r = await Promise.allSettled(ps.map((x) => setDoc(doc(db, "agendaPartidos", x.id), copiaAgenda(x))));
+  const error = r.filter((x) => x.status === "rejected").length;
+  return { ok: r.length - error, error };
+}
+
 export async function guardarPartido(p: {
   id: string | null;
   divisionId: string;
@@ -64,16 +86,7 @@ export async function guardarPartido(p: {
   };
   const db = getDb();
   // Copia para la agenda del jugador (sin planilla ni formación): se escribe junto con el partido
-  const agenda = {
-    divisionId: p.divisionId,
-    equipoId: campos.equipoId,
-    fecha: campos.fecha,
-    hora: campos.hora,
-    rival: campos.rival,
-    condicion: campos.condicion,
-    lugar: campos.lugar,
-    estado: campos.estado,
-  };
+  const agenda = copiaAgenda({ ...campos, divisionId: p.divisionId });
   const lote = writeBatch(db);
   const ref = p.id ? doc(db, "partidos", p.id) : doc(collection(db, "partidos"));
   if (p.id) {
