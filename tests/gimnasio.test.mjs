@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { ejerciciosDelJugador, epley, lunesDe, resumenSemana, semanasDelJugador, sumarDias, totalesSemana, variacion, cargaInterna, catalogo, jugadoresDeRutina, planificado, resumenSesion, tonelaje, validarDuracion, validarRegistro, EJERCICIOS_BASE, idEjercicio, kgDesdePct, rutinasPara, textoLinea, validarEjercicio, validarRutina, totalesConAvisos, validarAviso, sesionesConAvisos, vigente, validarHasta, validarDetalle } from "../src/lib/gimnasio.ts";
+import { ejerciciosDelJugador, epley, lunesDe, resumenSemana, semanasDelJugador, sumarDias, totalesSemana, variacion, cargaInterna, catalogo, jugadoresDeRutina, planificado, resumenSesion, tonelaje, validarDuracion, validarRegistro, EJERCICIOS_BASE, idEjercicio, kgDesdePct, rutinasPara, textoLinea, validarEjercicio, validarRutina, totalesConAvisos, validarAviso, sesionesConAvisos, vigente, validarHasta, validarDetalle, estructura } from "../src/lib/gimnasio.ts";
 
 test("idEjercicio arma un id sin tildes ni símbolos", () => {
   assert.equal(idEjercicio("Press inclinado c/ mancuernas"), "press-inclinado-c-mancuernas");
@@ -205,4 +205,35 @@ test("validarDetalle: link de YouTube o Drive y nota de hasta 200", () => {
   assert.equal(validarDetalle({ video: null, nota: null }), null);
   assert.match(validarDetalle({ video: "https://vimeo.com/1", nota: null }), /YouTube/);
   assert.match(validarDetalle({ video: null, nota: "x".repeat(201) }), /200/);
+});
+
+test("estructura: bloques consecutivos y etiquetas de superseries (A, B1, B2, C)", () => {
+  const l = (bloque, junto = false) => ({ ejercicioId: "x", series: 3, reps: 8, bloque, junto });
+  const e = estructura([l("Entrada en calor"), l("Fuerza"), l("Fuerza", true), l("Accesorios"), l(null)]);
+  assert.deepEqual(e.map((b) => b.bloque), ["Entrada en calor", "Fuerza", "Accesorios", null]);
+  assert.deepEqual(e.flatMap((b) => b.lineas.map((x) => x.etiqueta)), ["A", "B1", "B2", "C", "D"]);
+  // Rutinas viejas, sin bloques ni superseries
+  assert.deepEqual(estructura([{ ejercicioId: "a", series: 3, reps: 8 }, { ejercicioId: "b", series: 3, reps: 8 }]).map((b) => b.lineas.length), [2]);
+});
+
+test("textoLinea: rango, segundos y por lado", () => {
+  assert.equal(textoLinea({ ejercicioId: "x", series: 3, reps: 8, repsMax: 10, kg: 40 }), "3 × 8-10 · 40 kg");
+  assert.equal(textoLinea({ ejercicioId: "x", series: 2, reps: 15, seg: true }), "2 × 15″");
+  assert.equal(textoLinea({ ejercicioId: "x", series: 2, reps: 4, lado: true }), "2 × 4 por lado");
+});
+
+test("validarRutina: rango, segundos, bloque y superserie", () => {
+  const r = (l, extra = []) => ({ nombre: "Full body", grupo: "todos", dias: [], ejercicios: [{ ejercicioId: "plancha", series: 3, reps: 8, ...l }, ...extra] });
+  assert.equal(validarRutina(r({ repsMax: 10 })), null);
+  assert.match(validarRutina(r({ repsMax: 8 })), /rango/);
+  assert.equal(validarRutina(r({ reps: 60, seg: true })), null);
+  assert.match(validarRutina(r({ reps: 60 })), /Repeticiones/);
+  assert.match(validarRutina(r({ junto: true })), /primer ejercicio/);
+  assert.match(validarRutina(r({ bloque: "x".repeat(25) })), /bloque/);
+  assert.equal(validarRutina(r({}, Array(19).fill({ ejercicioId: "remo", series: 3, reps: 8, junto: true }))), null); // 20 ejercicios
+});
+
+test("planificado: con segundos no hay kg (no suma tonelaje)", () => {
+  const [p] = planificado({ ejercicios: [{ ejercicioId: "plancha", series: 2, reps: 30, seg: true, kg: 10 }] }, catalogo([]), () => null);
+  assert.equal(p.kg, null);
 });

@@ -746,7 +746,7 @@ service cloud.firestore {
       return d.nombre is string && d.nombre.size() > 0 && d.nombre.size() <= 40
         && d.grupo in ['todos', 'forwards', 'backs']
         && d.dias is list && d.dias.size() <= 7
-        && d.ejercicios is list && d.ejercicios.size() > 0 && d.ejercicios.size() <= 15
+        && d.ejercicios is list && d.ejercicios.size() > 0 && d.ejercicios.size() <= 20
         && d.temporada == temporadaActual();
     }
 
