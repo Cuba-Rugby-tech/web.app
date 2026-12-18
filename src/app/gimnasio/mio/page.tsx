@@ -36,6 +36,8 @@ import {
   type AvisoGimnasio,
   type Ejercicio,
   type Rutina,
+  adherencia,
+  SEMANAS_ADHERENCIA,
 } from "@/lib/gimnasio";
 import { DIAS } from "@/lib/horarios";
 import { fechaLocal } from "@/lib/presentismo";
@@ -103,6 +105,7 @@ export default function MiGimnasioPage() {
   }, [cargar]);
 
   const estaSemana = datos?.avisos.filter((a) => lunesDe(a.fecha) === lunesDe(hoy)) ?? [];
+  const adh = datos ? adherencia(datos.avisos.map((a) => a.fecha), datos.objetivo, hoy) : null;
   const recientes = datos?.avisos.filter((a) => a.fecha >= sumarDias(hoy, -14)) ?? [];
 
   async function quitar(a: AvisoGimnasio) {
@@ -143,6 +146,14 @@ export default function MiGimnasioPage() {
               <p className="mt-1 text-sm text-suave">
                 Sesiones que avisaste · el objetivo de tu división es {datos.objetivo} por semana.
               </p>
+              {adh?.pct != null && (
+                <p className="mt-3 border-t border-borde pt-3 text-sm text-suave">
+                  Adherencia: <span className="titulo text-2xl text-texto">{adh.pct}%</span>{" "}
+                  <span className="text-xs text-tenue">
+                    {adh.hechas} de {adh.esperadas} sesiones en las últimas {SEMANAS_ADHERENCIA} semanas
+                  </span>
+                </p>
+              )}
             </section>
 
             <h2 className="etiqueta mt-8 text-tenue">Tus rutinas</h2>
