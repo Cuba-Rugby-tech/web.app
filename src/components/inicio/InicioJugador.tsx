@@ -4,8 +4,10 @@ import Link from "next/link";
 import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
 import { useEffect, useState } from "react";
 
+import { leerCitasDelJugador } from "@/components/citas/datos";
 import { leerMisAvisos, leerObjetivos } from "@/components/gimnasio/datos";
 import { leerHidratacion } from "@/components/nutricion/datos";
+import { useVisibilidadJugador } from "@/components/navegacion/useVisibilidadJugador";
 import { leerTestsJugador } from "@/components/tests/datos";
 import { proximasActividades, type Actividad, type PartidoAgenda } from "@/lib/agenda";
 import { deFecha, type DiasLibres, type TemporadasDivision } from "@/lib/calendario";
@@ -16,7 +18,7 @@ import { fechaLocal } from "@/lib/presentismo";
 import { formatoValor, testPorId } from "@/lib/tests";
 import type { Perfil } from "@/lib/types";
 
-// Inicio del jugador: dar el presente, su agenda (entrenamientos y partidos), gimnasio, tests, nutrición y,
+// Inicio del jugador: dar el presente, su agenda (entrenamientos, partidos y citas), gimnasio, tests, nutrición y,
 // al final, lesiones. Cada bloque carga por separado: si uno falla, los demás se ven igual.
 
 interface Datos {
@@ -42,10 +44,12 @@ async function leerAgenda(jugadorId: string, hoy: string): Promise<Actividad[]> 
   const j = (await getDoc(doc(getDb(), "jugadores", jugadorId))).data();
   const div = String(j?.divisionActual ?? "");
   if (!div) return [];
-  const [d, ps] = await Promise.all([
+  const [d, ps, citas] = await Promise.all([
     getDoc(doc(getDb(), "divisiones", div)),
     // Una sola igualdad (sin índice compuesto); las fechas pasadas las filtra proximasActividades
     getDocs(query(collection(getDb(), "agendaPartidos"), where("divisionId", "==", div))),
+    // Sus citas y las de su división; si fallan, la agenda se muestra igual
+    leerCitasDelJugador(jugadorId, div).catch(() => []),
   ]);
   const x = d.data();
   return proximasActividades({
@@ -55,6 +59,7 @@ async function leerAgenda(jugadorId: string, hoy: string): Promise<Actividad[]> 
     temporadas: x?.temporadas as TemporadasDivision | undefined,
     partidos: ps.docs.map((p) => ({ id: p.id, ...(p.data() as Omit<PartidoAgenda, "id">) })),
     equipoId: (j?.equipoActual as string | null | undefined) ?? null,
+    citas,
   });
 }
 
@@ -105,6 +110,8 @@ export function InicioJugador({ perfil }: { perfil: Perfil }) {
   const jugadorId = perfil.jugadorId;
   const hoy = fechaLocal();
   const [datos, setDatos] = useState<Datos>({ agenda: null, gimnasio: null, ultimoTest: undefined, aguaHoyMl: null });
+  // Módulos de su división (admin y Capitanía los apagan): se muestran recién cuando se sabe
+  const vis = useVisibilidadJugador(perfil);
 
   useEffect(() => {
     if (!jugadorId) return;
@@ -127,9 +134,11 @@ export function InicioJugador({ perfil }: { perfil: Perfil }) {
     <div className="max-w-xl">
       <h1 className="titulo text-4xl text-texto">Inicio</h1>
       <p className="etiqueta mt-1 text-acento">Hola, {perfil.nombre.split(" ")[0]}</p>
-      <Link href="/presentismo/qr/" className="etiqueta corte-angulo mt-6 inline-block bg-acento px-6 py-3 text-fondo hover:bg-acento/90">
-        Dar el presente
-      </Link>
+      {vis?.presente && (
+        <Link href="/presentismo/qr/" className="etiqueta corte-angulo mt-6 inline-block bg-acento px-6 py-3 text-fondo hover:bg-acento/90">
+          Dar el presente
+        </Link>
+      )}
 
       <div className="mt-6">
         <Tarjeta titulo="Próximas actividades">
@@ -138,7 +147,7 @@ export function InicioJugador({ perfil }: { perfil: Perfil }) {
           ) : datos.agenda === null ? (
             <p className="mt-2 text-sm text-tenue">Cargando…</p>
           ) : dias.length === 0 ? (
-            <p className="mt-2 text-sm text-suave">No hay entrenamientos ni partidos en los próximos 14 días.</p>
+            <p className="mt-2 text-sm text-suave">No hay entrenamientos, partidos ni citas en los próximos 14 días.</p>
           ) : (
             <ul className="mt-3 space-y-3">
               {dias.map(([f, xs]) => (
@@ -148,11 +157,14 @@ export function InicioJugador({ perfil }: { perfil: Perfil }) {
                     {xs.map((a, i) => (
                       <li key={i} className="flex items-baseline gap-3 text-sm">
                         <span className="w-12 shrink-0 tabular-nums text-suave">{a.hora}</span>
-                        <span className={a.tipo === "partido" ? "font-semibold text-texto" : "text-texto"}>
-                          {a.tipo === "partido" ? "🏉 " : ""}
-                          {a.texto}
+                        <span className="min-w-0">
+                          <span className={a.tipo === "entrenamiento" ? "text-texto" : "font-semibold text-texto"}>
+                            {a.tipo === "partido" ? "🏉 " : a.icono ? `${a.icono} ` : ""}
+                            {a.texto}
+                          </span>
+                          {a.lugar && <span className="text-tenue"> · {a.lugar}</span>}
+                          {a.nota && <span className="block text-xs text-suave">{a.nota}</span>}
                         </span>
-                        {a.lugar && <span className="truncate text-tenue">· {a.lugar}</span>}
                       </li>
                     ))}
                   </ul>
@@ -162,41 +174,47 @@ export function InicioJugador({ perfil }: { perfil: Perfil }) {
           )}
         </Tarjeta>
 
-        <Tarjeta titulo="Gimnasio">
-          <p className="mt-2 text-sm text-suave">
-            {datos.gimnasio
-              ? datos.gimnasio.objetivo
-                ? `Esta semana: ${datos.gimnasio.hechas} de ${datos.gimnasio.objetivo} sesiones.`
-                : `Esta semana: ${datos.gimnasio.hechas} ${datos.gimnasio.hechas === 1 ? "sesión" : "sesiones"}.`
-              : "Tus rutinas y el aviso de cada sesión que hacés."}
-          </p>
-          <div className="mt-4 flex flex-wrap items-center gap-4">
-            <Boton href="/gimnasio/mio/">✓ Avisar una sesión</Boton>
-            <Enlace href="/gimnasio/mio/">Ver mis rutinas →</Enlace>
-          </div>
-        </Tarjeta>
+        {vis?.gimnasio && (
+          <Tarjeta titulo="Gimnasio">
+            <p className="mt-2 text-sm text-suave">
+              {datos.gimnasio
+                ? datos.gimnasio.objetivo
+                  ? `Esta semana: ${datos.gimnasio.hechas} de ${datos.gimnasio.objetivo} sesiones.`
+                  : `Esta semana: ${datos.gimnasio.hechas} ${datos.gimnasio.hechas === 1 ? "sesión" : "sesiones"}.`
+                : "Tus rutinas y el aviso de cada sesión que hacés."}
+            </p>
+            <div className="mt-4 flex flex-wrap items-center gap-4">
+              <Boton href="/gimnasio/mio/">✓ Avisar una sesión</Boton>
+              <Enlace href="/gimnasio/mio/">Ver mis rutinas →</Enlace>
+            </div>
+          </Tarjeta>
+        )}
 
-        <Tarjeta titulo="Tus tests físicos" extra={<Enlace href="/tests/mios/">Ver todos →</Enlace>}>
-          <p className="mt-2 text-sm text-suave">
-            {datos.ultimoTest
-              ? `Último: ${datos.ultimoTest.nombre} · ${datos.ultimoTest.valor} (${corto(datos.ultimoTest.fecha)}).`
-              : datos.ultimoTest === null
-                ? "Todavía no tenés tests cargados."
-                : "Tus resultados, cómo cambiaron y el estándar de tu división."}
-          </p>
-        </Tarjeta>
+        {vis?.tests && (
+          <Tarjeta titulo="Tus tests físicos" extra={<Enlace href="/tests/mios/">Ver todos →</Enlace>}>
+            <p className="mt-2 text-sm text-suave">
+              {datos.ultimoTest
+                ? `Último: ${datos.ultimoTest.nombre} · ${datos.ultimoTest.valor} (${corto(datos.ultimoTest.fecha)}).`
+                : datos.ultimoTest === null
+                  ? "Todavía no tenés tests cargados."
+                  : "Tus resultados, cómo cambiaron y el estándar de tu división."}
+            </p>
+          </Tarjeta>
+        )}
 
-        <Tarjeta titulo="Nutrición">
-          <p className="mt-2 text-sm text-suave">
-            {datos.aguaHoyMl !== null
-              ? `Agua de hoy: ${(datos.aguaHoyMl / 1000).toLocaleString("es-AR", { maximumFractionDigits: 1 })} l.`
-              : "Tu resumen, el agua que tomás y tu peso en casa."}
-          </p>
-          <div className="mt-4 flex flex-wrap items-center gap-4">
-            <Boton href="/nutricion/registro/">💧 Cargar agua</Boton>
-            <Enlace href="/nutricion/">Ver mi resumen →</Enlace>
-          </div>
-        </Tarjeta>
+        {vis?.nutricion && (
+          <Tarjeta titulo="Nutrición">
+            <p className="mt-2 text-sm text-suave">
+              {datos.aguaHoyMl !== null
+                ? `Agua de hoy: ${(datos.aguaHoyMl / 1000).toLocaleString("es-AR", { maximumFractionDigits: 1 })} l.`
+                : "Tu resumen, el agua que tomás y tu peso en casa."}
+            </p>
+            <div className="mt-4 flex flex-wrap items-center gap-4">
+              <Boton href="/nutricion/registro/">💧 Cargar agua</Boton>
+              <Enlace href="/nutricion/">Ver mi resumen →</Enlace>
+            </div>
+          </Tarjeta>
+        )}
 
         <Tarjeta titulo="Lesiones">
           <p className="mt-2 text-sm text-suave">¿Te lesionaste? Avisalo en cualquier momento; lo revisa tu staff o el médico.</p>

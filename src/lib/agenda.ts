@@ -1,8 +1,9 @@
-// Agenda del jugador (Inicio): próximos entrenamientos de su división y próximos partidos de su equipo.
+// Agenda del jugador (Inicio): próximos entrenamientos de su división, próximos partidos de su equipo y sus citas.
 // Funciones puras. Los partidos salen de agendaPartidos/{partidoId}: copia sin planilla ni formación que
 // escribe el staff al guardar un partido (el jugador no lee el partido entero).
 
 import { deFecha, entrenamientosDeFecha, type DiasLibres, type TemporadasDivision } from "./calendario.ts";
+import { iconoTipo, textoTipo, type Cita } from "./citas.ts";
 import type { Horario } from "./horarios.ts";
 import { tituloPartido, type Condicion, type EstadoPartido } from "./partidos.ts";
 
@@ -26,8 +27,10 @@ export const CAMPOS_AGENDA = ["divisionId", "equipoId", "fecha", "hora", "rival"
 export interface Actividad {
   fecha: string;
   hora: string;
-  tipo: "entrenamiento" | "partido";
+  tipo: "entrenamiento" | "partido" | "cita";
   texto: string;
+  icono?: string;
+  nota?: string;
   lugar: string | null;
 }
 
@@ -48,6 +51,7 @@ export function proximasActividades(p: {
   temporadas?: TemporadasDivision;
   partidos: PartidoAgenda[];
   equipoId?: string | null;
+  citas?: Pick<Cita, "tipo" | "fecha" | "hora" | "lugar" | "nota">[];
 }): Actividad[] {
   const dias = p.dias ?? DIAS_AGENDA;
   const hasta = sumarDias(p.hoy, dias - 1);
@@ -68,6 +72,10 @@ export function proximasActividades(p: {
       texto: tituloPartido(x),
       lugar: x.lugar,
     });
+  }
+  for (const c of p.citas ?? []) {
+    if (c.fecha < p.hoy || c.fecha > hasta) continue;
+    out.push({ fecha: c.fecha, hora: c.hora, tipo: "cita", texto: textoTipo(c.tipo), icono: iconoTipo(c.tipo), lugar: c.lugar, nota: c.nota || undefined });
   }
   return out.sort((a, b) => a.fecha.localeCompare(b.fecha) || a.hora.localeCompare(b.hora));
 }

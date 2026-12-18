@@ -8,15 +8,16 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { useEquipos } from "@/components/equipos/useEquipos";
 import { aMedicionMes, PesoDelJugador, type MedicionGuardada } from "@/components/mediciones/PesoDelJugador";
 import { BarraApp } from "@/components/navegacion/BarraApp";
+import { MiFoto } from "@/components/perfil/MiFoto";
 import { leerControles } from "@/components/nutricion/datos";
 import { nombreDivision } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { conControles } from "@/lib/mediciones";
 import type { ControlAntropometrico } from "@/lib/nutricion";
-import { textoPuesto } from "@/lib/plantel";
+import { iniciales, textoPuesto } from "@/lib/plantel";
 import type { Jugador } from "@/lib/types";
 
-// Mis datos: el jugador ve sus datos y su peso/altura, y edita su celular y su contacto de emergencia.
+// Mis datos: el jugador carga su foto (selfie o imagen), ve sus datos y su peso/altura, y edita su celular y su contacto de emergencia.
 // ⚠️ Regla de oro: guardar no le envía nada a nadie. Autorizado por los admins (12/2026).
 
 interface Contacto {
@@ -172,7 +173,9 @@ export default function MisDatosPage() {
           <p className="mt-6 text-tenue">Cargando…</p>
         ) : (
           <>
-            <section className="mt-6 rounded-2xl border border-borde bg-superficie p-4">
+            {/* Foto de perfil: selfie o imagen (solo él la sube o la borra; también está en Mi cuenta) */}
+            <MiFoto jugadorId={jugador.id} iniciales={iniciales(jugador)} />
+            <section className="mt-3 rounded-2xl border border-borde bg-superficie p-4">
               <h2 className="etiqueta text-tenue">Datos básicos</h2>
               <dl className="mt-2 grid grid-cols-2 gap-x-4">
                 <Dato etiqueta="Apellido y nombre" valor={`${jugador.apellido}, ${jugador.nombre}`} />
