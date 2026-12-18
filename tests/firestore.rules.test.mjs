@@ -1073,6 +1073,10 @@ describe("gimnasio", () => {
     await assertFails(setDoc(doc(j, "gimnasioAvisos", `11111111_${hoy}_r2`), aviso(hoy, { rutinaId: "r2" })));
     await assertFails(setDoc(doc(j, "gimnasioAvisos", `22222222_${hoy}_r1`), aviso(hoy, { jugadorId: "22222222" })));
     await assertFails(setDoc(doc(j, "gimnasioAvisos", `11111111_${hoy}_r1`), aviso(hoy, { rpe: 11 })));
+    // Wellness opcional (1 a 5)
+    await assertSucceeds(setDoc(doc(j, "gimnasioAvisos", `11111111_${hace(1)}_r1`), aviso(hace(1), { sueno: 4, energia: 2, estres: null })));
+    await assertFails(setDoc(doc(j, "gimnasioAvisos", `11111111_${hace(1)}_r1`), aviso(hace(1), { sueno: 6 })));
+    await assertFails(setDoc(doc(j, "gimnasioAvisos", `11111111_${hace(1)}_r1`), aviso(hace(1), { animo: 3 })));
     await assertSucceeds(getDocs(query(collection(j, "gimnasioAvisos"), where("jugadorId", "==", "11111111"))));
     await assertSucceeds(getDocs(query(collection(db(PF), "gimnasioAvisos"), where("divisionId", "==", "plantel"))));
     await assertSucceeds(getDocs(query(collection(db(STAFF), "gimnasioAvisos"), where("divisionId", "==", "plantel"))));

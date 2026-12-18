@@ -403,15 +403,45 @@ export interface AvisoGimnasio {
   semana: string; // lunes de la fecha
   rpe: number | null;
   minutos: number | null;
+  // Wellness (12/2026, opcional): 1 a 5, siempre 5 = bien (en estrés, 5 = muy bajo)
+  sueno?: number | null;
+  energia?: number | null;
+  estres?: number | null;
+}
+
+export type ClaveWellness = "sueno" | "energia" | "estres";
+export const WELLNESS: { id: ClaveWellness; corto: string; pregunta: string; malo: string; bueno: string }[] = [
+  { id: "sueno", corto: "Sueño", pregunta: "¿Cómo dormiste?", malo: "Muy mal", bueno: "Muy bien" },
+  { id: "energia", corto: "Energía", pregunta: "¿Cómo está tu energía?", malo: "Agotado", bueno: "A tope" },
+  { id: "estres", corto: "Estrés", pregunta: "¿Tu nivel de estrés?", malo: "Muy alto", bueno: "Muy bajo" },
+];
+export const WELLNESS_BAJO = 2.5; // promedio en este valor o menos: alerta
+
+// Promedio de cada pregunta en los avisos que la respondieron (null si ninguno)
+export function promedioWellness(
+  avisos: Pick<AvisoGimnasio, ClaveWellness>[],
+): Record<ClaveWellness, number | null> & { n: number } {
+  const prom = (k: ClaveWellness) => {
+    const xs = avisos.map((a) => a[k]).filter((v): v is number => typeof v === "number");
+    return xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : null;
+  };
+  return {
+    sueno: prom("sueno"),
+    energia: prom("energia"),
+    estres: prom("estres"),
+    n: avisos.filter((a) => WELLNESS.some((w) => typeof a[w.id] === "number")).length,
+  };
 }
 
 export const idAviso = (jugadorId: string, fecha: string, rutinaId: string) =>
   `${jugadorId}_${fecha}_${rutinaId}`;
 
 export function validarAviso(
-  a: Pick<AvisoGimnasio, "fecha" | "rpe" | "minutos">,
+  a: Pick<AvisoGimnasio, "fecha" | "rpe" | "minutos" | ClaveWellness>,
   hoy: string,
 ): string | null {
+  if (WELLNESS.some((w) => a[w.id] != null && !entero(a[w.id], 1, 5)))
+    return "Sueño, energía y estrés: de 1 a 5.";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(a.fecha) || a.fecha > hoy || a.fecha < sumarDias(hoy, -DIAS_AVISO))
     return `Fecha: de hoy hasta ${DIAS_AVISO} días atrás.`;
   if (a.rpe !== null && !entero(a.rpe, 1, 10)) return "Esfuerzo (RPE): de 1 a 10.";

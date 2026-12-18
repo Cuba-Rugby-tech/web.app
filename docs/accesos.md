@@ -59,7 +59,7 @@ Plantel y M22 se muestran juntas como "Plantel" en filtros y tableros; los permi
 | Tests físicos: resultados y evolución | Propio (solo lectura) | Su div.: ve | Su div.: ve | — | Ve | Ve | Ve | Ve |  |
 | Tests físicos: estándares por división y por puesto | Propio: los de su división | Su div.: ve | Su div.: ve | — | Ve | Carga | Carga | Carga |  |
 | Gimnasio: ejercicios y rutinas (con video y nota técnica por ejercicio) | Propio: ve las rutinas de su división (con sus kg, el video y la nota) | Su div.: ve | Su div.: ve | — | Ve | Carga | Carga | Carga |  |
-| Gimnasio: sesiones (series × reps × kg, RPE, duración) | Propio: avisa "la hice" (fecha, RPE, minutos); cuenta directo | Su div.: ve | Su div.: ve | — | Ve | Carga | Carga | Carga |  |
+| Gimnasio: sesiones (series × reps × kg, RPE, duración) | Propio: avisa "la hice" (fecha, RPE, minutos y, opcional, sueño, energía y estrés); cuenta directo | Su div.: ve | Su div.: ve | — | Ve | Carga | Carga | Carga |  |
 | Gimnasio: rutinas individuales (asignar desde la ficha) | Propio: ve las suyas vigentes y avisa "la hice" | Su div.: ve | Su div.: ve | Su div.: carga | Carga | Carga | Carga | Carga |  |
 | Gimnasio: objetivo semanal y KPIs (cumplen, carga interna) | — | Su div.: ve | Su div.: ve | — | Ve | Carga (no borra el objetivo) | Carga (no borra el objetivo) | Carga (no borra el objetivo) |  |
 | Peso y altura en la ficha y Mis datos (último control de Nutrición + historial mensual hasta 12/2026 y BD.UAR); se carga en Nutrición | Propio: ve (Mis datos) | Su div.: ve | Su div.: ve | — | Ve | Ve | Ve | Ve (el historial solo lo escribe la importación) |  |

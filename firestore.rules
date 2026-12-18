@@ -830,8 +830,13 @@ service cloud.firestore {
       return rol() == 'jugador' && divisionDe(perfil().get('jugadorId', '-')) == divisionId;
     }
 
+    function unoACinco(v) {
+      return v == null || (v is int && v >= 1 && v <= 5);
+    }
+
     function avisoGimnasioValido(d, avisoId) {
-      return d.keys().hasOnly(['jugadorId', 'divisionId', 'rutinaId', 'rutinaNombre', 'fecha', 'semana', 'rpe', 'minutos', 'creado'])
+      return d.keys().hasOnly(['jugadorId', 'divisionId', 'rutinaId', 'rutinaNombre', 'fecha', 'semana', 'rpe', 'minutos', 'creado',
+             'sueno', 'energia', 'estres'])
         && esElJugador(d.jugadorId)
         && d.divisionId == divisionDe(d.jugadorId)
         && d.fecha is string && d.fecha.size() == 10
@@ -846,6 +851,8 @@ service cloud.firestore {
         && d.rutinaNombre is string && d.rutinaNombre.size() <= 60
         && (d.rpe == null || (d.rpe is int && d.rpe >= 1 && d.rpe <= 10))
         && (d.minutos == null || (d.minutos is int && d.minutos >= 1 && d.minutos <= 300))
+        // Wellness opcional (1 a 5)
+        && unoACinco(d.get('sueno', null)) && unoACinco(d.get('energia', null)) && unoACinco(d.get('estres', null))
         && d.creado == request.time;
     }
 

@@ -33,6 +33,8 @@ import {
   textoLinea,
   validarAviso,
   vigente,
+  WELLNESS,
+  type ClaveWellness,
   type AvisoGimnasio,
   type Ejercicio,
   type Rutina,
@@ -265,11 +267,16 @@ function FormAviso({
   const [fecha, setFecha] = useState(hoy);
   const [rpe, setRpe] = useState<number | null>(null);
   const [minutos, setMinutos] = useState<number | null>(null);
+  const [wellness, setWellness] = useState<Record<ClaveWellness, number | null>>({
+    sueno: null,
+    energia: null,
+    estres: null,
+  });
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
 
   async function guardar() {
-    const e = validarAviso({ fecha, rpe, minutos }, hoy);
+    const e = validarAviso({ fecha, rpe, minutos, ...wellness }, hoy);
     if (e) return setError(e);
     setError(null);
     setGuardando(true);
@@ -282,6 +289,7 @@ function FormAviso({
         fecha,
         rpe,
         minutos,
+        ...wellness,
       });
       await onGuardado();
     } catch (x) {
@@ -324,6 +332,27 @@ function FormAviso({
           </Opcion>
         ))}
       </div>
+      <p className="mt-4 text-sm font-semibold text-texto">
+        ¿Cómo llegaste? <span className="font-normal text-tenue">(opcional · 1 mal, 5 bien)</span>
+      </p>
+      {WELLNESS.map((w) => (
+        <div key={w.id} className="mt-2">
+          <p className="text-sm text-suave">{w.pregunta}</p>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+            <span className="w-16 text-right text-xs text-tenue">{w.malo}</span>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <Opcion
+                key={n}
+                activo={wellness[w.id] === n}
+                onClick={() => setWellness((x) => ({ ...x, [w.id]: x[w.id] === n ? null : n }))}
+              >
+                {n}
+              </Opcion>
+            ))}
+            <span className="text-xs text-tenue">{w.bueno}</span>
+          </div>
+        </div>
+      ))}
       {error && <p className="mt-3 rounded-xl bg-red-500/15 p-2 text-sm text-red-300">{error}</p>}
       <div className="mt-4 flex gap-3">
         <button
