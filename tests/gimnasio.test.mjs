@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { ejerciciosDelJugador, epley, lunesDe, resumenSemana, semanasDelJugador, sumarDias, totalesSemana, variacion, cargaInterna, catalogo, jugadoresDeRutina, planificado, resumenSesion, tonelaje, validarDuracion, validarRegistro, EJERCICIOS_BASE, idEjercicio, kgDesdePct, rutinasPara, textoLinea, validarEjercicio, validarRutina, totalesConAvisos, validarAviso, sesionesConAvisos, vigente, validarHasta, validarDetalle, adherencia } from "../src/lib/gimnasio.ts";
+import { ejerciciosDelJugador, epley, lunesDe, resumenSemana, semanasDelJugador, sumarDias, totalesSemana, variacion, cargaInterna, catalogo, jugadoresDeRutina, planificado, resumenSesion, tonelaje, validarDuracion, validarRegistro, EJERCICIOS_BASE, idEjercicio, kgDesdePct, rutinasPara, textoLinea, validarEjercicio, validarRutina, totalesConAvisos, validarAviso, sesionesConAvisos, vigente, validarHasta, validarDetalle, adherencia, promedioWellness } from "../src/lib/gimnasio.ts";
 
 test("idEjercicio arma un id sin tildes ni símbolos", () => {
   assert.equal(idEjercicio("Press inclinado c/ mancuernas"), "press-inclinado-c-mancuernas");
@@ -205,6 +205,19 @@ test("validarDetalle: link de YouTube o Drive y nota de hasta 200", () => {
   assert.equal(validarDetalle({ video: null, nota: null }), null);
   assert.match(validarDetalle({ video: "https://vimeo.com/1", nota: null }), /YouTube/);
   assert.match(validarDetalle({ video: null, nota: "x".repeat(201) }), /200/);
+});
+
+test("wellness: promedios de los avisos que respondieron y validación de 1 a 5", () => {
+  const w = promedioWellness([
+    { sueno: 2, energia: 4, estres: null },
+    { sueno: 3, energia: null, estres: null },
+    { sueno: null, energia: null, estres: null }, // no respondió
+    {}, // aviso viejo
+  ]);
+  assert.deepEqual(w, { sueno: 2.5, energia: 4, estres: null, n: 2 });
+  const hoy = "2026-12-18";
+  assert.equal(validarAviso({ fecha: hoy, rpe: null, minutos: null, sueno: 5, energia: 1, estres: null }, hoy), null);
+  assert.match(validarAviso({ fecha: hoy, rpe: null, minutos: null, sueno: 6 }, hoy), /1 a 5/);
 });
 
 test("adherencia: 4 semanas completas, con tope en el objetivo de cada semana", () => {
