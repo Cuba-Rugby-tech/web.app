@@ -39,3 +39,24 @@ describe("agenda del jugador", () => {
     assert.equal(todos.length, 3);
   });
 });
+
+describe("agenda del jugador: gimnasio", () => {
+  // 2026-12-21 es lunes
+  const base = { hoy: "2026-12-18", dias: 14, horarios: [], partidos: [] };
+  test("los días de la rutina, sin hora, aunque la división esté en receso", () => {
+    const a = proximasActividades({ ...base, temporadas: { 2026: { inicio: "2026-03-01", fin: "2026-12-10" } }, rutinas: [{ nombre: "Fuerza", dias: [1] }] });
+    assert.deepEqual(a.map((x) => x.fecha), ["2026-12-21", "2026-12-28"]);
+    assert.equal(a[0].tipo, "gimnasio");
+    assert.equal(a[0].texto, "Gimnasio · Fuerza");
+    assert.equal(a[0].hora, "");
+  });
+  test("la individual no sale después de vencer", () => {
+    const a = proximasActividades({ ...base, rutinas: [{ nombre: "Rehab", dias: [1], hasta: "2026-12-25" }] });
+    assert.deepEqual(a.map((x) => x.fecha), ["2026-12-21"]);
+  });
+  test("el plan en semanas no sale después de terminar", () => {
+    // Empieza el lunes 14, dos semanas: termina el domingo 27
+    const a = proximasActividades({ ...base, rutinas: [{ nombre: "Plan", dias: [1], semanas: 2, inicio: "2026-12-14" }] });
+    assert.deepEqual(a.map((x) => x.fecha), ["2026-12-21"]);
+  });
+});

@@ -1,10 +1,12 @@
-// Agenda del jugador (Inicio): próximos entrenamientos de su división, próximos partidos de su equipo y sus citas.
+// Agenda del jugador (Inicio): próximos entrenamientos de su división, sus días de gimnasio (rutinas), próximos
+// partidos de su equipo y sus citas.
 // Funciones puras. Los partidos salen de agendaPartidos/{partidoId}: copia sin planilla ni formación que
 // escribe el staff al guardar un partido (el jugador no lee el partido entero).
 
 import { deFecha, entrenamientosDeFecha, type DiasLibres, type TemporadasDivision } from "./calendario.ts";
 import { iconoTipo, textoTipo, type Cita } from "./citas.ts";
-import type { Horario } from "./horarios.ts";
+import { semanaDelPlan, type Rutina } from "./gimnasio.ts";
+import { diaISO, type Horario } from "./horarios.ts";
 import { tituloPartido, type Condicion, type EstadoPartido } from "./partidos.ts";
 
 export const DIAS_AGENDA = 14;
@@ -27,7 +29,7 @@ export const CAMPOS_AGENDA = ["divisionId", "equipoId", "fecha", "hora", "rival"
 export interface Actividad {
   fecha: string;
   hora: string;
-  tipo: "entrenamiento" | "partido" | "cita";
+  tipo: "entrenamiento" | "gimnasio" | "partido" | "cita";
   texto: string;
   icono?: string;
   nota?: string;
@@ -52,6 +54,9 @@ export function proximasActividades(p: {
   partidos: PartidoAgenda[];
   equipoId?: string | null;
   citas?: Pick<Cita, "tipo" | "fecha" | "hora" | "lugar" | "nota">[];
+  // Rutinas de gimnasio que le tocan (de su grupo y las individuales): van los días de la rutina, sin hora.
+  // No salen después del vencimiento (individuales) ni con el plan en semanas terminado. Sin receso: el gimnasio sigue.
+  rutinas?: (Pick<Rutina, "nombre" | "dias"> & Partial<Pick<Rutina, "semanas" | "inicio">> & { hasta?: string | null })[];
 }): Actividad[] {
   const dias = p.dias ?? DIAS_AGENDA;
   const hasta = sumarDias(p.hoy, dias - 1);
@@ -60,6 +65,12 @@ export function proximasActividades(p: {
     const f = sumarDias(p.hoy, i);
     for (const h of entrenamientosDeFecha(p.horarios, p.libres, f, p.temporadas)) {
       out.push({ fecha: f, hora: h.hora, tipo: "entrenamiento", texto: "Entrenamiento", lugar: h.lugar });
+    }
+    for (const r of p.rutinas ?? []) {
+      if (!r.dias.includes(diaISO(deFecha(f)))) continue;
+      if (r.hasta && f > r.hasta) continue;
+      if (semanaDelPlan(r, f)?.estado === "terminado") continue;
+      out.push({ fecha: f, hora: "", tipo: "gimnasio", texto: `Gimnasio · ${r.nombre}`, icono: "🏋️", lugar: null });
     }
   }
   for (const x of p.partidos) {
