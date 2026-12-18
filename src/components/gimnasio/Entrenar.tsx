@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { borrarAviso, guardarAviso, sumarAlRanking } from "@/components/gimnasio/datos";
 
 import { NombreEjercicio } from "@/components/gimnasio/VideoEjercicio";
 import { useConfirmar } from "@/components/ui/Confirmacion";
@@ -12,16 +14,22 @@ import {
   planificado,
   RIRS,
   textoLinea,
+  idAviso,
+  lineasDeAviso,
   validarEjerciciosHechos,
   type Ejercicio,
   type EjercicioHecho,
   type Rutina,
   type TestRM,
 } from "@/lib/gimnasio";
+import { marcasDeLineas } from "@/lib/ranking";
+import type { Jugador } from "@/lib/types";
 
 // Entrenar con la rutina en el celular (12/2026, idea de Spectrum Coach): por serie, reps y kg precargados
 // con el plan (el % ya pasado a kg con su 1RM), RIR opcional y un tilde. Al tildar arranca el descanso.
-// El avance queda en este celular (localStorage) hasta que avisa la sesión. No se envía nada.
+// Cada serie tildada se guarda sola en la plataforma (el aviso de la sesión, con sus series): cuenta para el
+// objetivo, la carga y el ranking aunque no toque Terminar. En el celular (localStorage) queda el borrador para
+// seguir entrenando. No se envía nada.
 
 interface SerieBorrador {
   reps: string;
@@ -34,6 +42,7 @@ interface Borrador {
   fecha: string;
   inicio: number; // ms
   series: SerieBorrador[][]; // por línea de la rutina
+  guardado?: boolean; // ya hay un aviso guardado en la plataforma con estas series
 }
 
 const clave = (jugadorId: string, rutinaId: string) => `r360-entreno-${jugadorId}-${rutinaId}`;
@@ -62,7 +71,7 @@ export function Entrenar({
   rutina,
   ejercicios,
   rm,
-  jugadorId,
+  jugador,
   hoy,
   onSalir,
   onTerminar,
@@ -70,11 +79,13 @@ export function Entrenar({
   rutina: Rutina;
   ejercicios: Ejercicio[];
   rm: (t: TestRM) => number | null;
-  jugadorId: string;
+  jugador: Jugador;
   hoy: string;
   onSalir: () => void;
-  onTerminar: (hechos: EjercicioHecho[] | null, minutos: number) => void;
+  // Con series: ya quedaron guardadas (fecha de la sesión); sin series: no se guardó nada
+  onTerminar: (hechos: EjercicioHecho[] | null, minutos: number, fecha: string) => void;
 }) {
+  const jugadorId = jugador.id;
   const confirmar = useConfirmar();
   const plan = planificado(rutina, ejercicios, rm);
   const [b, setB] = useState<Borrador>(
@@ -97,6 +108,7 @@ export function Entrenar({
   const [ahora, setAhora] = useState(() => Date.now());
   const [teclado, setTeclado] = useState<{ i: number; k: number; campo: "reps" | "kg" } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [estado, setEstado] = useState<"" | "guardando" | "guardado" | "error">("");
 
   useEffect(() => {
     try {
@@ -153,10 +165,68 @@ export function Entrenar({
     return xs.length ? xs : null;
   }
 
+  // ---- Guardado automático: cada cambio en las series tildadas se guarda en la plataforma ----
+  const xs = hechos();
+  const firma = JSON.stringify(xs);
+  const ultima = useRef(b.guardado ? firma : "null"); // lo último guardado
+  const minutosRef = useRef(minutos);
+  minutosRef.current = minutos;
+
+  const guardar = useCallback(
+    async (series: EjercicioHecho[] | null, f: string) => {
+      if (f === ultima.current) return;
+      const e = series ? validarEjerciciosHechos(series) : null;
+      if (e) {
+        setError(e);
+        return;
+      }
+      setError(null);
+      setEstado("guardando");
+      try {
+        if (series) {
+          await guardarAviso({
+            jugadorId,
+            divisionId: jugador.divisionActual,
+            rutinaId: rutina.id,
+            rutinaNombre: rutina.nombre,
+            fecha: b.fecha,
+            rpe: null,
+            minutos: minutosRef.current,
+            sueno: null,
+            energia: null,
+            estres: null,
+            ejercicios: series,
+          });
+          await sumarAlRanking(jugador, marcasDeLineas(lineasDeAviso({ ejercicios: series }), b.fecha));
+        } else {
+          // Destildó todo: se borra lo guardado
+          await borrarAviso(idAviso(jugadorId, b.fecha, rutina.id));
+        }
+        ultima.current = f;
+        setB((v) => ({ ...v, guardado: !!series }));
+        setEstado("guardado");
+      } catch (x) {
+        setEstado("error");
+        setError(`No se pudo guardar: ${(x as Error).message}. Se reintenta con el próximo cambio.`);
+      }
+    },
+    [jugador, jugadorId, rutina.id, rutina.nombre, b.fecha],
+  );
+
+  useEffect(() => {
+    const t = setTimeout(() => guardar(xs, firma), 1500);
+    return () => clearTimeout(t);
+    // xs cambia con firma
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [firma, guardar]);
+
   async function terminar() {
-    const xs = hechos();
     const e = xs ? validarEjerciciosHechos(xs) : null;
     if (e) return setError(e);
+    if (xs) {
+      await guardar(xs, firma); // lo que falte guardar
+      if (ultima.current !== firma) return; // no se pudo: queda el error en pantalla
+    }
     if (!xs) {
       const ok = await confirmar({
         titulo: "No tildaste ninguna serie",
@@ -165,17 +235,24 @@ export function Entrenar({
       });
       if (!ok) return;
     }
-    onTerminar(xs, minutos);
+    onTerminar(xs, minutos, b.fecha);
   }
 
   async function descartar() {
     const ok = await confirmar({
       titulo: "Descartar el entrenamiento",
-      mensaje: "Se borra lo que cargaste en esta sesión.",
+      mensaje: "Se borra lo que cargaste en esta sesión, también lo que ya se guardó en la plataforma.",
       confirmar: "Descartar",
       peligro: true,
     });
     if (!ok) return;
+    if (b.guardado) {
+      try {
+        await borrarAviso(idAviso(jugadorId, b.fecha, rutina.id));
+      } catch (x) {
+        return setError(`No se pudo borrar: ${(x as Error).message}`);
+      }
+    }
     borrarBorrador(jugadorId, rutina.id);
     onSalir();
   }
@@ -187,12 +264,27 @@ export function Entrenar({
     <div className="fixed inset-0 z-40 overflow-y-auto bg-fondo" role="dialog" aria-modal="true" aria-label={`Entrenar ${rutina.nombre}`}>
       <header className="sticky top-0 z-10 border-b border-borde bg-panel px-4 py-3">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
-          <button onClick={onSalir} className="text-sm text-suave hover:underline">
+          <button
+            onClick={async () => {
+              await guardar(xs, firma); // lo que falte guardar antes de salir
+              onSalir();
+            }}
+            className="text-sm text-suave hover:underline"
+          >
             ← Salir
           </button>
           <div className="min-w-0 text-center">
             <p className="truncate font-semibold text-texto">{rutina.nombre}</p>
-            <p className="text-xs text-tenue">{minutos} min</p>
+            <p className="text-xs text-tenue">
+              {minutos} min
+              {estado === "guardando"
+                ? " · Guardando…"
+                : estado === "guardado"
+                  ? " · ✓ Guardado"
+                  : estado === "error"
+                    ? " · Sin guardar"
+                    : ""}
+            </p>
           </div>
           <button onClick={terminar} className="etiqueta corte-angulo bg-acento px-3 py-1.5 text-fondo hover:bg-acento/90">
             Terminar
@@ -300,7 +392,8 @@ export function Entrenar({
 
         {error && <p className="mt-4 rounded-xl bg-red-500/15 p-2 text-sm text-red-300">{error}</p>}
         <p className="mt-6 text-xs text-tenue">
-          Lo que cargás queda guardado en este celular hasta que avisás la sesión.{" "}
+          Cada serie que tildás se guarda sola y cuenta para tu objetivo y el ranking. Al terminar podés sumar cómo te
+          fue.{" "}
           <button onClick={descartar} className="text-red-300 hover:underline">
             Descartar
           </button>
