@@ -12,10 +12,13 @@ import {
   leerIndividuales,
   leerMisAvisos,
   leerObjetivos,
+  leerRanking,
   leerRutinas,
+  sumarAlRanking,
 } from "@/components/gimnasio/datos";
 import { borrarBorrador, Entrenar, leerBorrador } from "@/components/gimnasio/Entrenar";
 import { LineasRutina } from "@/components/gimnasio/LineasRutina";
+import { RankingGimnasio } from "@/components/gimnasio/RankingGimnasio";
 import { Opcion } from "@/components/lesiones/FormLesion";
 import { BarraApp } from "@/components/navegacion/BarraApp";
 import { leerTestsJugador, type ResultadosJugador } from "@/components/tests/datos";
@@ -51,6 +54,8 @@ import {
 import { DIAS } from "@/lib/horarios";
 import { fechaLocal } from "@/lib/presentismo";
 import { resumenTest, testPorId } from "@/lib/tests";
+import { marcasDeLineas, type FilaRanking } from "@/lib/ranking";
+import { nombreDivision } from "@/lib/estructura";
 import type { Jugador } from "@/lib/types";
 
 // Gimnasio del jugador (ampliación autorizada por los admins, 12/2026): ve las rutinas de su división
@@ -66,8 +71,10 @@ interface Datos {
   tests: ResultadosJugador;
   objetivo: number;
   avisos: AvisoGimnasio[];
+  ranking: FilaRanking[];
 }
 
+const cuantas = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 const fechaCorta = (f: string) => f.split("-").reverse().slice(0, 2).join("/");
 
 export default function MiGimnasioPage() {
@@ -90,7 +97,7 @@ export default function MiGimnasioPage() {
       if (!s.exists()) throw new Error("No encontramos tu ficha.");
       const jugador = { id: s.id, ...(s.data() as Omit<Jugador, "id">) };
       const div = jugador.divisionActual;
-      const [individuales, rutinas, propios, detalles, tests, obj, avisos] = await Promise.all([
+      const [individuales, rutinas, propios, detalles, tests, obj, avisos, ranking] = await Promise.all([
         leerIndividuales(jugadorId),
         leerRutinas(div),
         leerEjercicios(),
@@ -98,6 +105,7 @@ export default function MiGimnasioPage() {
         leerTestsJugador(jugadorId).catch(() => ({})),
         leerObjetivos([div]),
         leerMisAvisos(jugadorId),
+        leerRanking(div).catch(() => []),
       ]);
       setDatos({
         jugador,
@@ -111,6 +119,7 @@ export default function MiGimnasioPage() {
         tests,
         objetivo: obj[div],
         avisos,
+        ranking,
       });
     } catch (e) {
       setError((e as Error).message);
@@ -274,7 +283,7 @@ export default function MiGimnasioPage() {
                         {a.rpe ? ` · RPE ${a.rpe}` : ""}
                         {a.minutos ? ` · ${a.minutos} min` : ""}
                         {a.ejercicios?.length
-                          ? ` · ${a.ejercicios.reduce((n, x) => n + x.series.length, 0)} series · ${tonelaje({ ejercicios: lineasDeAviso(a) }).toLocaleString("es-AR")} kg`
+                          ? ` · ${cuantas(a.ejercicios.reduce((n, x) => n + x.series.length, 0), "serie", "series")} · ${tonelaje({ ejercicios: lineasDeAviso(a) }).toLocaleString("es-AR")} kg`
                           : ""}
                       </span>
                     </span>
@@ -323,6 +332,14 @@ export default function MiGimnasioPage() {
                 <p className="mt-2 text-xs text-tenue">La mejor serie de cada ejercicio en las sesiones que registraste serie por serie.</p>
               </>
             )}
+
+            <h2 className="etiqueta mt-8 text-tenue">Ranking de la temporada</h2>
+            <RankingGimnasio
+              filas={datos.ranking}
+              ejercicios={datos.ejercicios}
+              division={nombreDivision(datos.jugador.divisionActual)}
+              yo={datos.jugador.id}
+            />
 
             <p className="mt-3 text-xs text-tenue">
               Lo que avisás lo ve tu staff y el preparador físico, y cuenta para el objetivo semanal. Podés avisar hasta{" "}
@@ -393,6 +410,8 @@ function FormAviso({
         ...wellness,
         ...(hecho?.ejercicios ? { ejercicios: hecho.ejercicios } : {}),
       });
+      // Ranking: suma las marcas de esta sesión (queda la mejor de la temporada)
+      if (hecho?.ejercicios) await sumarAlRanking(jugador, marcasDeLineas(lineasDeAviso(hecho), fecha));
       await onGuardado();
     } catch (x) {
       setError(`No se pudo guardar: ${(x as Error).message}`);
@@ -404,7 +423,8 @@ function FormAviso({
     <div className="mt-3 border-t border-borde pt-3">
       {hecho?.ejercicios && (
         <p className="mb-3 rounded-xl bg-acento/10 p-2 text-sm text-texto">
-          {hecho.ejercicios.reduce((n, x) => n + x.series.length, 0)} series en {hecho.ejercicios.length} ejercicios ·{" "}
+          {cuantas(hecho.ejercicios.reduce((n, x) => n + x.series.length, 0), "serie", "series")} en{" "}
+          {cuantas(hecho.ejercicios.length, "ejercicio", "ejercicios")} ·{" "}
           {tonelaje({ ejercicios: lineasDeAviso(hecho) }).toLocaleString("es-AR")} kg levantados
         </p>
       )}

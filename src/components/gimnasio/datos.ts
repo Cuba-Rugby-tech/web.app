@@ -21,6 +21,8 @@ import {
 
 import { TEMPORADA_ACTUAL } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
+import { combinarMarcas, marcasDeTemporada, type FilaRanking, type Marcas } from "@/lib/ranking";
+import type { Jugador } from "@/lib/types";
 import {
   idEjercicio,
   type DetalleEjercicio,
@@ -437,3 +439,61 @@ export async function guardarIndividual(
 }
 
 export const borrarIndividual = (id: string) => deleteDoc(doc(getDb(), "gimnasioIndividuales", id));
+
+// ---------- Ranking (autorizado 12/2026) ----------
+// Una ficha por jugador con su nombre, su puesto y su mejor marca de la temporada por ejercicio.
+
+const temporadaRanking = () => String(TEMPORADA_ACTUAL);
+
+const fichaRanking = (j: Pick<Jugador, "id" | "nombre" | "apellido" | "puestoNumero" | "divisionActual">, ejercicios: Marcas) => ({
+  divisionId: j.divisionActual,
+  temporada: temporadaRanking(),
+  nombre: `${j.nombre} ${j.apellido}`,
+  puesto: j.puestoNumero ?? null,
+  ejercicios,
+  actualizado: serverTimestamp(),
+});
+
+export async function leerRanking(divisionId: string): Promise<FilaRanking[]> {
+  const s = await getDocs(query(collection(getDb(), "gimnasioRanking"), where("divisionId", "==", divisionId)));
+  return s.docs
+    .map((d) => ({ jugadorId: d.id, ...(d.data() as Omit<FilaRanking, "jugadorId">) }))
+    .filter((f) => f.temporada === temporadaRanking());
+}
+
+// Suma marcas nuevas a la ficha del jugador (queda la mejor de cada ejercicio). Si falla, no corta el guardado.
+export async function sumarAlRanking(
+  j: Pick<Jugador, "id" | "nombre" | "apellido" | "puestoNumero" | "divisionActual">,
+  nuevas: Marcas,
+) {
+  if (!Object.keys(nuevas).length) return;
+  try {
+    const ref = doc(getDb(), "gimnasioRanking", j.id);
+    // Si todavía no existe, el jugador no la puede leer: arranca vacía
+    const previa = await getDoc(ref).catch(() => null);
+    const d = previa?.exists() ? (previa.data() as Omit<FilaRanking, "jugadorId">) : null;
+    const base = d && d.temporada === temporadaRanking() && d.divisionId === j.divisionActual ? d.ejercicios : {};
+    await setDoc(ref, fichaRanking(j, combinarMarcas(base, nuevas)));
+  } catch (e) {
+    console.error("No se pudo actualizar el ranking", e);
+  }
+}
+
+// Rearma el ranking de la división desde las sesiones y los avisos de la temporada (PF, Capitanía, admin)
+export async function recalcularRanking(divisionId: string, jugadores: Jugador[]) {
+  const [sesiones, avisos, actuales] = await Promise.all([
+    leerSesiones(divisionId),
+    leerAvisosDivision(divisionId),
+    leerRanking(divisionId),
+  ]);
+  const marcas = marcasDeTemporada(sesiones, avisos, temporadaRanking());
+  const db = getDb();
+  await Promise.all([
+    ...jugadores
+      .filter((j) => marcas[j.id] && Object.keys(marcas[j.id]).length)
+      .map((j) => setDoc(doc(db, "gimnasioRanking", j.id), fichaRanking(j, marcas[j.id]))),
+    ...actuales
+      .filter((f) => !jugadores.some((j) => j.id === f.jugadorId && marcas[j.id]))
+      .map((f) => deleteDoc(doc(db, "gimnasioRanking", f.jugadorId))),
+  ]);
+}

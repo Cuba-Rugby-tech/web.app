@@ -14,12 +14,15 @@ import {
   leerDetalles,
   leerEjercicios,
   leerRutinas,
+  leerRanking,
   leerSesiones,
+  recalcularRanking,
   leerObjetivos,
   guardarObjetivo,
 } from "@/components/gimnasio/datos";
 import { FormRutina } from "@/components/gimnasio/FormRutina";
 import { LineasRutina } from "@/components/gimnasio/LineasRutina";
+import { RankingGimnasio } from "@/components/gimnasio/RankingGimnasio";
 import { NombreEjercicio } from "@/components/gimnasio/VideoEjercicio";
 import { Opcion } from "@/components/lesiones/FormLesion";
 import { BarraApp } from "@/components/navegacion/BarraApp";
@@ -50,6 +53,7 @@ import {
   type TestRM,
 } from "@/lib/gimnasio";
 import { fechaLocal } from "@/lib/presentismo";
+import type { FilaRanking } from "@/lib/ranking";
 import { DIAS } from "@/lib/horarios";
 import { resumenTest, testPorId, veTests } from "@/lib/tests";
 import { esStaff, type Jugador } from "@/lib/types";
@@ -63,6 +67,7 @@ interface Datos {
   tests: Record<string, ResultadosJugador>;
   sesiones: SesionGimnasio[];
   objetivo: number;
+  ranking: FilaRanking[];
 }
 
 export default function GimnasioPage() {
@@ -110,7 +115,7 @@ export default function GimnasioPage() {
     setDatos(null);
     setError(null);
     try {
-      const [rutinas, js, tests, sesiones, objetivos] = await Promise.all([
+      const [rutinas, js, tests, sesiones, objetivos, ranking] = await Promise.all([
         leerRutinas(div),
         getDocs(
           query(
@@ -121,6 +126,7 @@ export default function GimnasioPage() {
         leerTestsDivision(div).catch(() => ({})),
         leerSesiones(div),
         leerObjetivos([div]),
+        leerRanking(div).catch(() => []),
       ]);
       const jugadores = js.docs
         .map((d) => ({ id: d.id, ...(d.data() as Omit<Jugador, "id">) }))
@@ -137,6 +143,7 @@ export default function GimnasioPage() {
         tests,
         sesiones,
         objetivo: objetivos[div],
+        ranking,
       });
     } catch (e) {
       setError((e as Error).message);
@@ -355,6 +362,33 @@ export default function GimnasioPage() {
                   ))}
                 </div>
               </>
+            )}
+
+            {datos && (
+              <section className="mt-8">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h2 className="etiqueta text-tenue">Ranking de la temporada</h2>
+                  {carga && (
+                    <button
+                      onClick={async () => {
+                        try {
+                          await recalcularRanking(div, datos.jugadores);
+                          await cargar();
+                        } catch (e) {
+                          setError(`No se pudo recalcular el ranking: ${(e as Error).message}`);
+                        }
+                      }}
+                      className="text-sm text-acento hover:underline"
+                    >
+                      Recalcular ranking
+                    </button>
+                  )}
+                </div>
+                <RankingGimnasio filas={datos.ranking} ejercicios={ejercicios} division={nombreDivision(div)} />
+                <p className="mt-1 text-xs text-tenue">
+                  Lo ven también los jugadores de la división (solo nombre, puesto y valores).
+                </p>
+              </section>
             )}
 
             {datos && (
