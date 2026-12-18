@@ -25,8 +25,8 @@ Plantel y M22 se muestran juntas como "Plantel" en filtros y tableros; los permi
 | Funcionalidad | Jugador | Staff | Manager | AT | Médico | PF | Capitanía | Admin | OK |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Entrar con Google | Sí, con invitación habilitada | Sí, autorizado por un admin | Sí, autorizado (por división) | Sí, autorizado (por división) | Sí, autorizado | Sí, autorizado | Sí, autorizado | Sí (lista fija: Sebastián y Diego) |  |
-| Inicio: tablero de KPIs | Propio: su asistencia, sus lesiones, sus tests | Su div.: asistencia, disponibilidad, lesiones, partidos, tests, gimnasio, peso y altura | Su div.: asistencia, disponibilidad, lesiones, partidos, tests, gimnasio, peso y altura | Su div.: asistencia, disponibilidad, lesiones, partidos | Todas: disponibilidad, lesiones, tests, gimnasio, peso y altura | Todas: disponibilidad, tests, gimnasio, peso y altura | Todas: todo el tablero | Todas: todo el tablero |  |
-| Calendario (entrenamientos, días libres) | — | Su div.: ve y marca días libres | Su div.: ve y marca días libres | Su div.: ve | — | — | Carga horarios y días libres | Carga |  |
+| Inicio: tablero de KPIs | Propio: su asistencia, sus lesiones, sus tests | Su div.: asistencia, disponibilidad, lesiones, partidos, tests, gimnasio | Su div.: asistencia, disponibilidad, lesiones, partidos, tests, gimnasio | Su div.: asistencia, disponibilidad, lesiones, partidos | Todas: disponibilidad, lesiones, tests, gimnasio | Todas: disponibilidad, tests, gimnasio | Todas: todo el tablero | Todas: todo el tablero |  |
+| Calendario (entrenamientos, días libres, receso) | — | Su div.: ve y marca días libres | Su div.: ve y marca días libres | Su div.: ve | — | — | Carga horarios, días libres e inicio/fin de temporada | Carga |  |
 | Organigrama R-360 (`/organigrama/`, público: cualquiera con el link lo ve sin login) | Ve | Ve | Ve | Ve | Ve | Ve | Ve | Ve; editan solo los admins iniciales (Sebastián y Diego) |  |
 
 ## 2. Jugadores
@@ -57,13 +57,12 @@ Plantel y M22 se muestran juntas como "Plantel" en filtros y tableros; los permi
 | Asistencia (% por jugador, división y mes) | Propio | Su div. | Su div. | Su div. | — | — | Ve | Ve |  |
 | Tests físicos: cargar jornadas | — | — | — | — | — | Carga | Carga | Carga |  |
 | Tests físicos: resultados y evolución | Propio (solo lectura) | Su div.: ve | Su div.: ve | — | Ve | Ve | Ve | Ve |  |
-| Tests físicos: estándares por división | Propio: los de su división | Su div.: ve | Su div.: ve | — | Ve | Carga | Carga | Carga |  |
+| Tests físicos: estándares por división y por puesto | Propio: los de su división | Su div.: ve | Su div.: ve | — | Ve | Carga | Carga | Carga |  |
 | Gimnasio: ejercicios y rutinas (con video y nota técnica por ejercicio) | Propio: ve las rutinas de su división (con sus kg, el video y la nota) | Su div.: ve | Su div.: ve | — | Ve | Carga | Carga | Carga |  |
 | Gimnasio: sesiones (series × reps × kg, RPE, duración) | Propio: avisa "la hice" (fecha, RPE, minutos); cuenta directo | Su div.: ve | Su div.: ve | — | Ve | Carga | Carga | Carga |  |
 | Gimnasio: rutinas individuales (asignar desde la ficha) | Propio: ve las suyas vigentes y avisa "la hice" | Su div.: ve | Su div.: ve | Su div.: carga | Carga | Carga | Carga | Carga |  |
 | Gimnasio: objetivo semanal y KPIs (cumplen, carga interna) | — | Su div.: ve | Su div.: ve | — | Ve | Carga (no borra el objetivo) | Carga (no borra el objetivo) | Carga (no borra el objetivo) |  |
-| Peso y altura (mensual) | — (no hay pantalla) | Su div.: carga | Su div.: carga | — | Carga | Carga | Carga | Carga |  |
-| Peso y altura: % medidos en el mes y evolución en la ficha | Propio: ve su evolución (Mis datos) | Su div. | Su div. | — | Ve | Ve | Ve | Ve |  |
+| Peso y altura en la ficha y Mis datos (último control de Nutrición + historial mensual hasta 12/2026 y BD.UAR); se carga en Nutrición | Propio: ve (Mis datos) | Su div.: ve | Su div.: ve | — | Ve | Ve | Ve | Ve (el historial solo lo escribe la importación) |  |
 | Lesiones: registrar y editar | Propio: avisa una lesión | Su div.: carga | Su div.: carga | — | Carga | — | Carga | Carga |  |
 | Lesiones: historial | Propio (sin notas médicas) | Su div. | Su div. | Su div.: ve (sin notas) | Ve | — | Ve | Ve |  |
 | Lesiones: notas médicas | — | Su div. | — | — | Carga | — | Carga | Carga |  |
@@ -78,8 +77,8 @@ En el menú la sección se llama **Nutrición** (ya no hay "Composición corpora
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Resumen (peso, masa adiposa, kcal y macros indicados, agua, línea de tiempo por división, próximos controles) | Propio | Su div. | Su div. | — | Ve | Ve | Ve | Ve | Ve |  |
 | Objetivos: kcal (MTB + G.A.F.), hidratos y proteínas (g/kg), minerales, hidratación ideal, rango de masa adiposa, próximo control | Propio: ve | Su div.: ve | Su div.: ve | — | Ve | Ve | Carga | Ve | Carga |  |
-| Controles de consultorio (peso, masa adiposa, masa muscular) | Propio: ve | Su div.: ve | Su div.: ve | — | Ve | Ve | Carga | Ve | Carga |  |
-| Peso en casa | Propio: carga (últimos 7 días) | Su div.: ve | Su div.: ve | — | Ve | Ve | Ve (y borra) | Ve | Carga |  |
+| Controles de consultorio (peso, estatura, masa adiposa, masa muscular) | Propio: ve | Su div.: ve | Su div.: ve | — | Ve | Ve | Carga | Ve | Carga |  |
+| Peso y estatura en casa | Propio: carga (últimos 7 días; estatura: ampliación 12/2026) | Su div.: ve | Su div.: ve | — | Ve | Ve | Ve (y borra) | Ve | Carga |  |
 | Agua del día (qué tomó, cuándo) y color de orina | Propio: carga (últimos 7 días) | Su div.: ve | Su div.: ve | — | Ve | Ve | Ve | Ve | Ve |  |
 | Peso objetivo (en la ficha clínica) | Propio: ve | Su div.: ve | Su div.: ve | — | Ve | Ve | Carga | Ve | Carga |  |
 | Inicio de la nutricionista: objetivo de mediciones (meta, desde, hasta), medidos vs plan semana a semana, se pesan en casa, peso de medición vs objetivo, próximas mediciones y alertas de pesos en casa (`nutricionKpi/{año}`) | — | — | — | — | Ve (datos) | — | Ve y define el objetivo | Ve (datos) | Ve y define el objetivo |  |
@@ -109,7 +108,7 @@ En el menú la sección se llama **Nutrición** (ya no hay "Composición corpora
 
 | Funcionalidad | Jugador | Staff | Manager | AT | Médico | PF | Capitanía | Admin | OK |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Divisiones: equipos, horarios y días libres | — | — | — | — | — | — | Carga (no crea divisiones) | Carga |  |
+| Divisiones: equipos, horarios, días libres e inicio/fin de temporada | — | — | — | — | — | — | Carga (no crea divisiones) | Carga |  |
 | Divisiones: presente por QR sí / no | — | — | — | — | — | — | — | Carga |  |
 | Usuarios: autorizar staff, manager, AT, médico, PF y Capitanía | — | — | — | — | — | — | — | Carga |  |
 | Invitaciones de jugadores (habilitar desde la ficha) | — | — | — | — | — | — | — | Carga |  |
@@ -121,7 +120,8 @@ En el menú la sección se llama **Nutrición** (ya no hay "Composición corpora
 
 ## Notas para revisar
 
-- **Jugador:** presentismo, sus lesiones, sus tests y el gimnasio (ver rutinas y avisar sesiones) — excepción autorizada 12/2026. Las reglas le permiten leer su propio peso y altura, pero no hay pantalla: mostrárselo requiere una nueva autorización de los admins.
+- **Jugador:** presentismo, sus lesiones, sus tests, el gimnasio, Mis datos y nutrición — excepción autorizada 12/2026. Carga su peso y su estatura en casa (Mi nutrición).
+- **Peso y altura → Nutrición (12/2026):** se quitó la pantalla "Peso y altura" y el KPI `medicionesMes`. Peso y estatura se cargan en los controles de Nutrición (nutricionista y admin; el jugador, en casa). Staff, PF, médico y Capitanía dejan de cargar y siguen viendo.
 - **Staff:** ve contacto y obra social de su división, y las notas médicas de las lesiones de su división. ¿Es lo que queremos?
 - **PF:** no ve lesiones, contacto ni historial. Ve la disponibilidad (lista, Inicio y ficha) desde el resumen `disponibilidad/{división}`: solo el estado de cada jugador con lesión abierta, sin zona, tipo ni comentario. Lo actualizan quienes cargan, editan o borran lesiones (y el jugador al avisar o borrar su aviso), y se corrige solo cuando alguien que gestiona lesiones abre la disponibilidad (decisión 12/2026).
 - **Médico:** no ve asistencia, partidos, tests ni gimnasio.

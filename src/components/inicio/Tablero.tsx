@@ -11,7 +11,6 @@ import { PanelPartidos } from "@/components/partidos/PanelPartidos";
 import { PanelEntrenamientos } from "@/components/entrenamientos/PanelEntrenamientos";
 import { PanelTests } from "@/components/tests/PanelTests";
 import { PanelGimnasio } from "@/components/gimnasio/PanelGimnasio";
-import { PanelMediciones } from "@/components/mediciones/PanelMediciones";
 import { veEntrenamientos } from "@/lib/entrenamientos";
 import { nombreDivision, nombreVista, VISTAS } from "@/lib/estructura";
 import { diaISO, nombreDia } from "@/lib/horarios";
@@ -405,10 +404,6 @@ export function Tablero({ perfil, divisiones }: { perfil: Perfil; divisiones: st
               {/* Gimnasio */}
               <h2 className="etiqueta mt-8 text-tenue">Gimnasio</h2>
               <PanelGimnasio divisiones={divisiones} />
-
-              {/* Peso y altura (perfil mensual) */}
-              <h2 className="etiqueta mt-8 text-tenue">Peso y altura</h2>
-              <PanelMediciones divisiones={divisiones} />
             </>
           )}
 

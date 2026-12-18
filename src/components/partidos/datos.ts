@@ -7,19 +7,26 @@ import { getDb } from "@/lib/firebase/client";
 import { bonus, marcador, planillaFinal, type Evento, type Reloj } from "@/lib/partidoVivo";
 import type { DatosPartido, Partido, Planilla } from "@/lib/partidos";
 
-// Partidos de la temporada de una o varias divisiones (el staff solo puede leer las suyas)
-export async function leerPartidos(divisiones: string[]): Promise<Partido[]> {
+// Partidos de una temporada (por defecto, la actual) de una o varias divisiones (el staff solo puede leer las suyas)
+export async function leerPartidos(divisiones: string[], temporada: number = TEMPORADA_ACTUAL): Promise<Partido[]> {
   if (!divisiones.length) return [];
   const lotes: string[][] = [];
   for (let i = 0; i < divisiones.length; i += 10) lotes.push(divisiones.slice(i, i + 10));
   const snaps = await Promise.all(
     lotes.map((ds) =>
       getDocs(
-        query(collection(getDb(), "partidos"), where("divisionId", "in", ds), where("temporada", "==", String(TEMPORADA_ACTUAL))),
+        query(collection(getDb(), "partidos"), where("divisionId", "in", ds), where("temporada", "==", String(temporada))),
       ),
     ),
   );
   return snaps.flatMap((s) => s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Partido, "id">) })));
+}
+
+// Partidos de la temporada actual y de la siguiente: para mostrar los próximos sin importar el año
+// (ej.: en diciembre ya se ve el fixture del año que viene). Los jugados se siguen viendo por temporada.
+export async function leerPartidosVigentes(divisiones: string[]): Promise<Partido[]> {
+  const [actual, siguiente] = await Promise.all([leerPartidos(divisiones), leerPartidos(divisiones, TEMPORADA_ACTUAL + 1)]);
+  return [...actual, ...siguiente];
 }
 
 // Saca los ceros de cada línea (la planilla queda más chica)

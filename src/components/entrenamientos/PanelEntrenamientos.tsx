@@ -83,7 +83,7 @@ export function PanelEntrenamientos({ divisiones }: { divisiones: string[] }) {
               d,
               kpisEntrenamiento(
                 resumenes[i],
-                sesionesDelMes(d, docs[d]?.horarios ?? [], docs[d]?.diasLibres, mes, hoy).map((s) => s.id),
+                sesionesDelMes(d, docs[d]?.horarios ?? [], docs[d]?.diasLibres, mes, hoy, docs[d]?.temporadas).map((s) => s.id),
               ),
             ]),
           ),

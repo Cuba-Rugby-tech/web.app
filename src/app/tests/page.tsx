@@ -14,7 +14,7 @@ import {
   leerEstandares,
   leerJornadas,
   leerTestsDivision,
-  type Estandares,
+  type EstandaresDivision,
   type Jornada,
   type ResultadosJugador,
 } from "@/components/tests/datos";
@@ -31,6 +31,8 @@ import {
   cumpleEstandar,
   enGrupoPuesto,
   formatoValor,
+  esGrupoLinea,
+  estandarDe,
   GRUPOS_PUESTO,
   leerValor,
   mejora,
@@ -48,7 +50,7 @@ interface Datos {
   jugadores: Jugador[];
   resultados: Record<string, ResultadosJugador>;
   jornadas: Jornada[];
-  estandares: Estandares;
+  estandares: EstandaresDivision;
 }
 
 const fechaCorta = (f: string) => f.split("-").reverse().join("/");
@@ -153,10 +155,17 @@ export default function TestsPage() {
         }),
     [jugadores, datos, test],
   );
-  const estandar = datos?.estandares[test.id];
+  // Estándar: el de la división o, con un puesto elegido (por línea), el de ese puesto
+  const grupoEst = puesto && esGrupoLinea(puesto) ? puesto : null;
+  const estDivision = datos?.estandares.valores[test.id];
+  const estGrupo = grupoEst ? datos?.estandares.porPuesto[test.id]?.[grupoEst] : undefined;
+  const estandar = grupoEst ? estGrupo : estDivision;
+  const nombreGrupo = GRUPOS_PUESTO.find((g) => g.id === grupoEst)?.nombre;
+  const estandarJ = (j: Jugador) => estandarDe(test.id, datos?.estandares.valores, datos?.estandares.porPuesto, j.puestoNumero ?? null);
   const conTest = filas.filter((f) => f.r && alDia(f.r.ultimo.fecha, hoy));
   const promedio = conTest.length ? conTest.reduce((s, f) => s + f.r!.ultimo.valor, 0) / conTest.length : null;
-  const debajo = conTest.filter((f) => cumpleEstandar(test, f.r!.ultimo.valor, estandar) === false).length;
+  const conEstandar = filas.some((f) => estandarJ(f.j) !== null);
+  const debajo = conTest.filter((f) => cumpleEstandar(test, f.r!.ultimo.valor, estandarJ(f.j)) === false).length;
   const jornadas = (datos?.jornadas ?? []).filter((j) => j.testId === test.id).sort((a, b) => b.fecha.localeCompare(a.fecha));
 
   return (
@@ -243,16 +252,19 @@ export default function TestsPage() {
                     <p className="text-xs text-suave">De los tests al día</p>
                   </div>
                   <div className="rounded-2xl border border-borde bg-superficie p-4">
-                    <p className="etiqueta text-tenue">Estándar</p>
+                    <p className="etiqueta text-tenue">Estándar{nombreGrupo ? ` · ${nombreGrupo}` : ""}</p>
                     <p className="titulo mt-1 text-3xl text-texto">{estandar === undefined ? "—" : conUnidad(test, estandar)}</p>
+                    {grupoEst && estandar === undefined && (
+                      <p className="text-xs text-suave">Usa el de la división{estDivision !== undefined ? `: ${conUnidad(test, estDivision)}` : ""}</p>
+                    )}
                     <div className="text-xs text-suave">
                       {carga ? (
                         <EditorEstandar
-                          key={`${div}-${test.id}-${estandar}`}
+                          key={`${div}-${test.id}-${grupoEst}-${estandar}`}
                           valor={estandar}
                           test={test}
                           onGuardar={async (v) => {
-                            await guardarEstandar(div, test.id, v, uid);
+                            await guardarEstandar(div, test.id, v, uid, grupoEst ?? undefined);
                             cargar();
                           }}
                         />
@@ -260,10 +272,11 @@ export default function TestsPage() {
                         "Lo define el preparador físico"
                       )}
                     </div>
+                    {!grupoEst && <p className="mt-1 text-xs text-tenue">Por puesto: elegí un puesto (Pilares, Hooker…).</p>}
                   </div>
                   <div className="rounded-2xl border border-borde bg-superficie p-4">
                     <p className="etiqueta text-tenue">Debajo del estándar</p>
-                    <p className={`titulo mt-1 text-3xl ${debajo ? "text-amber-300" : "text-texto"}`}>{estandar === undefined ? "—" : debajo}</p>
+                    <p className={`titulo mt-1 text-3xl ${debajo ? "text-amber-300" : "text-texto"}`}>{conEstandar ? debajo : "—"}</p>
                     <p className="text-xs text-suave">{test.mejor === "menos" ? "Menor es mejor" : "Mayor es mejor"}</p>
                   </div>
                 </div>
@@ -290,7 +303,7 @@ export default function TestsPage() {
                       )}
                       {filas.map(({ j, r }) => {
                         const m = r ? mejora(test, r) : null;
-                        const cumple = r ? cumpleEstandar(test, r.ultimo.valor, estandar) : null;
+                        const cumple = r ? cumpleEstandar(test, r.ultimo.valor, estandarJ(j)) : null;
                         const viejo = r && !alDia(r.ultimo.fecha, hoy);
                         return (
                           <tr key={j.id} className="border-t border-borde">
