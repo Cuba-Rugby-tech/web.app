@@ -695,8 +695,9 @@ service cloud.firestore {
     match /testsEstandares/{divisionId} {
       allow read: if veTests(divisionId) || esJugadorDe(divisionId);
       allow write: if cargaTests()
-        && request.resource.data.keys().hasOnly(['valores', 'actualizada', 'actualizadaPor'])
-        && request.resource.data.valores is map;
+        && request.resource.data.keys().hasOnly(['valores', 'porPuesto', 'actualizada', 'actualizadaPor'])
+        && request.resource.data.get('valores', {}) is map
+        && request.resource.data.get('porPuesto', {}) is map;
     }
 
     // ---------- Gimnasio ----------

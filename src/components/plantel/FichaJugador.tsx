@@ -252,7 +252,7 @@ export function FichaJugador({
         {perfil && !esAT && (
           <section className="mt-6">
             <h3 className="border-b border-borde pb-1 text-sm font-semibold text-acento">Tests físicos</h3>
-            <TestsDelJugador jugadorId={jugador.id} divisionId={jugador.divisionActual} />
+            <TestsDelJugador jugadorId={jugador.id} divisionId={jugador.divisionActual} puestoNumero={jugador.puestoNumero ?? null} />
           </section>
         )}
 

@@ -15,11 +15,15 @@ export default function MisTestsPage() {
   const perfil = sesion.estado === "conSesion" && sesion.perfil !== "cargando" ? sesion.perfil : null;
   const jugadorId = perfil?.rol === "jugador" ? perfil.jugadorId : undefined;
   const [divisionId, setDivisionId] = useState<string | null>(null);
+  const [puestoNumero, setPuestoNumero] = useState<number | null>(null);
 
   useEffect(() => {
     if (!jugadorId) return;
     getDoc(doc(getDb(), "jugadores", jugadorId))
-      .then((j) => setDivisionId(String(j.data()?.divisionActual ?? "")))
+      .then((j) => {
+        setPuestoNumero(typeof j.data()?.puestoNumero === "number" ? j.data()!.puestoNumero : null);
+        setDivisionId(String(j.data()?.divisionActual ?? ""));
+      })
       .catch(() => setDivisionId(""));
   }, [jugadorId]);
 
@@ -38,8 +42,8 @@ export default function MisTestsPage() {
           <p className="mt-6 text-tenue">Cargando…</p>
         ) : (
           <section className="mt-6 rounded-2xl border border-borde bg-superficie p-5">
-            <p className="text-sm text-suave">Tu último resultado en cada test, cómo cambió y el estándar de tu división.</p>
-            <TestsDelJugador jugadorId={jugadorId} divisionId={divisionId} />
+            <p className="text-sm text-suave">Tu último resultado en cada test, cómo cambió y el estándar de tu puesto (o, si no hay, el de tu división).</p>
+            <TestsDelJugador jugadorId={jugadorId} divisionId={divisionId} puestoNumero={puestoNumero} />
           </section>
         )}
       </main>

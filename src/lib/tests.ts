@@ -109,7 +109,7 @@ export interface FilaTestInicio {
   divisionId: string; // división actual del jugador
   ultimo: { fecha: string; valor: number } | null;
   alDia: boolean; // último test dentro de los últimos MESES_AL_DIA meses
-  estandar: number | null; // de su división
+  estandar: number | null; // el de su puesto o, si no hay, el de su división
   debajo: boolean; // al día y no cumple el estándar
 }
 
@@ -123,16 +123,17 @@ export interface ResumenTestInicio {
 
 export function resumenTestInicio(
   test: TestFisico,
-  jugadores: { id: string; divisionId: string }[],
+  jugadores: { id: string; divisionId: string; puestoNumero?: number | null }[],
   resultados: Record<string, Partial<Record<TestId, PorFecha>> | undefined>,
   estandares: Record<string, Partial<Record<TestId, number>> | undefined>,
   hoy: string,
+  porPuesto: Record<string, EstandaresPuesto | undefined> = {},
 ): ResumenTestInicio {
   const filas = jugadores.map((j): FilaTestInicio => {
     const r = resumenTest(test, resultados[j.id]?.[test.id]);
     const ultimo = r?.ultimo ?? null;
     const alDiaJ = !!ultimo && alDia(ultimo.fecha, hoy);
-    const estandar = estandares[j.divisionId]?.[test.id] ?? null;
+    const estandar = estandarDe(test.id, estandares[j.divisionId], porPuesto[j.divisionId], j.puestoNumero ?? null);
     return { jugadorId: j.id, divisionId: j.divisionId, ultimo, alDia: alDiaJ, estandar, debajo: alDiaJ && cumpleEstandar(test, ultimo!.valor, estandar) === false };
   });
   const alDiaXs = filas.filter((f) => f.alDia);
@@ -168,4 +169,29 @@ export function enGrupoPuesto(j: { puestoNumero: number | null; puestoNombre: st
   if (!grupo) return true;
   if (j.puestoNumero !== null) return GRUPOS_PUESTO.find((g) => g.id === grupo)!.numeros.includes(j.puestoNumero);
   return /primera l[ií]nea/i.test(j.puestoNombre ?? "") && ["forwards", "pilares", "hooker"].includes(grupo);
+}
+
+// ---------- Estándar por puesto ----------
+// El PF puede cargar un estándar por grupo de línea (no Forwards / Backs, que se superponen).
+// Cada jugador se compara con el de su puesto; si no hay (o no tiene número de puesto), con el de la división.
+
+export const GRUPOS_LINEA = GRUPOS_PUESTO.filter((g) => g.id !== "forwards" && g.id !== "backs");
+export const esGrupoLinea = (g: GrupoPuesto | ""): boolean => GRUPOS_LINEA.some((x) => x.id === g);
+
+export type EstandaresPuesto = Partial<Record<TestId, Partial<Record<GrupoPuesto, number>>>>;
+
+export function grupoLinea(puestoNumero: number | null): GrupoPuesto | null {
+  if (puestoNumero === null) return null;
+  return GRUPOS_LINEA.find((g) => g.numeros.includes(puestoNumero))?.id ?? null;
+}
+
+export function estandarDe(
+  testId: TestId,
+  valores: Partial<Record<TestId, number>> | undefined,
+  porPuesto: EstandaresPuesto | undefined,
+  puestoNumero: number | null,
+): number | null {
+  const g = grupoLinea(puestoNumero);
+  const p = g ? porPuesto?.[testId]?.[g] : undefined;
+  return typeof p === "number" ? p : (valores?.[testId] ?? null);
 }

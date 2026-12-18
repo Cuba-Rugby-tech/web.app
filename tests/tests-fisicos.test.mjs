@@ -91,3 +91,27 @@ describe("filtro por puesto", async () => {
     for (const g of ["forwards", "backs", "pilares", "back3"]) assert.equal(enGrupoPuesto(j(null), g), false);
   });
 });
+
+describe("estándar por puesto", async () => {
+  const { estandarDe, grupoLinea, resumenTestInicio: resumen } = await import("../src/lib/tests.ts");
+  const valores = { bronco: 300 };
+  const porPuesto = { bronco: { pilares: 330, medio: 280 } };
+  test("grupo de línea por número; sin número, ninguno", () => {
+    assert.equal(grupoLinea(3), "pilares");
+    assert.equal(grupoLinea(15), "back3");
+    assert.equal(grupoLinea(null), null);
+  });
+  test("usa el del puesto y, si no hay, el de la división", () => {
+    assert.equal(estandarDe("bronco", valores, porPuesto, 1), 330);
+    assert.equal(estandarDe("bronco", valores, porPuesto, 9), 280);
+    assert.equal(estandarDe("bronco", valores, porPuesto, 4), 300); // 2ª línea sin estándar
+    assert.equal(estandarDe("bronco", valores, porPuesto, null), 300); // sin puesto
+    assert.equal(estandarDe("yoyo", valores, porPuesto, 1), null);
+  });
+  test("el resumen del Inicio compara a cada uno con su puesto", () => {
+    const js = [{ id: "p", divisionId: "plantel", puestoNumero: 1 }, { id: "m", divisionId: "plantel", puestoNumero: 9 }];
+    const res = { p: { bronco: { "2026-12-01": 320 } }, m: { bronco: { "2026-12-01": 290 } } };
+    const r = resumen(bronco, js, res, { plantel: valores }, "2026-12-03", { plantel: porPuesto });
+    assert.deepEqual(r.filas.map((f) => [f.jugadorId, f.estandar, f.debajo]), [["p", 330, false], ["m", 280, true]]);
+  });
+});

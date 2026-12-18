@@ -808,6 +808,11 @@ describe("tests físicos", () => {
     await assertFails(getDoc(doc(db(STAFF), "testsEstandares", "m19")));
     await assertSucceeds(getDoc(doc(db(MED), "testsEstandares", "m19")));
     await assertFails(getDoc(doc(db(AT), "testsEstandares", "plantel")));
+    // Estándar por puesto: lo carga el PF; el staff no; campo desconocido no
+    await assertSucceeds(setDoc(doc(db(PF), "testsEstandares", "plantel"), { porPuesto: { bronco: { pilares: 330 } } }, { merge: true }));
+    await assertFails(setDoc(doc(db(STAFF), "testsEstandares", "plantel"), { porPuesto: { bronco: { pilares: 330 } } }, { merge: true }));
+    await assertFails(setDoc(doc(db(PF), "testsEstandares", "plantel"), { porPuesto: "x" }, { merge: true }));
+    await assertFails(setDoc(doc(db(PF), "testsEstandares", "plantel"), { otro: 1 }, { merge: true }));
   });
 
   test("admin autoriza a un preparador físico, que crea su perfil", async () => {

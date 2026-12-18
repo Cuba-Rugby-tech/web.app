@@ -57,7 +57,7 @@ Plantel y M22 se muestran juntas como "Plantel" en filtros y tableros; los permi
 | Asistencia (% por jugador, división y mes) | Propio | Su div. | Su div. | Su div. | — | — | Ve | Ve |  |
 | Tests físicos: cargar jornadas | — | — | — | — | — | Carga | Carga | Carga |  |
 | Tests físicos: resultados y evolución | Propio (solo lectura) | Su div.: ve | Su div.: ve | — | Ve | Ve | Ve | Ve |  |
-| Tests físicos: estándares por división | Propio: los de su división | Su div.: ve | Su div.: ve | — | Ve | Carga | Carga | Carga |  |
+| Tests físicos: estándares por división y por puesto | Propio: los de su división | Su div.: ve | Su div.: ve | — | Ve | Carga | Carga | Carga |  |
 | Gimnasio: ejercicios y rutinas | Propio: ve las rutinas de su división (con sus kg) | Su div.: ve | Su div.: ve | — | Ve | Carga | Carga | Carga |  |
 | Gimnasio: sesiones (series × reps × kg, RPE, duración) | Propio: avisa "la hice" (fecha, RPE, minutos); cuenta directo | Su div.: ve | Su div.: ve | — | Ve | Carga | Carga | Carga |  |
 | Gimnasio: rutinas individuales (asignar desde la ficha) | Propio: ve las suyas vigentes y avisa "la hice" | Su div.: ve | Su div.: ve | Su div.: carga | Carga | Carga | Carga | Carga |  |
