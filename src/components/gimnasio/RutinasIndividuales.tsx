@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { borrarIndividual, guardarIndividual, leerEjercicios, leerIndividuales } from "@/components/gimnasio/datos";
+import { borrarIndividual, crearEjercicio, guardarIndividual, leerEjercicios, leerIndividuales } from "@/components/gimnasio/datos";
 import { FormRutina } from "@/components/gimnasio/FormRutina";
 import { useConfirmar } from "@/components/ui/Confirmacion";
-import { cargaGimnasio, catalogo, textoLinea, vigente, type Ejercicio, type RutinaIndividual } from "@/lib/gimnasio";
+import { cargaGimnasio, catalogo, idEjercicio, textoLinea, vigente, type Ejercicio, type RutinaIndividual } from "@/lib/gimnasio";
 import { DIAS } from "@/lib/horarios";
 import { fechaLocal } from "@/lib/presentismo";
 import { porDivision, type Jugador, type Perfil } from "@/lib/types";
@@ -56,6 +56,15 @@ export function RutinasIndividuales({ perfil, uid, jugador }: { perfil: Perfil; 
         rutina={abierta === "nueva" ? null : abierta}
         individual={{ hasta: abierta === "nueva" ? null : abierta.hasta }}
         ejercicios={ejercicios}
+        onCrearEjercicio={
+          cargaGimnasio(perfil)
+            ? async (nombre, grupo) => {
+                await crearEjercicio(nombre, grupo, null, uid);
+                setEjercicios(catalogo(await leerEjercicios()));
+                return idEjercicio(nombre);
+              }
+            : undefined
+        }
         onCancelar={() => setAbierta(null)}
         onGuardar={async (d, hasta) => {
           await guardarIndividual(abierta === "nueva" ? null : abierta.id, jugador, { ...d, grupo: "todos" }, hasta, uid);

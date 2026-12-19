@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 
+import { BuscadorEjercicio } from "@/components/gimnasio/BuscadorEjercicio";
 import { Opcion } from "@/components/lesiones/FormLesion";
 import {
   BLOQUES_SUGERIDOS,
   estructura,
-  GRUPOS,
   GRUPOS_RUTINA,
   lunesDe,
   MAX_BLOQUE,
@@ -16,6 +16,7 @@ import {
   validarPlan,
   validarRutina,
   type Ejercicio,
+  type Grupo,
   type GrupoRutina,
   type LineaRutina,
   type Rutina,
@@ -118,6 +119,7 @@ export function FormRutina({
   onGuardar,
   onCancelar,
   onBorrar,
+  onCrearEjercicio,
   individual,
 }: {
   rutina: Rutina | null;
@@ -130,6 +132,8 @@ export function FormRutina({
   ) => Promise<void>;
   onCancelar: () => void;
   onBorrar?: () => Promise<void>;
+  // Crear un ejercicio desde el buscador (PF, Capitanía y admin); devuelve el id
+  onCrearEjercicio?: (nombre: string, grupo: Grupo) => Promise<string>;
 }) {
   const [nombre, setNombre] = useState(rutina?.nombre ?? "");
   const [grupo, setGrupo] = useState<GrupoRutina>(rutina?.grupo ?? "todos");
@@ -327,26 +331,14 @@ export function FormRutina({
               <span className="w-6 text-center text-xs font-semibold text-acento">
                 {etiquetas[i]}
               </span>
-              <select
-                aria-label={`Ejercicio ${i + 1}`}
-                value={f.ejercicioId}
-                onChange={(e) => cambiar(i, { ejercicioId: e.target.value })}
-                className={`min-w-0 flex-1 ${campo}`}
-              >
-                <option value="">Elegir…</option>
-                {GRUPOS.map((g) => {
-                  const es = ejercicios.filter((e) => e.grupo === g.id);
-                  return es.length ? (
-                    <optgroup key={g.id} label={g.texto}>
-                      {es.map((e) => (
-                        <option key={e.id} value={e.id}>
-                          {e.nombre}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ) : null;
-                })}
-              </select>
+              <BuscadorEjercicio
+                etiqueta={`Ejercicio ${i + 1}`}
+                ejercicios={ejercicios}
+                valor={f.ejercicioId}
+                onElegir={(id) => cambiar(i, { ejercicioId: id })}
+                onCrear={onCrearEjercicio}
+                className={campo}
+              />
               <button
                 type="button"
                 disabled={i === 0}
