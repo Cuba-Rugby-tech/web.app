@@ -121,3 +121,33 @@ describe("videoteca: permisos", () => {
     assert.ok(editaEjercicio({ rol: "coordinacion" }, "u1", { creadoPor: "u2" }));
   });
 });
+
+import { agendaAT, mesesAgenda, sinPlan } from "../src/lib/inicioAT.ts";
+
+describe("agenda del AT", () => {
+  // 2026-12-14 es lunes: martes 15 y jueves 17
+  const div = (id, planificadas = []) => ({ id, horarios: [{ dia: 2, hora: "19:00", lugar: "Núñez" }, { dia: 4, hora: "19:00", lugar: "Núñez" }], planificadas: new Set(planificadas) });
+  const partido = (x) => ({ divisionId: "m19", fecha: "2026-12-19", hora: "15:30", rival: "CASI", condicion: "local", estado: "programado", lugar: null, ...x });
+
+  test("entrenamientos con estado del plan, partidos y citas, ordenados", () => {
+    const a = agendaAT({
+      hoy: "2026-12-14", dias: 7,
+      divisiones: [div("m19", ["m19_2026-12-15_19-00"])],
+      partidos: [partido(), partido({ fecha: "2026-12-30" }), partido({ fecha: "2026-12-18", estado: "suspendido" })],
+      citas: [{ divisionId: "m19", fecha: "2026-12-16", hora: "18:00", lugar: "Club", jugadorNombre: "Uno, Jug" }, { divisionId: "m19", fecha: "2026-12-10", hora: "18:00", lugar: "Club", jugadorNombre: null }],
+    });
+    assert.deepEqual(a.map((x) => `${x.fecha} ${x.tipo}`), ["2026-12-15 entrenamiento", "2026-12-16 cita", "2026-12-17 entrenamiento", "2026-12-19 partido"]);
+    assert.equal(a[0].planificado, true);
+    assert.equal(a[0].planId, "m19_2026-12-15_19-00");
+    assert.equal(a[2].planificado, false);
+    assert.equal(a[1].texto, "Video · Uno, Jug");
+    assert.equal(sinPlan(a), 1);
+  });
+
+  test("días libres y meses que cubre", () => {
+    const a = agendaAT({ hoy: "2026-12-14", dias: 7, divisiones: [{ ...div("m19"), libres: { "2026-12-17": "" } }], partidos: [], citas: [] });
+    assert.deepEqual(a.map((x) => x.fecha), ["2026-12-15"]);
+    assert.deepEqual(mesesAgenda("2026-12-25"), ["2026-12", "2027-01"]);
+    assert.deepEqual(mesesAgenda("2026-12-01"), ["2026-12"]);
+  });
+});
