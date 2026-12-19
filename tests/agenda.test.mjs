@@ -50,6 +50,11 @@ describe("agenda del jugador: gimnasio", () => {
     assert.equal(a[0].texto, "Gimnasio · Fuerza");
     assert.equal(a[0].hora, "");
   });
+  test("lleva a la rutina en Mi gimnasio", () => {
+    const a = proximasActividades({ ...base, rutinas: [{ id: "r1", nombre: "Fuerza", dias: [1] }, { nombre: "Sin id", dias: [1] }] });
+    assert.equal(a[0].href, "/gimnasio/mio/?rutina=r1");
+    assert.equal(a[1].href, undefined);
+  });
   test("la individual no sale después de vencer", () => {
     const a = proximasActividades({ ...base, rutinas: [{ nombre: "Rehab", dias: [1], hasta: "2026-12-25" }] });
     assert.deepEqual(a.map((x) => x.fecha), ["2026-12-21"]);
