@@ -1,6 +1,6 @@
 "use client";
 
-import { addDoc, collection, deleteDoc, doc, getDocs, query, serverTimestamp, updateDoc, where, type QueryConstraint } from "firebase/firestore";
+import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where, type QueryConstraint } from "firebase/firestore";
 
 import { type Cita, type DatosCita, type TipoCita } from "@/lib/citas";
 import { getDb } from "@/lib/firebase/client";
@@ -28,10 +28,38 @@ export async function leerCitasDelJugador(jugadorId: string, divisionId: string,
   return lotes.flat();
 }
 
-export async function guardarCita(id: string | null, c: DatosCita, uid: string) {
-  const datos = { ...c, lugar: c.lugar.trim(), nota: c.nota.trim() };
-  if (id) await updateDoc(doc(getDb(), "citas", id), { ...datos, actualizada: serverTimestamp() });
-  else await addDoc(collection(getDb(), "citas"), { ...datos, creadaPor: uid, creada: serverTimestamp() });
+// Quien la crea queda guardado (uid y nombre). Al pasarla a toda la división, se borra la devolución.
+export async function guardarCita(id: string | null, c: DatosCita, uid: string, nombre: string) {
+  const { creadaPorNombre: _n, devolucion: _d, ...resto } = c;
+  void _n;
+  void _d;
+  const datos = { ...resto, lugar: c.lugar.trim(), nota: c.nota.trim() };
+  if (id)
+    await updateDoc(doc(getDb(), "citas", id), { ...datos, ...(c.jugadorId == null ? { devolucion: null } : {}), actualizada: serverTimestamp() });
+  else await addDoc(collection(getDb(), "citas"), { ...datos, creadaPor: uid, creadaPorNombre: nombre.trim().slice(0, 80) || null, creada: serverTimestamp() });
 }
 
-export const borrarCita = (id: string) => deleteDoc(doc(getDb(), "citas", id));
+// Devolución del profesional (vacía = se borra). No se avisa al jugador.
+export const guardarDevolucion = (id: string, texto: string) =>
+  updateDoc(doc(getDb(), "citas", id), { devolucion: texto.trim() || null, actualizada: serverTimestamp() });
+
+// Borra primero el comentario privado (las reglas lo miran por el tipo de la cita) y después la cita
+export async function borrarCita(id: string) {
+  await deleteDoc(notaRef(id)).catch(() => {});
+  await deleteDoc(doc(getDb(), "citas", id));
+}
+
+// Comentario privado del profesional: solo el rol de ese tipo y el admin (el jugador no lo lee)
+const notaRef = (id: string) => doc(getDb(), "citas", id, "privado", "nota");
+
+export async function leerNotaPrivada(id: string): Promise<string> {
+  const s = await getDoc(notaRef(id));
+  return s.exists() ? String(s.data().texto ?? "") : "";
+}
+
+// Vacío = se borra
+export async function guardarNotaPrivada(id: string, texto: string) {
+  const t = texto.trim();
+  if (t) await setDoc(notaRef(id), { texto: t, actualizado: serverTimestamp() });
+  else await deleteDoc(notaRef(id));
+}

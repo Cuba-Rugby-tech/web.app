@@ -5,12 +5,13 @@ import { collection, doc, getDoc, getDocs, query, where } from "firebase/firesto
 import { useEffect, useState } from "react";
 
 import { leerCitasDelJugador } from "@/components/citas/datos";
+import { DetalleCita } from "@/components/citas/DetalleCita";
 import { leerIndividuales, leerMisAvisos, leerObjetivos, leerRutinas } from "@/components/gimnasio/datos";
 import { leerHidratacion } from "@/components/nutricion/datos";
 import { useVisibilidadJugador } from "@/components/navegacion/useVisibilidadJugador";
 import { leerTestsJugador } from "@/components/tests/datos";
 import { TituloConEscudos } from "@/components/partidos/EscudoRival";
-import { proximasActividades, proximosPartidos, type Actividad, type PartidoAgenda } from "@/lib/agenda";
+import { proximasActividades, proximosPartidos, type Actividad, type CitaAgenda, type PartidoAgenda } from "@/lib/agenda";
 import { deFecha, type DiasLibres, type TemporadasDivision } from "@/lib/calendario";
 import { getDb } from "@/lib/firebase/client";
 import { tipoPuesto } from "@/lib/equipos";
@@ -39,6 +40,9 @@ const corto = (f: string) => {
 
 function nombreDia(f: string, hoy: string) {
   if (f === hoy) return "Hoy";
+  const a = deFecha(hoy);
+  a.setDate(a.getDate() - 1);
+  if (f === fechaLocal(a)) return "Ayer";
   const m = deFecha(hoy);
   m.setDate(m.getDate() + 1);
   return f === fechaLocal(m) ? "Mañana" : corto(f);
@@ -124,6 +128,7 @@ export function InicioJugador({ perfil }: { perfil: Perfil }) {
   const [datos, setDatos] = useState<Datos>({ agenda: null, partidos: null, nombre: null, gimnasio: null, ultimoTest: undefined, aguaHoyMl: null });
   // Módulos de su división (admin y Capitanía los apagan): se muestran recién cuando se sabe
   const vis = useVisibilidadJugador(perfil);
+  const [cita, setCita] = useState<CitaAgenda | null>(null); // detalle abierto
 
   useEffect(() => {
     if (!jugadorId) return;
@@ -145,6 +150,7 @@ export function InicioJugador({ perfil }: { perfil: Perfil }) {
 
   return (
     <div className="max-w-xl">
+      {cita && <DetalleCita cita={cita} onCerrar={() => setCita(null)} />}
       <h1 className="titulo text-4xl text-texto">Inicio</h1>
       <p className="etiqueta mt-1 text-acento">Hola, {(datos.nombre ?? perfil.nombre).split(" ")[0]}</p>
       {vis?.presente && (
@@ -171,12 +177,22 @@ export function InicioJugador({ perfil }: { perfil: Perfil }) {
                       <li key={i} className="flex items-baseline gap-3 text-sm">
                         {a.hora && <span className="w-12 shrink-0 tabular-nums text-suave">{a.hora}</span>}
                         <span className="min-w-0">
-                          <span className={a.tipo === "entrenamiento" ? "text-texto" : "font-semibold text-texto"}>
-                            {a.tipo === "partido" ? "🏉 " : a.icono ? `${a.icono} ` : ""}
-                            {a.texto}
-                          </span>
+                          {a.cita ? (
+                            <button onClick={() => setCita(a.cita!)} className="text-left font-semibold text-acento hover:underline">
+                              {a.icono ? `${a.icono} ` : ""}
+                              {a.texto} ›
+                              {a.cita.devolucion && (
+                                <span className="etiqueta ml-2 rounded-md bg-acento/15 px-1.5 py-0.5 text-xs text-acento">Devolución</span>
+                              )}
+                            </button>
+                          ) : (
+                            <span className={a.tipo === "entrenamiento" ? "text-texto" : "font-semibold text-texto"}>
+                              {a.tipo === "partido" ? "🏉 " : a.icono ? `${a.icono} ` : ""}
+                              {a.texto}
+                            </span>
+                          )}
                           {a.lugar && <span className="text-tenue"> · {a.lugar}</span>}
-                          {a.nota && <span className="block text-xs text-suave">{a.nota}</span>}
+                          {a.nota && <span className="block truncate text-xs text-suave">{a.nota}</span>}
                         </span>
                       </li>
                     ))}
