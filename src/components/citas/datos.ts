@@ -10,18 +10,29 @@ const aCita = (d: { id: string; data: () => unknown }) => ({ id: d.id, ...(d.dat
 const leer = async (...filtros: QueryConstraint[]) =>
   (await getDocs(query(collection(getDb(), "citas"), ...filtros))).docs.map(aCita);
 
-// Las que gestiona un perfil: una consulta por tipo (las reglas exigen el filtro); el admin, todas
-export async function leerCitasDeTipos(tipos: TipoCita[], todas: boolean): Promise<Cita[]> {
+// Las que gestiona un perfil: una consulta por tipo (las reglas exigen el filtro); el admin, todas.
+// Con `divisiones` (el AT), además una por división.
+export async function leerCitasDeTipos(tipos: TipoCita[], todas: boolean, divisiones?: string[]): Promise<Cita[]> {
   if (todas) return leer();
-  return (await Promise.all(tipos.map((t) => leer(where("tipo", "==", t))))).flat();
+  const filtros = tipos.flatMap((t) =>
+    divisiones ? divisiones.map((d) => [where("tipo", "==", t), where("divisionId", "==", d)]) : [[where("tipo", "==", t)]],
+  );
+  return (await Promise.all(filtros.map((f) => leer(...f)))).flat();
 }
 
 // Del jugador: las suyas + las de toda su división. Sin `tipos` (el propio jugador), todas las que puede ver.
-export async function leerCitasDelJugador(jugadorId: string, divisionId: string, tipos?: TipoCita[], todas = false): Promise<Cita[]> {
+// `porDivision` (el AT): las individuales también se filtran por la división (lo exigen las reglas).
+export async function leerCitasDelJugador(
+  jugadorId: string,
+  divisionId: string,
+  tipos?: TipoCita[],
+  todas = false,
+  porDivision = false,
+): Promise<Cita[]> {
   const porTipo = todas || !tipos ? [[]] : tipos.map((t) => [where("tipo", "==", t)]);
   const lotes = await Promise.all(
     porTipo.flatMap((f) => [
-      leer(where("jugadorId", "==", jugadorId), ...f),
+      leer(where("jugadorId", "==", jugadorId), ...(porDivision ? [where("divisionId", "==", divisionId)] : []), ...f),
       divisionId ? leer(where("divisionId", "==", divisionId), where("jugadorId", "==", null), ...f) : Promise.resolve([]),
     ]),
   );
