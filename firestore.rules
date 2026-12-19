@@ -667,7 +667,7 @@ service cloud.firestore {
 
     // Tests y gimnasio: los carga el PF (con Capitanía y admin); los consultan el médico / kine y el staff de la división
     function veTests(divisionId) {
-      return cargaTests() || esMedico() || esStaffDe(divisionId);
+      return cargaTests() || esMedico() || esStaffDe(divisionId) || esATDe(divisionId);
     }
 
     // Catálogo (igual que TESTS en src/lib/tests.ts)
@@ -845,7 +845,7 @@ service cloud.firestore {
 
     // Objetivo de sesiones por semana de cada división (lo define el PF; por defecto 2)
     match /gimnasioConfig/{divisionId} {
-      allow read: if veGimnasio() || esJugadorDe(divisionId);
+      allow read: if veGimnasio() || esJugadorDe(divisionId) || esATDe(divisionId);
       // Se crea y se edita; no se borra (por defecto vale 2)
       allow create, update: if cargaTests()
         && divisionValida(divisionId)
@@ -911,10 +911,10 @@ service cloud.firestore {
       allow delete: if cargaTests();
     }
 
-    // Rutinas individuales (readaptación, trabajo extra): las asignan PF, médico / kine, AT de la división,
-    // Capitanía y admin. Las ven además el staff / manager de la división y el propio jugador.
-    function asignaIndividual(divisionId) {
-      return cargaTests() || esMedico() || esATDe(divisionId);
+    // Rutinas individuales (readaptación, trabajo extra): las asignan PF, médico / kine, Capitanía y admin.
+    // Las ven además el staff / manager / AT de la división y el propio jugador.
+    function asignaIndividual() {
+      return cargaTests() || esMedico();
     }
 
     function hastaValido(d) {
@@ -922,9 +922,9 @@ service cloud.firestore {
     }
 
     match /gimnasioIndividuales/{rutinaId} {
-      allow read: if asignaIndividual(resource.data.divisionId) || esStaffDe(resource.data.divisionId)
+      allow read: if asignaIndividual() || esStaffDe(resource.data.divisionId) || esATDe(resource.data.divisionId)
         || esElJugador(resource.data.jugadorId);
-      allow create: if asignaIndividual(request.resource.data.divisionId)
+      allow create: if asignaIndividual()
         && request.resource.data.keys().hasOnly(['jugadorId', 'divisionId', 'temporada', 'nombre', 'grupo', 'dias',
              'ejercicios', 'hasta', 'actualizada', 'actualizadaPor'])
         && request.resource.data.divisionId == divisionDe(request.resource.data.jugadorId)
@@ -932,12 +932,12 @@ service cloud.firestore {
         && rutinaValida(request.resource.data)
         && hastaValido(request.resource.data)
         && request.resource.data.actualizadaPor == request.auth.uid;
-      allow update: if asignaIndividual(resource.data.divisionId)
+      allow update: if asignaIndividual()
         && soloCambia(['nombre', 'dias', 'ejercicios', 'hasta', 'actualizada', 'actualizadaPor'])
         && rutinaValida(request.resource.data)
         && hastaValido(request.resource.data)
         && request.resource.data.actualizadaPor == request.auth.uid;
-      allow delete: if asignaIndividual(resource.data.divisionId);
+      allow delete: if asignaIndividual();
     }
 
     match /gimnasioAvisos/{avisoId} {
