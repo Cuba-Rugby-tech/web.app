@@ -137,6 +137,18 @@ export default function MiGimnasioPage() {
     cargar();
   }, [cargar]);
 
+  // Desde la agenda del Inicio (?rutina=<id>): baja a esa rutina y la resalta un momento
+  const [resaltada, setResaltada] = useState<string | null>(null);
+  useEffect(() => {
+    if (!datos) return;
+    const id = new URLSearchParams(window.location.search).get("rutina");
+    if (!id || !datos.rutinas.some((r) => r.id === id)) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    document.getElementById(`rutina-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setResaltada(id);
+    setTimeout(() => setResaltada(null), 2500);
+  }, [datos]);
+
   const estaSemana = datos?.avisos.filter((a) => lunesDe(a.fecha) === lunesDe(hoy)) ?? [];
   const adh = datos ? adherencia(datos.avisos.map((a) => a.fecha), datos.objetivo, hoy) : null;
   const recientes = datos?.avisos.filter((a) => a.fecha >= sumarDias(hoy, -14)) ?? [];
@@ -203,7 +215,11 @@ export default function MiGimnasioPage() {
                 {datos.rutinas.map((r) => {
                   const plan = planificado(r, datos.ejercicios, rm);
                   return (
-                    <section key={r.id} className="rounded-2xl border border-borde bg-superficie p-4">
+                    <section
+                      key={r.id}
+                      id={`rutina-${r.id}`}
+                      className={`scroll-mt-20 rounded-2xl border bg-superficie p-4 transition-colors ${resaltada === r.id ? "border-acento ring-2 ring-acento" : "border-borde"}`}
+                    >
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
                         <h3 className="font-semibold text-texto">
                           {r.nombre}
