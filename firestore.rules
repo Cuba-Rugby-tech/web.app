@@ -706,6 +706,26 @@ service cloud.firestore {
 
     // Estándares por división, los define el preparador físico: { valores: { test: valor } }
     // Los ven quienes ven tests (el staff, solo los de sus divisiones) y los jugadores de esa división.
+    // Ranking de tests (ampliación autorizada por los admins 12/2026): una ficha por jugador con nombre, puesto y su
+    // mejor resultado de la temporada por test (nada más de su ficha). La escriben el PF / Capitanía / admin al cargar
+    // tests; nombre y puesto tienen que ser los de su ficha. La leen los jugadores de la división y quienes ven tests.
+    function rankingTestsValido(d, jugadorId) {
+      let j = get(/databases/$(database)/documents/jugadores/$(jugadorId)).data;
+      return d.keys().hasOnly(['divisionId', 'temporada', 'nombre', 'puesto', 'tests', 'actualizado'])
+        && d.divisionId == j.divisionActual
+        && d.temporada == temporadaActual()
+        && d.nombre == j.nombre + ' ' + j.apellido
+        && d.puesto == j.get('puestoNumero', null)
+        && d.tests is map && d.tests.size() <= 20
+        && d.actualizado == request.time;
+    }
+
+    match /testsRanking/{jugadorId} {
+      allow read: if veTests(resource.data.divisionId) || esJugadorDe(resource.data.divisionId);
+      allow create, update: if cargaTests() && rankingTestsValido(request.resource.data, jugadorId);
+      allow delete: if cargaTests();
+    }
+
     match /testsEstandares/{divisionId} {
       allow read: if veTests(divisionId) || esJugadorDe(divisionId);
       allow write: if cargaTests()

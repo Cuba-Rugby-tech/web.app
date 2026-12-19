@@ -17,7 +17,7 @@ import {
 } from "@/components/gimnasio/datos";
 import { borrarBorrador, Entrenar, leerBorrador } from "@/components/gimnasio/Entrenar";
 import { LineasRutina } from "@/components/gimnasio/LineasRutina";
-import { RankingGimnasio } from "@/components/gimnasio/RankingGimnasio";
+import { RankingGimnasioJugador } from "@/components/gimnasio/RankingGimnasioJugador";
 import { Opcion } from "@/components/lesiones/FormLesion";
 import { BarraApp } from "@/components/navegacion/BarraApp";
 import { leerTestsJugador, type ResultadosJugador } from "@/components/tests/datos";
@@ -341,11 +341,13 @@ export default function MiGimnasioPage() {
             )}
 
             <h2 className="etiqueta mt-8 text-tenue">Ranking de la temporada</h2>
-            <RankingGimnasio
+            <RankingGimnasioJugador
               filas={datos.ranking}
               ejercicios={datos.ejercicios}
+              divisionId={datos.jugador.divisionActual}
               division={nombreDivision(datos.jugador.divisionActual)}
               yo={datos.jugador.id}
+              puesto={datos.jugador.puestoNumero ?? null}
             />
 
             <p className="mt-3 text-xs text-tenue">

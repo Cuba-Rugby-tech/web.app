@@ -40,6 +40,7 @@ import {
   GRUPOS_RUTINA,
   kgDesdePct,
   semanaDelPlan,
+  idEjercicio,
   textoProgresion,
   resumenSesion,
   MAX_NOTA,
@@ -341,12 +342,14 @@ export default function GimnasioPage() {
                       <LineasRutina
                         lineas={r.ejercicios}
                         ejercicios={ejercicios}
-                        extra={(l) => {
+                        debajo={(l) => {
                           const prog = textoProgresion(l);
+                          return prog && <span className="block text-xs text-tenue">{prog}</span>;
+                        }}
+                        extra={(l) => {
                           const base = l.pct != null && jugador ? rm(ejercicio(l.ejercicioId)?.test) : null;
                           return (
                             <>
-                              {prog && <span className="block text-xs text-tenue">{prog}</span>}
                               {l.pct != null && jugador && (
                                 <span className={`block text-xs ${base ? "text-acento" : "text-tenue"}`}>
                                   {base
@@ -483,6 +486,11 @@ export default function GimnasioPage() {
               key={abierta === "nueva" ? "nueva" : abierta.id || "copia"}
               rutina={abierta === "nueva" ? null : abierta}
               ejercicios={ejercicios}
+              onCrearEjercicio={async (nombre, grupo) => {
+                await crearEjercicio(nombre, grupo, null, uid);
+                await cargarEjercicios();
+                return idEjercicio(nombre);
+              }}
               onCancelar={() => setAbierta(null)}
               onGuardar={async (d) => {
                 await guardarRutina(
