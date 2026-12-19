@@ -90,3 +90,19 @@ describe("tope por tipo", () => {
     assert.deepEqual(a.filter((x) => x.tipo === "entrenamiento").map((x) => x.fecha), ["2026-12-15", "2026-12-17", "2026-12-22"]);
   });
 });
+
+describe("agenda del jugador: citas y devolución", () => {
+  const base = { hoy: "2026-12-18", dias: 14, horarios: [], partidos: [] };
+  const c = (fecha, extra = {}) => ({ tipo: "medica", fecha, hora: "09:00", lugar: "Consultorio", nota: "", ...extra });
+  test("las próximas abren su detalle", () => {
+    const a = proximasActividades({ ...base, citas: [c("2026-12-20", { creadaPorNombre: "Dr. Pérez" })] });
+    assert.equal(a[0].cita.creadaPorNombre, "Dr. Pérez");
+  });
+  test("las pasadas siguen 7 días solo si tienen devolución", () => {
+    const a = proximasActividades({
+      ...base,
+      citas: [c("2026-12-17"), c("2026-12-16", { devolucion: "Todo bien" }), c("2026-12-10", { devolucion: "Vieja" })],
+    });
+    assert.deepEqual(a.map((x) => x.fecha), ["2026-12-16"]);
+  });
+});

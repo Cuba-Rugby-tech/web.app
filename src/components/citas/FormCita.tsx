@@ -66,7 +66,7 @@ export function FormCita({
     setGuardando(true);
     setError(null);
     try {
-      await guardarCita(cita?.id ?? null, d, uid);
+      await guardarCita(cita?.id ?? null, d, uid, perfil.nombre);
       onGuardada();
     } catch (x) {
       setError(`No se pudo guardar (${(x as Error).message}).`);

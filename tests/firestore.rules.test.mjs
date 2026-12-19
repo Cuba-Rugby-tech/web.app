@@ -1006,6 +1006,22 @@ describe("citas (médico, nutricionista y PF)", () => {
     await assertFails(getDocs(query(collection(j, "citas"), where("divisionId", "==", "plantel"))));
     await assertFails(updateDoc(doc(j, "citas", "suya"), { hora: "10:00" }));
   });
+
+  test("quién citó y devolución: solo en individuales, el nombre no cambia, el jugador no la escribe", async () => {
+    await assertSucceeds(setDoc(doc(db(MED), "citas", "i1"), cita(MED, { tipo: "medica", jugadorId: "11111111", creadaPorNombre: "Dr. Prueba" })));
+    await assertFails(setDoc(doc(db(MED), "citas", "i2"), cita(MED, { tipo: "medica", creadaPorNombre: "x".repeat(81) })));
+    await assertSucceeds(updateDoc(doc(db(MED), "citas", "i1"), { devolucion: "Todo en orden." }));
+    await assertFails(updateDoc(doc(db(MED), "citas", "i1"), { devolucion: "x".repeat(301) }));
+    await assertFails(updateDoc(doc(db(MED), "citas", "i1"), { creadaPorNombre: "Otro" }));
+    await assertFails(updateDoc(doc(db(MED), "citas", "i1"), { jugadorId: null }));
+    await assertSucceeds(updateDoc(doc(db(MED), "citas", "i1"), { jugadorId: null, devolucion: null }));
+    await assertSucceeds(updateDoc(doc(db(MED), "citas", "i1"), { jugadorId: "11111111", devolucion: null }));
+    await assertFails(updateDoc(doc(db(PF), "citas", "i1"), { devolucion: "Hola" }));
+    await assertFails(updateDoc(doc(db(JUG), "citas", "i1"), { devolucion: "Hola" }));
+    await assertSucceeds(getDoc(doc(db(JUG), "citas", "i1")));
+    // A toda la división, sin devolución
+    await assertFails(setDoc(doc(db(PF), "citas", "d1"), cita(PF, { devolucion: "Para todos" })));
+  });
 });
 
 describe("módulos del jugador por división", () => {

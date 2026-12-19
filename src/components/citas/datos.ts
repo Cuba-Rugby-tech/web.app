@@ -28,10 +28,19 @@ export async function leerCitasDelJugador(jugadorId: string, divisionId: string,
   return lotes.flat();
 }
 
-export async function guardarCita(id: string | null, c: DatosCita, uid: string) {
-  const datos = { ...c, lugar: c.lugar.trim(), nota: c.nota.trim() };
-  if (id) await updateDoc(doc(getDb(), "citas", id), { ...datos, actualizada: serverTimestamp() });
-  else await addDoc(collection(getDb(), "citas"), { ...datos, creadaPor: uid, creada: serverTimestamp() });
+// Quien la crea queda guardado (uid y nombre). Al pasarla a toda la división, se borra la devolución.
+export async function guardarCita(id: string | null, c: DatosCita, uid: string, nombre: string) {
+  const { creadaPorNombre: _n, devolucion: _d, ...resto } = c;
+  void _n;
+  void _d;
+  const datos = { ...resto, lugar: c.lugar.trim(), nota: c.nota.trim() };
+  if (id)
+    await updateDoc(doc(getDb(), "citas", id), { ...datos, ...(c.jugadorId == null ? { devolucion: null } : {}), actualizada: serverTimestamp() });
+  else await addDoc(collection(getDb(), "citas"), { ...datos, creadaPor: uid, creadaPorNombre: nombre.trim().slice(0, 80) || null, creada: serverTimestamp() });
 }
+
+// Devolución del profesional (vacía = se borra). No se avisa al jugador.
+export const guardarDevolucion = (id: string, texto: string) =>
+  updateDoc(doc(getDb(), "citas", id), { devolucion: texto.trim() || null, actualizada: serverTimestamp() });
 
 export const borrarCita = (id: string) => deleteDoc(doc(getDb(), "citas", id));
