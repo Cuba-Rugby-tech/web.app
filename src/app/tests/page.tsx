@@ -14,6 +14,7 @@ import {
   leerEstandares,
   leerJornadas,
   leerTestsDivision,
+  recalcularRankingTests,
   type EstandaresDivision,
   type Jornada,
   type ResultadosJugador,
@@ -110,6 +111,7 @@ export default function TestsPage() {
   const [puesto, setPuesto] = useState<GrupoPuesto | "">("");
   const [datos, setDatos] = useState<Datos | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [ranking, setRanking] = useState<string | null>(null); // estado del botón "Recalcular ranking"
   const [planilla, setPlanilla] = useState<Jornada | "nueva" | null>(null);
   const test = TESTS.find((t) => t.id === testId)!;
   const div = division || misDivisiones[0]?.id || "";
@@ -178,9 +180,27 @@ export default function TestsPage() {
             {div && <p className="etiqueta mt-1 text-acento">{nombreDivision(div)} · {test.nombre}</p>}
           </div>
           {carga && datos && (
-            <button onClick={() => setPlanilla("nueva")} className="etiqueta corte-angulo bg-acento px-5 py-2.5 text-fondo hover:bg-acento/90">
-              + Cargar jornada
-            </button>
+            <div className="flex flex-wrap items-center gap-3">
+              {/* Rearma el ranking que ven los jugadores (para los tests cargados antes de que existiera) */}
+              <button
+                onClick={async () => {
+                  setRanking("…");
+                  try {
+                    await recalcularRankingTests(div, datos.jugadores);
+                    setRanking("✓ Ranking actualizado");
+                  } catch (e) {
+                    setRanking((e as Error).message);
+                  }
+                }}
+                className="text-sm text-acento hover:underline"
+              >
+                {ranking === "…" ? "Recalculando…" : "Recalcular ranking"}
+              </button>
+              {ranking && ranking !== "…" && <span className="text-xs text-suave">{ranking}</span>}
+              <button onClick={() => setPlanilla("nueva")} className="etiqueta corte-angulo bg-acento px-5 py-2.5 text-fondo hover:bg-acento/90">
+                + Cargar jornada
+              </button>
+            </div>
           )}
         </div>
 
@@ -384,6 +404,8 @@ export default function TestsPage() {
                 const existente = planilla === "nueva" ? (datos.jornadas.find((x) => x.testId === test.id && x.fecha === fecha) ?? null) : planilla;
                 const r = existente && planilla === "nueva" ? { ...existente.resultados, ...resultados } : resultados;
                 await guardarJornada({ divisionId: div, fecha, testId: test.id, uid, resultados: r, existente });
+                // El ranking que ven los jugadores; si falla, la jornada ya quedó guardada (se rearma con el botón)
+                await recalcularRankingTests(div, datos.jugadores).catch(() => {});
                 setPlanilla(null);
                 cargar();
               }}
@@ -403,6 +425,7 @@ export default function TestsPage() {
                       });
                       if (!ok) return;
                       await borrarJornada(planilla, uid);
+                      await recalcularRankingTests(div, datos.jugadores).catch(() => {});
                       setPlanilla(null);
                       cargar();
                     }
