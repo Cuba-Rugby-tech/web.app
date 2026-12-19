@@ -68,6 +68,8 @@ jobs:
       contents: read
       pull-requests: read
     steps:
+      # firebase-tools necesita firebase.json aunque se le pase --site/--project
+      - uses: actions/checkout@v4
       - name: Borrar canales pr<N>-… de PRs cerrados
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
