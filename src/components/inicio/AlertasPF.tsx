@@ -59,7 +59,7 @@ async function leerDatos(hoy: string): Promise<Datos> {
 
 function Tarjeta({ titulo, valor, texto, onVer }: { titulo: string; valor: number; texto: string; onVer: () => void }) {
   return (
-    <button onClick={onVer} className="rounded-2xl border border-borde bg-superficie p-5 text-left hover:bg-superficie-alta">
+    <button onClick={onVer} className="flex flex-col items-start rounded-2xl border border-borde bg-superficie p-5 text-left hover:bg-superficie-alta">
       <h3 className="etiqueta text-tenue">{titulo}</h3>
       <p className={`titulo mt-2 text-4xl ${valor ? "text-amber-300" : "text-texto"}`}>{valor}</p>
       <p className="mt-1 text-xs text-suave">{texto}</p>
