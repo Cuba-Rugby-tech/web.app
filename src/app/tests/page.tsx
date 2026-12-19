@@ -13,6 +13,7 @@ import {
   guardarJornada,
   leerEstandares,
   leerJornadas,
+  leerRankingTests,
   leerTestsDivision,
   recalcularRankingTests,
   type EstandaresDivision,
@@ -111,7 +112,6 @@ export default function TestsPage() {
   const [puesto, setPuesto] = useState<GrupoPuesto | "">("");
   const [datos, setDatos] = useState<Datos | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [ranking, setRanking] = useState<string | null>(null); // estado del botón "Recalcular ranking"
   const [planilla, setPlanilla] = useState<Jornada | "nueva" | null>(null);
   const test = TESTS.find((t) => t.id === testId)!;
   const div = division || misDivisiones[0]?.id || "";
@@ -126,11 +126,17 @@ export default function TestsPage() {
         leerJornadas(div),
         leerEstandares(div),
       ]);
+      const jugadores = js.docs
+        .map((d) => ({ id: d.id, ...(d.data() as Omit<Jugador, "id">) }))
+        .filter((j) => j.activo !== false);
+      // Ranking que ven los jugadores: si a la división le faltan fichas (tests cargados antes de que existiera, o
+      // jugadores nuevos), quien carga tests lo arma una vez al entrar. Después se actualiza solo al guardar jornadas.
+      if (carga)
+        leerRankingTests(div)
+          .then((r) => (r.length < jugadores.length ? recalcularRankingTests(div, jugadores) : undefined))
+          .catch(() => {});
       setDatos({
-        jugadores: js.docs
-          .map((d) => ({ id: d.id, ...(d.data() as Omit<Jugador, "id">) }))
-          .filter((j) => j.activo !== false)
-          .sort((a, b) => `${a.apellido} ${a.nombre}`.localeCompare(`${b.apellido} ${b.nombre}`, "es")),
+        jugadores: jugadores.sort((a, b) => `${a.apellido} ${a.nombre}`.localeCompare(`${b.apellido} ${b.nombre}`, "es")),
         resultados,
         jornadas,
         estandares,
@@ -138,7 +144,7 @@ export default function TestsPage() {
     } catch (e) {
       setError((e as Error).message);
     }
-  }, [div]);
+  }, [div, carga]);
 
   useEffect(() => {
     if (puedeVer) cargar();
@@ -180,27 +186,9 @@ export default function TestsPage() {
             {div && <p className="etiqueta mt-1 text-acento">{nombreDivision(div)} · {test.nombre}</p>}
           </div>
           {carga && datos && (
-            <div className="flex flex-wrap items-center gap-3">
-              {/* Rearma el ranking que ven los jugadores (para los tests cargados antes de que existiera) */}
-              <button
-                onClick={async () => {
-                  setRanking("…");
-                  try {
-                    await recalcularRankingTests(div, datos.jugadores);
-                    setRanking("✓ Ranking actualizado");
-                  } catch (e) {
-                    setRanking((e as Error).message);
-                  }
-                }}
-                className="text-sm text-acento hover:underline"
-              >
-                {ranking === "…" ? "Recalculando…" : "Recalcular ranking"}
-              </button>
-              {ranking && ranking !== "…" && <span className="text-xs text-suave">{ranking}</span>}
-              <button onClick={() => setPlanilla("nueva")} className="etiqueta corte-angulo bg-acento px-5 py-2.5 text-fondo hover:bg-acento/90">
-                + Cargar jornada
-              </button>
-            </div>
+            <button onClick={() => setPlanilla("nueva")} className="etiqueta corte-angulo bg-acento px-5 py-2.5 text-fondo hover:bg-acento/90">
+              + Cargar jornada
+            </button>
           )}
         </div>
 
