@@ -27,7 +27,7 @@ import { conControles } from "@/lib/mediciones";
 import type { ControlAntropometrico } from "@/lib/nutricion";
 import { cargaPartidos } from "@/lib/partidos";
 import { edad, iniciales, textoPuesto } from "@/lib/plantel";
-import { esStaff, type Jugador } from "@/lib/types";
+import { porDivision, type Jugador } from "@/lib/types";
 import { linkWhatsApp } from "@/lib/whatsapp";
 
 interface Privado {
@@ -161,7 +161,7 @@ export function FichaJugador({
   const sesion = useAuth();
   const perfil = sesion.estado === "conSesion" && sesion.perfil !== "cargando" ? sesion.perfil : null;
   const esAdmin = perfil?.rol === "admin";
-  const esAT = perfil?.rol === "at"; // asistente táctico: datos básicos, asistencia, partidos, disponibilidad y lesiones (sin notas)
+  const esAT = perfil?.rol === "at"; // asistente táctico: datos básicos, asistencia, partidos, disponibilidad, lesiones (sin notas), tests y gimnasio
   const anios = edad(jugador.fechaNac);
   const p = detalle?.privado;
   const ce = p?.contactoEmergencia;
@@ -251,14 +251,14 @@ export function FichaJugador({
 
         {perfil && perfil.rol !== "preparador" && <LesionesDelJugador perfil={perfil} jugadorId={jugador.id} />}
 
-        {perfil && !esAT && (
+        {perfil && (
           <section className="mt-6">
             <h3 className="border-b border-borde pb-1 text-sm font-semibold text-acento">Tests físicos</h3>
             <TestsDelJugador jugadorId={jugador.id} divisionId={jugador.divisionActual} puestoNumero={jugador.puestoNumero ?? null} />
           </section>
         )}
 
-        {(cargaGimnasio(perfil) || esStaff(perfil?.rol) || perfil?.rol === "medico") && (
+        {(cargaGimnasio(perfil) || porDivision(perfil?.rol) || perfil?.rol === "medico") && (
           <section className="mt-6">
             <h3 className="border-b border-borde pb-1 text-sm font-semibold text-acento">Gimnasio</h3>
             <GimnasioDelJugador jugadorId={jugador.id} divisionId={jugador.divisionActual} />

@@ -14,7 +14,7 @@ Qué puede ver y cargar cada perfil en R-360, funcionalidad por funcionalidad. E
 | **Propio** | Solo lo suyo (jugador) |
 | — | No ve nada |
 
-**Perfiles:** **Jugador** (con invitación habilitada por un admin) · **Staff** (entrenador, por división) · **Manager** (por división: como el staff, sin notas médicas) · **AT** (asistente táctico, por división: solo consulta) · **Médico** (médico / kinesiólogo, todas las divisiones) · **PF** (preparador físico, todas las divisiones) · **Nutricionista** (todas las divisiones; solo jugadores y Nutrición, ver la sección 3 bis) · **Capitanía** (todas las divisiones) · **Admin**.
+**Perfiles:** **Jugador** (con invitación habilitada por un admin) · **Staff** (entrenador, por división) · **Manager** (por división: como el staff, sin notas médicas) · **AT** (asistente táctico, por división: consulta; carga planes de entrenamiento) · **Médico** (médico / kinesiólogo, todas las divisiones) · **PF** (preparador físico, todas las divisiones) · **Nutricionista** (todas las divisiones; solo jugadores y Nutrición, ver la sección 3 bis) · **Capitanía** (todas las divisiones) · **Admin**.
 
 Plantel y M22 se muestran juntas como "Plantel" en filtros y tableros; los permisos siguen siendo por división.
 
@@ -25,7 +25,7 @@ Plantel y M22 se muestran juntas como "Plantel" en filtros y tableros; los permi
 | Funcionalidad | Jugador | Staff | Manager | AT | Médico | PF | Capitanía | Admin | OK |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Entrar con Google | Sí, con invitación habilitada | Sí, autorizado por un admin | Sí, autorizado (por división) | Sí, autorizado (por división) | Sí, autorizado | Sí, autorizado | Sí, autorizado | Sí (lista fija: Sebastián y Diego) |  |
-| Inicio: tablero de KPIs | Propio: próximas actividades (entrenamientos de su división, partidos de su equipo y sus citas, 14 días), gimnasio de la semana, último test, agua de hoy y lesiones; no muestra su asistencia (oculta 12/2026) | Su div.: asistencia, disponibilidad, lesiones, partidos, tests, gimnasio | Su div.: asistencia, disponibilidad, lesiones, partidos, tests, gimnasio | Su div.: asistencia, disponibilidad, lesiones, partidos | Todas: disponibilidad, lesiones, tests, gimnasio | Todas: disponibilidad, tests, gimnasio | Todas: todo el tablero | Todas: todo el tablero |  |
+| Inicio: tablero de KPIs | Propio: próximas actividades (entrenamientos de su división, partidos de su equipo y sus citas, 14 días), gimnasio de la semana, último test, agua de hoy y lesiones; no muestra su asistencia (oculta 12/2026) | Su div.: asistencia, disponibilidad, lesiones, partidos, tests, gimnasio | Su div.: asistencia, disponibilidad, lesiones, partidos, tests, gimnasio | Su div.: asistencia, disponibilidad, lesiones, entrenamientos, partidos, tests, gimnasio | Todas: disponibilidad, lesiones, tests, gimnasio | Todas: disponibilidad, tests, gimnasio | Todas: todo el tablero | Todas: todo el tablero |  |
 | Calendario (entrenamientos, días libres, receso) | — | Su div.: ve y marca días libres | Su div.: ve y marca días libres | Su div.: ve | — | — | Carga horarios, días libres e inicio/fin de temporada | Carga |  |
 | Organigrama R-360 (`/organigrama/`, público: cualquiera con el link lo ve sin login) | Ve | Ve | Ve | Ve | Ve | Ve | Ve | Ve; editan solo los admins iniciales (Sebastián y Diego) |  |
 
@@ -56,14 +56,14 @@ Plantel y M22 se muestran juntas como "Plantel" en filtros y tableros; los permi
 | Presentismo: cartel QR (para imprimir) | — | — | — | — | — | — | Carga | Carga |  |
 | Asistencia (% por jugador, división y mes) | Propio | Su div. | Su div. | Su div. | — | — | Ve | Ve |  |
 | Tests físicos: cargar jornadas | — | — | — | — | — | Carga | Carga | Carga |  |
-| Tests físicos: resultados y evolución | Propio (solo lectura) | Su div.: ve | Su div.: ve | — | Ve | Ve | Ve | Ve |  |
-| Tests físicos: estándares por división y por puesto | Propio: los de su división | Su div.: ve | Su div.: ve | — | Ve | Carga | Carga | Carga |  |
-| Tests físicos: ranking de la temporada (`testsRanking`: nombre, puesto y mejor resultado por test; se arma al guardar jornadas y al entrar el PF si faltan fichas) — ampliación 12/2026 | Su div.: ve el de su camada, su línea y su puesto (burbujas) | Su div.: ve | Su div.: ve | — | Ve | Carga (automático) | Carga (automático) | Carga (automático) |  |
-| Gimnasio: ejercicios y rutinas (con video y nota técnica por ejercicio) | Propio: ve las rutinas de su división (con sus kg, el video y la nota) | Su div.: ve | Su div.: ve | — | Ve | Carga | Carga | Carga |  |
-| Gimnasio: sesiones (series × reps × kg, RPE, duración) | Propio: avisa "la hice" (fecha, RPE, minutos y, opcional, sueño, energía y estrés, y sus pesos serie por serie); cuenta directo; ve su adherencia (4 semanas) y sus máximos | Su div.: ve | Su div.: ve | — | Ve | Carga | Carga | Carga |  |
-| Gimnasio: rutinas individuales (asignar desde la ficha) | Propio: ve las suyas vigentes y avisa "la hice" | Su div.: ve | Su div.: ve | Su div.: carga | Carga | Carga | Carga | Carga |  |
-| Gimnasio: ranking de la temporada (mejor 1RM estimado por ejercicio: camada y línea) | Su div.: ve nombre, puesto y valores de la camada, de su línea y de su puesto (burbujas); su marca se suma al avisar con series | Su div.: ve | Su div.: ve | — | Ve | Carga (recalcula) | Carga (recalcula) | Carga (recalcula) |  |
-| Gimnasio: objetivo semanal y KPIs (cumplen, carga interna) | — | Su div.: ve | Su div.: ve | — | Ve | Carga (no borra el objetivo) | Carga (no borra el objetivo) | Carga (no borra el objetivo) |  |
+| Tests físicos: resultados y evolución | Propio (solo lectura) | Su div.: ve | Su div.: ve | Su div.: ve | Ve | Ve | Ve | Ve |  |
+| Tests físicos: estándares por división y por puesto | Propio: los de su división | Su div.: ve | Su div.: ve | Su div.: ve | Ve | Carga | Carga | Carga |  |
+| Tests físicos: ranking de la temporada (`testsRanking`: nombre, puesto y mejor resultado por test; se arma al guardar jornadas y al entrar el PF si faltan fichas) — ampliación 12/2026 | Su div.: ve el de su camada, su línea y su puesto (burbujas) | Su div.: ve | Su div.: ve | Su div.: ve | Ve | Carga (automático) | Carga (automático) | Carga (automático) |  |
+| Gimnasio: ejercicios y rutinas (con video y nota técnica por ejercicio) | Propio: ve las rutinas de su división (con sus kg, el video y la nota) | Su div.: ve | Su div.: ve | Su div.: ve | Ve | Carga | Carga | Carga |  |
+| Gimnasio: sesiones (series × reps × kg, RPE, duración) | Propio: avisa "la hice" (fecha, RPE, minutos y, opcional, sueño, energía y estrés, y sus pesos serie por serie); cuenta directo; ve su adherencia (4 semanas) y sus máximos | Su div.: ve | Su div.: ve | Su div.: ve | Ve | Carga | Carga | Carga |  |
+| Gimnasio: rutinas individuales (asignar desde la ficha) | Propio: ve las suyas vigentes y avisa "la hice" | Su div.: ve | Su div.: ve | Su div.: ve | Carga | Carga | Carga | Carga |  |
+| Gimnasio: ranking de la temporada (mejor 1RM estimado por ejercicio: camada y línea) | Su div.: ve nombre, puesto y valores de la camada, de su línea y de su puesto (burbujas); su marca se suma al avisar con series | Su div.: ve | Su div.: ve | Su div.: ve | Ve | Carga (recalcula) | Carga (recalcula) | Carga (recalcula) |  |
+| Gimnasio: objetivo semanal y KPIs (cumplen, carga interna) | — | Su div.: ve | Su div.: ve | Su div.: ve | Ve | Carga (no borra el objetivo) | Carga (no borra el objetivo) | Carga (no borra el objetivo) |  |
 | Peso y altura en la ficha y Mis datos (último control de Nutrición + historial mensual hasta 12/2026 y BD.UAR); se carga en Nutrición | Propio: ve (Mis datos) | Su div.: ve | Su div.: ve | — | Ve | Ve | Ve | Ve (el historial solo lo escribe la importación) |  |
 | Lesiones: registrar y editar | Propio: avisa una lesión | Su div.: carga | Su div.: carga | — | Carga | — | Carga | Carga |  |
 | Lesiones: historial | Propio (sin notas médicas) | Su div. | Su div. | Su div.: ve (sin notas) | Ve | — | Ve | Ve |  |
