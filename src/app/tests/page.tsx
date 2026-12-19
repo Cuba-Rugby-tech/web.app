@@ -151,7 +151,7 @@ export default function TestsPage() {
   }, [puedeVer, cargar]);
 
   const hoy = fechaLocal();
-  // Filtro por puesto: afecta la tabla y las tarjetas (no la planilla de carga)
+  // Filtro por puesto: afecta la tabla y las tarjetas (la planilla de carga tiene sus propias burbujas)
   const jugadores = useMemo(() => (datos?.jugadores ?? []).filter((j) => enGrupoPuesto(j, puesto)), [datos, puesto]);
   const filas = useMemo(
     () =>
