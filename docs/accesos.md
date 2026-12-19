@@ -88,7 +88,7 @@ En el menú la sección se llama **Nutrición** (ya no hay "Composición corpora
 
 ## 3 ter. Citas
 
-Ampliación 12/2026. El médico / kine, la nutricionista y el PF citan a un jugador o a toda una división (fecha, hora, lugar y una nota corta, sin datos médicos). Cada tipo lo gestiona su rol y el admin. El jugador las ve en "Próximas actividades" de su Inicio y **la app no envía nada** (regla de oro). Colección `citas`; menú **Citas** y sección "Próximas citas" de la ficha.
+Ampliación 12/2026. El médico / kine, la nutricionista, el PF y el AT (análisis de video, solo en sus divisiones) citan a un jugador o a toda una división (fecha, hora, lugar y una nota corta, sin datos médicos). Cada tipo lo gestiona su rol y el admin. El jugador las ve en "Próximas actividades" de su Inicio y **la app no envía nada** (regla de oro). Colección `citas`; menú **Citas** y sección "Próximas citas" de la ficha.
 
 **Detalle y devolución (ampliación 12/2026):** en el Inicio, el jugador toca una cita y ve el detalle: nota completa, lugar y quién lo citó (nombre guardado al crear, `creadaPorNombre`, y el rol). En las citas **individuales**, el profesional del mismo tipo (o el admin) puede escribir una **devolución** corta (hasta 300 caracteres) después de la cita, desde Citas → "Ya pasaron" (últimos 14 días). El jugador la ve al entrar, sin aviso; la cita con devolución sigue 7 días en su Inicio. Las citas a toda la división no llevan devolución. Las notas médicas de lesiones siguen aparte.
 
@@ -99,6 +99,7 @@ Ampliación 12/2026. El médico / kine, la nutricionista y el PF citan a un juga
 | Citas de test físico | Propio: las suyas y las de su división (Inicio), con detalle y devolución de las suyas | — | — | — | — | Carga, edita y borra (todas), con comentario privado | — | — | Carga (y comentario privado) |  |
 | Citas médicas (control, análisis) | Propio: las suyas y las de su división (Inicio), con detalle y devolución de las suyas | — | — | — | Carga, edita y borra (todas), con comentario privado | — | — | — | Carga (y comentario privado) |  |
 | Citas nutricionales | Propio: las suyas y las de su división (Inicio), con detalle y devolución de las suyas | — | — | — | — | — | Carga, edita y borra (todas), con comentario privado | — | Carga (y comentario privado) |  |
+| Citas de análisis de video (ampliación 12/2026) | Propio: las suyas y las de su división (Inicio), con detalle y devolución de las suyas | — | — | Su div.: carga, edita y borra, con comentario privado | — | — | — | — | Carga (y comentario privado) |  |
 
 ## 4. Entrenamientos
 

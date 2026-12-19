@@ -946,7 +946,7 @@ describe("agenda de partidos (jugador)", () => {
   });
 });
 
-describe("citas (médico, nutricionista y PF)", () => {
+describe("citas (médico, nutricionista, PF y AT)", () => {
   const cita = (u, extra = {}) => ({
     tipo: "test", divisionId: "plantel", jugadorId: null, jugadorNombre: null, fecha: "2027-03-10", hora: "18:00",
     lugar: "Gimnasio Núñez", nota: "", creadaPor: u.uid, ...extra,
@@ -960,6 +960,26 @@ describe("citas (médico, nutricionista y PF)", () => {
     await assertSucceeds(setDoc(doc(db(NUT), "citas", "c5"), cita(NUT, { tipo: "nutricion" })));
     await assertSucceeds(setDoc(doc(db(ADMIN), "citas", "c6"), cita(ADMIN, { tipo: "medica" })));
     for (const u of [STAFF, MAN, AT, COORD, JUG]) await assertFails(setDoc(doc(db(u), "citas", "x"), cita(u)));
+  });
+
+  test("el AT cita para análisis de video solo en sus divisiones", async () => {
+    const v = (extra = {}) => cita(AT, { tipo: "video", ...extra });
+    await assertSucceeds(setDoc(doc(db(AT), "citas", "v1"), v({ jugadorId: "11111111", jugadorNombre: "Uno, Jug" })));
+    await assertSucceeds(setDoc(doc(db(AT), "citas", "v2"), v()));
+    await assertFails(setDoc(doc(db(AT), "citas", "v3"), v({ divisionId: "m19" })));
+    await assertFails(setDoc(doc(db(AT), "citas", "v4"), cita(AT, { tipo: "test" })));
+    await assertFails(setDoc(doc(db(PF), "citas", "v5"), cita(PF, { tipo: "video" })));
+    await assertSucceeds(updateDoc(doc(db(AT), "citas", "v2"), { hora: "20:00" }));
+    await assertFails(updateDoc(doc(db(AT), "citas", "v2"), { divisionId: "m19" }));
+    await assertSucceeds(getDocs(query(collection(db(AT), "citas"), where("tipo", "==", "video"), where("divisionId", "==", "plantel"))));
+    await assertFails(getDocs(query(collection(db(AT), "citas"), where("tipo", "==", "video"))));
+    await assertSucceeds(getDocs(query(collection(db(AT), "citas"), where("jugadorId", "==", "11111111"), where("divisionId", "==", "plantel"), where("tipo", "==", "video"))));
+    await assertSucceeds(getDoc(doc(db(JUG), "citas", "v1"))); // el jugador la ve
+    await assertSucceeds(setDoc(doc(db(AT), "citas", "v1", "privado", "nota"), { texto: "Mirar el ruck", actualizado: serverTimestamp() }));
+    await assertSucceeds(deleteDoc(doc(db(AT), "citas", "v2")));
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "citas", "v6"), cita({ uid: "otro" }, { tipo: "video", divisionId: "m19" })));
+    await assertFails(getDoc(doc(db(AT), "citas", "v6")));
+    await assertFails(deleteDoc(doc(db(AT), "citas", "v6")));
   });
 
   test("valida campos: jugador de la división, fecha, hora, lugar, nota y creador", async () => {
