@@ -3,6 +3,8 @@
 import Link from "next/link";
 
 import { useAuth } from "@/components/auth/AuthProvider";
+import { AgendaPF } from "@/components/inicio/AgendaPF";
+import { AlertasPF } from "@/components/inicio/AlertasPF";
 import { InicioJugador } from "@/components/inicio/InicioJugador";
 import { Portada } from "@/components/inicio/Portada";
 import { PanelDisponibilidad } from "@/components/disponibilidad/PanelDisponibilidad";
@@ -82,6 +84,10 @@ export default function Inicio() {
               </>
             ) : (
               <>
+                <h2 className="etiqueta mt-8 text-tenue">Agenda</h2>
+                <AgendaPF />
+                <h2 className="etiqueta mt-8 text-tenue">Alertas</h2>
+                <AlertasPF />
                 <h2 className="etiqueta mt-8 text-tenue">Disponibilidad</h2>
                 <PanelDisponibilidad perfil={perfil} divisiones={DIVISIONES.map((d) => d.id)} />
                 <h2 className="etiqueta mt-8 text-tenue">Tests físicos</h2>
