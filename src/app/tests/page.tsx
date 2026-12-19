@@ -13,7 +13,9 @@ import {
   guardarJornada,
   leerEstandares,
   leerJornadas,
+  leerRankingTests,
   leerTestsDivision,
+  recalcularRankingTests,
   type EstandaresDivision,
   type Jornada,
   type ResultadosJugador,
@@ -124,11 +126,17 @@ export default function TestsPage() {
         leerJornadas(div),
         leerEstandares(div),
       ]);
+      const jugadores = js.docs
+        .map((d) => ({ id: d.id, ...(d.data() as Omit<Jugador, "id">) }))
+        .filter((j) => j.activo !== false);
+      // Ranking que ven los jugadores: si a la división le faltan fichas (tests cargados antes de que existiera, o
+      // jugadores nuevos), quien carga tests lo arma una vez al entrar. Después se actualiza solo al guardar jornadas.
+      if (carga)
+        leerRankingTests(div)
+          .then((r) => (r.length < jugadores.length ? recalcularRankingTests(div, jugadores) : undefined))
+          .catch(() => {});
       setDatos({
-        jugadores: js.docs
-          .map((d) => ({ id: d.id, ...(d.data() as Omit<Jugador, "id">) }))
-          .filter((j) => j.activo !== false)
-          .sort((a, b) => `${a.apellido} ${a.nombre}`.localeCompare(`${b.apellido} ${b.nombre}`, "es")),
+        jugadores: jugadores.sort((a, b) => `${a.apellido} ${a.nombre}`.localeCompare(`${b.apellido} ${b.nombre}`, "es")),
         resultados,
         jornadas,
         estandares,
@@ -136,7 +144,7 @@ export default function TestsPage() {
     } catch (e) {
       setError((e as Error).message);
     }
-  }, [div]);
+  }, [div, carga]);
 
   useEffect(() => {
     if (puedeVer) cargar();
@@ -384,6 +392,8 @@ export default function TestsPage() {
                 const existente = planilla === "nueva" ? (datos.jornadas.find((x) => x.testId === test.id && x.fecha === fecha) ?? null) : planilla;
                 const r = existente && planilla === "nueva" ? { ...existente.resultados, ...resultados } : resultados;
                 await guardarJornada({ divisionId: div, fecha, testId: test.id, uid, resultados: r, existente });
+                // El ranking que ven los jugadores; si falla, la jornada ya quedó guardada (se rearma con el botón)
+                await recalcularRankingTests(div, datos.jugadores).catch(() => {});
                 setPlanilla(null);
                 cargar();
               }}
@@ -403,6 +413,7 @@ export default function TestsPage() {
                       });
                       if (!ok) return;
                       await borrarJornada(planilla, uid);
+                      await recalcularRankingTests(div, datos.jugadores).catch(() => {});
                       setPlanilla(null);
                       cargar();
                     }

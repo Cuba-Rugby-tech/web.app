@@ -7,8 +7,8 @@ import type { Ejercicio } from "@/lib/gimnasio";
 import { ejerciciosConMarcas, LINEAS, lineaDe, ranking, type FilaRanking, type IdLinea, type PuestoRanking } from "@/lib/ranking";
 
 // Ranking de gimnasio (autorizado por los admins 12/2026): por ejercicio, el mejor 1RM estimado de la temporada.
-// Staff: la camada (división) y los pares por línea. Jugador: burbujas para compararse con la camada, su línea o su
-// puesto (mismo número), una lista por vez con su posición arriba. Solo nombre, puesto y valores.
+// Vista del staff: la camada (división) y los pares por línea. El jugador usa RankingGimnasioJugador (misma
+// pantalla que el ranking de tests). Solo nombre, puesto y valores.
 export function RankingGimnasio({
   filas,
   ejercicios,
@@ -26,7 +26,6 @@ export function RankingGimnasio({
   const [ejercicio, setEjercicio] = useState(() => ids.find((id) => mia?.ejercicios[id]) ?? ids[0] ?? "");
   const miLinea = lineaDe(mia?.puesto)?.id ?? null;
   const [linea, setLinea] = useState<IdLinea>(miLinea ?? LINEAS[0].id);
-  const [grupo, setGrupo] = useState<"camada" | "linea" | "puesto">("camada");
 
   if (!ids.length)
     return <p className="mt-2 text-sm text-suave">Todavía no hay marcas cargadas esta temporada.</p>;
@@ -38,55 +37,6 @@ export function RankingGimnasio({
   const textoLinea = LINEAS.find((l) => l.id === verLinea)?.texto ?? "";
   const pos = (xs: PuestoRanking[]) => xs.find((x) => x.jugadorId === yo)?.pos ?? null;
 
-  if (yo) {
-    // Vista del jugador: una lista según la burbuja elegida (línea y puesto solo si su ficha tiene puesto)
-    const miPuesto = mia?.puesto ?? null;
-    const opciones = [
-      { id: "camada" as const, texto: `👥 Camada · ${division}`, titulo: `Camada · ${division}`, lista: camada, todos: filas },
-      ...(miLinea
-        ? [{ id: "linea" as const, texto: `Mi línea · ${textoLinea}`, titulo: `${textoLinea} · ${division}`, lista: pares, todos: filas.filter((f) => lineaDe(f.puesto)?.id === miLinea) }]
-        : []),
-      ...(miPuesto != null
-        ? [
-            {
-              id: "puesto" as const,
-              texto: `#${miPuesto} Mi puesto`,
-              titulo: `Puesto #${miPuesto} · ${division}`,
-              lista: ranking(filas.filter((f) => f.puesto === miPuesto), actual),
-              todos: filas.filter((f) => f.puesto === miPuesto),
-            },
-          ]
-        : []),
-    ];
-    const elegida = opciones.find((o) => o.id === grupo) ?? opciones[0];
-    return (
-      <div>
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {ids.map((id) => (
-            <Opcion key={id} activo={actual === id} onClick={() => setEjercicio(id)}>
-              {nombre(id)}
-            </Opcion>
-          ))}
-        </div>
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {opciones.map((o) => (
-            <Opcion key={o.id} activo={elegida.id === o.id} onClick={() => setGrupo(o.id)}>
-              {o.texto}
-            </Opcion>
-          ))}
-        </div>
-        {miPuesto == null && <p className="mt-2 text-xs text-tenue">Tu ficha no tiene puesto: no podés compararte por línea ni por puesto.</p>}
-        <div className="mt-3">
-          <Kpi titulo={elegida.titulo} pos={pos(elegida.lista)} total={elegida.lista.length} />
-        </div>
-        <div className="mt-3">
-          <Lista filas={elegida.lista} yo={yo} />
-        </div>
-        <SinMarca filas={elegida.todos} ejercicio={actual} yo={yo} />
-        <Nota />
-      </div>
-    );
-  }
 
   return (
     <div>
