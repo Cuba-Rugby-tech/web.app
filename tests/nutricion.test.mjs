@@ -57,7 +57,9 @@ test("orina: 1–3 bien, 4–5 justa, 6–8 deshidratado", () => {
 test("controles: validar, variaciones y último", () => {
   assert.equal(validarControl({ pesoKg: 93.5, adiposaG: 17600, muscularG: 48500, origen: "consultorio" }), null);
   assert.match(validarControl({ pesoKg: 250, adiposaG: null, muscularG: null, origen: "casa" }), /Peso/);
-  assert.match(validarControl({ pesoKg: 93, adiposaG: 17000, muscularG: null, origen: "casa" }), /solo se carga el peso/);
+  assert.match(validarControl({ pesoKg: 93, adiposaG: 17000, muscularG: null, origen: "casa" }), /solo se cargan el peso y la estatura/);
+  assert.equal(validarControl({ pesoKg: 93, adiposaG: null, muscularG: null, estaturaM: 1.86, origen: "casa" }), null);
+  assert.match(validarControl({ pesoKg: 93, adiposaG: null, muscularG: null, estaturaM: 2.5, origen: "consultorio" }), /Estatura/);
   const cs = [c("2026-03-10", 98.4, 21800, 46200), c("2026-06-30", 95.8, 19400, 47300), c("2026-09-20", 94.6, null, null, "casa"), c("2026-10-20", 94.2, 17900, 48300)];
   assert.deepEqual(variaciones(cs, cs[3], "pesoKg"), { anterior: -0.4, inicio: -4.2 });
   assert.deepEqual(variaciones(cs, cs[3], "adiposaG"), { anterior: -1500, inicio: -3900 });

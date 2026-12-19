@@ -13,8 +13,10 @@ import {
   guardarJornada,
   leerEstandares,
   leerJornadas,
+  leerRankingTests,
   leerTestsDivision,
-  type Estandares,
+  recalcularRankingTests,
+  type EstandaresDivision,
   type Jornada,
   type ResultadosJugador,
 } from "@/components/tests/datos";
@@ -29,12 +31,17 @@ import {
   veTests,
   conUnidad,
   cumpleEstandar,
+  enGrupoPuesto,
   formatoValor,
+  esGrupoLinea,
+  estandarDe,
+  GRUPOS_PUESTO,
   leerValor,
   mejora,
   MESES_AL_DIA,
   resumenTest,
   TESTS,
+  type GrupoPuesto,
   type TestId,
 } from "@/lib/tests";
 import { esStaff, type Jugador } from "@/lib/types";
@@ -45,7 +52,7 @@ interface Datos {
   jugadores: Jugador[];
   resultados: Record<string, ResultadosJugador>;
   jornadas: Jornada[];
-  estandares: Estandares;
+  estandares: EstandaresDivision;
 }
 
 const fechaCorta = (f: string) => f.split("-").reverse().join("/");
@@ -102,6 +109,7 @@ export default function TestsPage() {
 
   const [division, setDivision] = useState("");
   const [testId, setTestId] = useState<TestId>("bronco");
+  const [puesto, setPuesto] = useState<GrupoPuesto | "">("");
   const [datos, setDatos] = useState<Datos | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [planilla, setPlanilla] = useState<Jornada | "nueva" | null>(null);
@@ -118,11 +126,17 @@ export default function TestsPage() {
         leerJornadas(div),
         leerEstandares(div),
       ]);
+      const jugadores = js.docs
+        .map((d) => ({ id: d.id, ...(d.data() as Omit<Jugador, "id">) }))
+        .filter((j) => j.activo !== false);
+      // Ranking que ven los jugadores: si a la división le faltan fichas (tests cargados antes de que existiera, o
+      // jugadores nuevos), quien carga tests lo arma una vez al entrar. Después se actualiza solo al guardar jornadas.
+      if (carga)
+        leerRankingTests(div)
+          .then((r) => (r.length < jugadores.length ? recalcularRankingTests(div, jugadores) : undefined))
+          .catch(() => {});
       setDatos({
-        jugadores: js.docs
-          .map((d) => ({ id: d.id, ...(d.data() as Omit<Jugador, "id">) }))
-          .filter((j) => j.activo !== false)
-          .sort((a, b) => `${a.apellido} ${a.nombre}`.localeCompare(`${b.apellido} ${b.nombre}`, "es")),
+        jugadores: jugadores.sort((a, b) => `${a.apellido} ${a.nombre}`.localeCompare(`${b.apellido} ${b.nombre}`, "es")),
         resultados,
         jornadas,
         estandares,
@@ -130,27 +144,36 @@ export default function TestsPage() {
     } catch (e) {
       setError((e as Error).message);
     }
-  }, [div]);
+  }, [div, carga]);
 
   useEffect(() => {
     if (puedeVer) cargar();
   }, [puedeVer, cargar]);
 
   const hoy = fechaLocal();
+  // Filtro por puesto: afecta la tabla y las tarjetas (la planilla de carga tiene sus propias burbujas)
+  const jugadores = useMemo(() => (datos?.jugadores ?? []).filter((j) => enGrupoPuesto(j, puesto)), [datos, puesto]);
   const filas = useMemo(
     () =>
-      (datos?.jugadores ?? [])
+      jugadores
         .map((j) => ({ j, r: resumenTest(test, datos?.resultados[j.id]?.[test.id]) }))
         .sort((a, b) => {
           if (!a.r || !b.r) return a.r ? -1 : b.r ? 1 : 0;
           return test.mejor === "menos" ? a.r.ultimo.valor - b.r.ultimo.valor : b.r.ultimo.valor - a.r.ultimo.valor;
         }),
-    [datos, test],
+    [jugadores, datos, test],
   );
-  const estandar = datos?.estandares[test.id];
+  // Estándar: el de la división o, con un puesto elegido (por línea), el de ese puesto
+  const grupoEst = puesto && esGrupoLinea(puesto) ? puesto : null;
+  const estDivision = datos?.estandares.valores[test.id];
+  const estGrupo = grupoEst ? datos?.estandares.porPuesto[test.id]?.[grupoEst] : undefined;
+  const estandar = grupoEst ? estGrupo : estDivision;
+  const nombreGrupo = GRUPOS_PUESTO.find((g) => g.id === grupoEst)?.nombre;
+  const estandarJ = (j: Jugador) => estandarDe(test.id, datos?.estandares.valores, datos?.estandares.porPuesto, j.puestoNumero ?? null);
   const conTest = filas.filter((f) => f.r && alDia(f.r.ultimo.fecha, hoy));
   const promedio = conTest.length ? conTest.reduce((s, f) => s + f.r!.ultimo.valor, 0) / conTest.length : null;
-  const debajo = conTest.filter((f) => cumpleEstandar(test, f.r!.ultimo.valor, estandar) === false).length;
+  const conEstandar = filas.some((f) => estandarJ(f.j) !== null);
+  const debajo = conTest.filter((f) => cumpleEstandar(test, f.r!.ultimo.valor, estandarJ(f.j)) === false).length;
   const jornadas = (datos?.jornadas ?? []).filter((j) => j.testId === test.id).sort((a, b) => b.fecha.localeCompare(a.fecha));
 
   return (
@@ -200,6 +223,19 @@ export default function TestsPage() {
                 </Opcion>
               ))}
             </div>
+            <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Puesto">
+              {[{ id: "" as const, nombre: "Todos" }, ...GRUPOS_PUESTO].map((g) => (
+                <button
+                  key={g.id || "todos"}
+                  type="button"
+                  onClick={() => setPuesto(g.id)}
+                  aria-pressed={puesto === g.id}
+                  className={`rounded-full border px-3 py-1 text-xs ${puesto === g.id ? "border-acento bg-acento text-fondo" : "border-borde text-suave hover:bg-superficie-alta"}`}
+                >
+                  {g.nombre}
+                </button>
+              ))}
+            </div>
 
             {error ? (
               <p className="mt-6 rounded-xl bg-red-500/15 p-4 text-sm text-red-300">No se pudo cargar ({error}).</p>
@@ -212,10 +248,10 @@ export default function TestsPage() {
                   <div className="rounded-2xl border border-borde bg-superficie p-4">
                     <p className="etiqueta text-tenue">Test al día</p>
                     <p className="titulo mt-1 text-3xl text-texto">
-                      {datos.jugadores.length ? Math.round((conTest.length / datos.jugadores.length) * 100) : 0}%
+                      {jugadores.length ? Math.round((conTest.length / jugadores.length) * 100) : 0}%
                     </p>
                     <p className="text-xs text-suave">
-                      {conTest.length} de {datos.jugadores.length}, últimos {MESES_AL_DIA} meses
+                      {conTest.length} de {jugadores.length}, últimos {MESES_AL_DIA} meses
                     </p>
                   </div>
                   <div className="rounded-2xl border border-borde bg-superficie p-4">
@@ -224,16 +260,19 @@ export default function TestsPage() {
                     <p className="text-xs text-suave">De los tests al día</p>
                   </div>
                   <div className="rounded-2xl border border-borde bg-superficie p-4">
-                    <p className="etiqueta text-tenue">Estándar</p>
+                    <p className="etiqueta text-tenue">Estándar{nombreGrupo ? ` · ${nombreGrupo}` : ""}</p>
                     <p className="titulo mt-1 text-3xl text-texto">{estandar === undefined ? "—" : conUnidad(test, estandar)}</p>
+                    {grupoEst && estandar === undefined && (
+                      <p className="text-xs text-suave">Usa el de la división{estDivision !== undefined ? `: ${conUnidad(test, estDivision)}` : ""}</p>
+                    )}
                     <div className="text-xs text-suave">
                       {carga ? (
                         <EditorEstandar
-                          key={`${div}-${test.id}-${estandar}`}
+                          key={`${div}-${test.id}-${grupoEst}-${estandar}`}
                           valor={estandar}
                           test={test}
                           onGuardar={async (v) => {
-                            await guardarEstandar(div, test.id, v, uid);
+                            await guardarEstandar(div, test.id, v, uid, grupoEst ?? undefined);
                             cargar();
                           }}
                         />
@@ -241,10 +280,11 @@ export default function TestsPage() {
                         "Lo define el preparador físico"
                       )}
                     </div>
+                    {!grupoEst && <p className="mt-1 text-xs text-tenue">Por puesto: elegí un puesto (Pilares, Hooker…).</p>}
                   </div>
                   <div className="rounded-2xl border border-borde bg-superficie p-4">
                     <p className="etiqueta text-tenue">Debajo del estándar</p>
-                    <p className={`titulo mt-1 text-3xl ${debajo ? "text-amber-300" : "text-texto"}`}>{estandar === undefined ? "—" : debajo}</p>
+                    <p className={`titulo mt-1 text-3xl ${debajo ? "text-amber-300" : "text-texto"}`}>{conEstandar ? debajo : "—"}</p>
                     <p className="text-xs text-suave">{test.mejor === "menos" ? "Menor es mejor" : "Mayor es mejor"}</p>
                   </div>
                 </div>
@@ -262,9 +302,16 @@ export default function TestsPage() {
                       </tr>
                     </thead>
                     <tbody>
+                      {filas.length === 0 && (
+                        <tr>
+                          <td colSpan={5} className="py-3 text-suave">
+                            No hay jugadores {puesto ? "con ese puesto " : ""}en {nombreDivision(div)}.
+                          </td>
+                        </tr>
+                      )}
                       {filas.map(({ j, r }) => {
                         const m = r ? mejora(test, r) : null;
-                        const cumple = r ? cumpleEstandar(test, r.ultimo.valor, estandar) : null;
+                        const cumple = r ? cumpleEstandar(test, r.ultimo.valor, estandarJ(j)) : null;
                         const viejo = r && !alDia(r.ultimo.fecha, hoy);
                         return (
                           <tr key={j.id} className="border-t border-borde">
@@ -345,6 +392,8 @@ export default function TestsPage() {
                 const existente = planilla === "nueva" ? (datos.jornadas.find((x) => x.testId === test.id && x.fecha === fecha) ?? null) : planilla;
                 const r = existente && planilla === "nueva" ? { ...existente.resultados, ...resultados } : resultados;
                 await guardarJornada({ divisionId: div, fecha, testId: test.id, uid, resultados: r, existente });
+                // El ranking que ven los jugadores; si falla, la jornada ya quedó guardada (se rearma con el botón)
+                await recalcularRankingTests(div, datos.jugadores).catch(() => {});
                 setPlanilla(null);
                 cargar();
               }}
@@ -364,6 +413,7 @@ export default function TestsPage() {
                       });
                       if (!ok) return;
                       await borrarJornada(planilla, uid);
+                      await recalcularRankingTests(div, datos.jugadores).catch(() => {});
                       setPlanilla(null);
                       cargar();
                     }

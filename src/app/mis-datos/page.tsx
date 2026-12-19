@@ -8,12 +8,16 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { useEquipos } from "@/components/equipos/useEquipos";
 import { aMedicionMes, PesoDelJugador, type MedicionGuardada } from "@/components/mediciones/PesoDelJugador";
 import { BarraApp } from "@/components/navegacion/BarraApp";
+import { MiFoto } from "@/components/perfil/MiFoto";
+import { leerControles } from "@/components/nutricion/datos";
 import { nombreDivision } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
-import { textoPuesto } from "@/lib/plantel";
+import { conControles } from "@/lib/mediciones";
+import type { ControlAntropometrico } from "@/lib/nutricion";
+import { iniciales, textoPuesto } from "@/lib/plantel";
 import type { Jugador } from "@/lib/types";
 
-// Mis datos: el jugador ve sus datos y su peso/altura, y edita su celular y su contacto de emergencia.
+// Mis datos: el jugador carga su foto (selfie o imagen), ve sus datos y su peso/altura, y edita su celular y su contacto de emergencia.
 // ⚠️ Regla de oro: guardar no le envía nada a nadie. Autorizado por los admins (12/2026).
 
 interface Contacto {
@@ -79,6 +83,7 @@ export default function MisDatosPage() {
   const [jugador, setJugador] = useState<Jugador | null>(null);
   const [privado, setPrivado] = useState<Privado | null>(null);
   const [mediciones, setMediciones] = useState<MedicionGuardada[]>([]);
+  const [controles, setControles] = useState<ControlAntropometrico[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const [celular, setCelular] = useState("");
@@ -93,8 +98,9 @@ export default function MisDatosPage() {
       getDoc(doc(db, "jugadores", jugadorId)),
       getDoc(doc(db, "jugadores", jugadorId, "privado", "datos")),
       getDocs(collection(db, "jugadores", jugadorId, "mediciones")),
+      leerControles(jugadorId),
     ])
-      .then(([j, p, m]) => {
+      .then(([j, p, m, cs]) => {
         setJugador(j.exists() ? ({ id: j.id, ...j.data() } as Jugador) : null);
         const priv = (p.exists() ? p.data() : {}) as Privado;
         setPrivado(priv);
@@ -105,6 +111,7 @@ export default function MisDatosPage() {
           telefono: priv.contactoEmergencia?.telefono ?? "",
         });
         setMediciones(m.docs.map((d) => d.data() as MedicionGuardada));
+        setControles(cs);
       })
       .catch((e) => setError((e as Error).message));
   }, [jugadorId]);
@@ -166,7 +173,9 @@ export default function MisDatosPage() {
           <p className="mt-6 text-tenue">Cargando…</p>
         ) : (
           <>
-            <section className="mt-6 rounded-2xl border border-borde bg-superficie p-4">
+            {/* Foto de perfil: selfie o imagen (solo él la sube o la borra; también está en Mi cuenta) */}
+            <MiFoto jugadorId={jugador.id} iniciales={iniciales(jugador)} />
+            <section className="mt-3 rounded-2xl border border-borde bg-superficie p-4">
               <h2 className="etiqueta text-tenue">Datos básicos</h2>
               <dl className="mt-2 grid grid-cols-2 gap-x-4">
                 <Dato etiqueta="Apellido y nombre" valor={`${jugador.apellido}, ${jugador.nombre}`} />
@@ -231,7 +240,10 @@ export default function MisDatosPage() {
 
             <section className="mt-4 rounded-2xl border border-borde bg-superficie p-4">
               <h2 className="etiqueta text-tenue">Peso y altura</h2>
-              <PesoDelJugador mediciones={mediciones.map(aMedicionMes)} />
+              <PesoDelJugador mediciones={conControles(mediciones.map(aMedicionMes), controles)} />
+              <p className="mt-2 text-xs text-tenue">
+                Los cargás vos en <Link href="/nutricion/registro/" className="underline">Mi nutrición</Link> o la nutricionista en el consultorio.
+              </p>
             </section>
           </>
         )}

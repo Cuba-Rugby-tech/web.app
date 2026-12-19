@@ -20,6 +20,7 @@ import { useConfirmar } from "@/components/ui/Confirmacion";
 import {
   guardarCambiosPlanilla,
   leerPartidos,
+  leerPartidosVigentes,
   precargarFormacion,
   repetirFormacion,
   vaciarFormacion,
@@ -601,7 +602,7 @@ function ElegirPartido({
   useEffect(() => {
     let vigente = true;
     const hoy = fechaLocal();
-    leerPartidos(clave ? clave.split(",") : [])
+    leerPartidosVigentes(clave ? clave.split(",") : [])
       .then(
         (ps) =>
           vigente &&

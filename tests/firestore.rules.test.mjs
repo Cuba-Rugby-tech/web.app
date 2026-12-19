@@ -808,6 +808,11 @@ describe("tests físicos", () => {
     await assertFails(getDoc(doc(db(STAFF), "testsEstandares", "m19")));
     await assertSucceeds(getDoc(doc(db(MED), "testsEstandares", "m19")));
     await assertFails(getDoc(doc(db(AT), "testsEstandares", "plantel")));
+    // Estándar por puesto: lo carga el PF; el staff no; campo desconocido no
+    await assertSucceeds(setDoc(doc(db(PF), "testsEstandares", "plantel"), { porPuesto: { bronco: { pilares: 330 } } }, { merge: true }));
+    await assertFails(setDoc(doc(db(STAFF), "testsEstandares", "plantel"), { porPuesto: { bronco: { pilares: 330 } } }, { merge: true }));
+    await assertFails(setDoc(doc(db(PF), "testsEstandares", "plantel"), { porPuesto: "x" }, { merge: true }));
+    await assertFails(setDoc(doc(db(PF), "testsEstandares", "plantel"), { otro: 1 }, { merge: true }));
   });
 
   test("admin autoriza a un preparador físico, que crea su perfil", async () => {
@@ -890,6 +895,133 @@ describe("partidos", () => {
   });
 });
 
+describe("agenda de partidos (jugador)", () => {
+  const partido = (extra = {}) => ({
+    divisionId: "plantel", equipoId: null, temporada: "2026", fecha: "2026-04-04", hora: "15:30", rival: "Rival Ficticio",
+    condicion: "local", lugar: null, torneo: null, estado: "programado", puntosFavor: null, puntosContra: null, planilla: {},
+    creadoPor: STAFF.uid, ...extra,
+  });
+  const agenda = (extra = {}) => ({
+    divisionId: "plantel", equipoId: null, fecha: "2026-04-04", hora: "15:30", rival: "Rival Ficticio",
+    condicion: "local", lugar: null, estado: "programado", ...extra,
+  });
+
+  test("el staff la escribe junto con el partido y la borra con él", async () => {
+    const s = db(STAFF);
+    const lote = writeBatch(s);
+    lote.set(doc(s, "partidos", "p1"), partido());
+    lote.set(doc(s, "agendaPartidos", "p1"), agenda());
+    await assertSucceeds(lote.commit());
+    await assertSucceeds(setDoc(doc(s, "agendaPartidos", "p1"), agenda({ hora: "16:00" })));
+    const borrar = writeBatch(s);
+    borrar.delete(doc(s, "partidos", "p1"));
+    borrar.delete(doc(s, "agendaPartidos", "p1"));
+    await assertSucceeds(borrar.commit());
+  });
+
+  test("sin partido, de otra división o con campos de más: no", async () => {
+    const s = db(STAFF);
+    await assertFails(setDoc(doc(s, "agendaPartidos", "p9"), agenda()));
+    await assertSucceeds(setDoc(doc(s, "partidos", "p1"), partido()));
+    await assertFails(setDoc(doc(s, "agendaPartidos", "p1"), agenda({ planilla: {} })));
+    await assertFails(setDoc(doc(db(COORD), "agendaPartidos", "p1"), agenda({ divisionId: "m19" })));
+    await assertFails(setDoc(doc(db(JUG), "agendaPartidos", "p1"), agenda()));
+  });
+
+  test("el jugador lee la agenda de su división, no la de otra ni el partido", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const d = ctx.firestore();
+      await setDoc(doc(d, "partidos", "p1"), partido());
+      await setDoc(doc(d, "agendaPartidos", "p1"), agenda());
+      await setDoc(doc(d, "agendaPartidos", "p2"), agenda({ divisionId: "m19" }));
+    });
+    const j = db(JUG);
+    await assertSucceeds(getDoc(doc(j, "agendaPartidos", "p1")));
+    await assertSucceeds(getDocs(query(collection(j, "agendaPartidos"), where("divisionId", "==", "plantel"))));
+    await assertFails(getDoc(doc(j, "agendaPartidos", "p2")));
+    await assertFails(getDocs(query(collection(j, "agendaPartidos"), where("divisionId", "==", "m19"))));
+    await assertFails(getDoc(doc(j, "partidos", "p1")));
+    for (const u of [MED, PF, NUT]) await assertFails(getDoc(doc(db(u), "agendaPartidos", "p1")));
+    await assertSucceeds(getDoc(doc(db(AT), "agendaPartidos", "p1")));
+  });
+});
+
+describe("citas (médico, nutricionista y PF)", () => {
+  const cita = (u, extra = {}) => ({
+    tipo: "test", divisionId: "plantel", jugadorId: null, jugadorNombre: null, fecha: "2027-03-10", hora: "18:00",
+    lugar: "Gimnasio Núñez", nota: "", creadaPor: u.uid, ...extra,
+  });
+
+  test("cada rol carga solo su tipo; el admin, todos", async () => {
+    await assertSucceeds(setDoc(doc(db(PF), "citas", "c1"), cita(PF)));
+    await assertFails(setDoc(doc(db(PF), "citas", "c2"), cita(PF, { tipo: "medica" })));
+    await assertSucceeds(setDoc(doc(db(MED), "citas", "c3"), cita(MED, { tipo: "medica", jugadorId: "11111111", jugadorNombre: "Uno, Jug" })));
+    await assertFails(setDoc(doc(db(MED), "citas", "c4"), cita(MED, { tipo: "nutricion" })));
+    await assertSucceeds(setDoc(doc(db(NUT), "citas", "c5"), cita(NUT, { tipo: "nutricion" })));
+    await assertSucceeds(setDoc(doc(db(ADMIN), "citas", "c6"), cita(ADMIN, { tipo: "medica" })));
+    for (const u of [STAFF, MAN, AT, COORD, JUG]) await assertFails(setDoc(doc(db(u), "citas", "x"), cita(u)));
+  });
+
+  test("valida campos: jugador de la división, fecha, hora, lugar, nota y creador", async () => {
+    const s = db(PF);
+    await assertFails(setDoc(doc(s, "citas", "c1"), cita(PF, { jugadorId: "22222222" }))); // es de M19
+    await assertFails(setDoc(doc(s, "citas", "c1"), cita(PF, { hora: "25:00" })));
+    await assertFails(setDoc(doc(s, "citas", "c1"), cita(PF, { lugar: "" })));
+    await assertFails(setDoc(doc(s, "citas", "c1"), cita(PF, { nota: "x".repeat(101) })));
+    await assertFails(setDoc(doc(s, "citas", "c1"), cita(PF, { creadaPor: "otro" })));
+    await assertFails(setDoc(doc(s, "citas", "c1"), cita(PF, { divisionId: "primera" })));
+    await assertFails(setDoc(doc(s, "citas", "c1"), cita(PF, { diagnostico: "x" })));
+  });
+
+  test("el mismo rol edita y borra; otro rol no ve ni toca", async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), "citas", "c1"), cita({ uid: "otro-pf" }, { tipo: "test" })));
+    await assertSucceeds(updateDoc(doc(db(PF), "citas", "c1"), { hora: "19:00" }));
+    await assertFails(updateDoc(doc(db(PF), "citas", "c1"), { tipo: "medica" }));
+    await assertFails(updateDoc(doc(db(PF), "citas", "c1"), { creadaPor: PF.uid }));
+    for (const u of [MED, NUT, STAFF, MAN, AT, COORD]) {
+      await assertFails(getDoc(doc(db(u), "citas", "c1")));
+      await assertFails(deleteDoc(doc(db(u), "citas", "c1")));
+    }
+    await assertSucceeds(getDocs(query(collection(db(PF), "citas"), where("tipo", "==", "test"))));
+    await assertFails(getDocs(query(collection(db(PF), "citas"), where("tipo", "==", "medica"))));
+    await assertSucceeds(deleteDoc(doc(db(PF), "citas", "c1")));
+  });
+
+  test("el jugador ve las suyas y las de su división, no las de otro", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const d = ctx.firestore();
+      await setDoc(doc(d, "citas", "suya"), cita(MED, { tipo: "medica", jugadorId: "11111111" }));
+      await setDoc(doc(d, "citas", "div"), cita(PF));
+      await setDoc(doc(d, "citas", "otro"), cita(MED, { tipo: "medica", divisionId: "m19", jugadorId: "22222222" }));
+      await setDoc(doc(d, "citas", "otradiv"), cita(PF, { divisionId: "m19" }));
+    });
+    const j = db(JUG);
+    await assertSucceeds(getDoc(doc(j, "citas", "suya")));
+    await assertSucceeds(getDoc(doc(j, "citas", "div")));
+    await assertFails(getDoc(doc(j, "citas", "otro")));
+    await assertFails(getDoc(doc(j, "citas", "otradiv")));
+    await assertSucceeds(getDocs(query(collection(j, "citas"), where("jugadorId", "==", "11111111"))));
+    await assertSucceeds(getDocs(query(collection(j, "citas"), where("divisionId", "==", "plantel"), where("jugadorId", "==", null))));
+    await assertFails(getDocs(query(collection(j, "citas"), where("divisionId", "==", "plantel"))));
+    await assertFails(updateDoc(doc(j, "citas", "suya"), { hora: "10:00" }));
+  });
+});
+
+describe("módulos del jugador por división", () => {
+  test("admin y Capitanía los cambian; staff y jugador no; valida el formato", async () => {
+    await assertSucceeds(updateDoc(doc(db(COORD), "divisiones", "plantel"), { modulosJugador: { gimnasio: false, nutricion: true, tests: true } }));
+    await assertSucceeds(updateDoc(doc(db(ADMIN), "divisiones", "plantel"), { modulosJugador: { gimnasio: true, nutricion: true, tests: false } }));
+    await assertFails(updateDoc(doc(db(COORD), "divisiones", "plantel"), { modulosJugador: { gimnasio: "no" } }));
+    await assertFails(updateDoc(doc(db(COORD), "divisiones", "plantel"), { modulosJugador: { lesiones: false } }));
+    await assertFails(updateDoc(doc(db(COORD), "divisiones", "plantel"), { modulosJugador: { gimnasio: false }, qr: false }));
+    for (const u of [STAFF, MAN, PF, NUT, JUG]) {
+      await assertFails(updateDoc(doc(db(u), "divisiones", "plantel"), { modulosJugador: { gimnasio: false } }));
+    }
+    await assertSucceeds(getDoc(doc(db(JUG), "divisiones", "plantel")));
+  });
+});
+
 describe("calendario (días libres)", () => {
   test("el staff marca y quita días libres de su división; nada más", async () => {
     await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "divisiones", "m19"), { nombre: "M19", orden: 3 }));
@@ -897,6 +1029,7 @@ describe("calendario (días libres)", () => {
     await assertSucceeds(updateDoc(doc(s, "divisiones", "plantel"), { "diasLibres.2026-12-25": "Navidad" }));
     await assertSucceeds(updateDoc(doc(s, "divisiones", "plantel"), { diasLibres: {} }));
     await assertFails(updateDoc(doc(s, "divisiones", "plantel"), { horarios: [] }));
+    await assertFails(updateDoc(doc(s, "divisiones", "plantel"), { temporadas: { 2027: { inicio: "2027-03-01", fin: "2027-11-30" } } }));
     await assertFails(updateDoc(doc(s, "divisiones", "plantel"), { diasLibres: "x" }));
     await assertFails(updateDoc(doc(s, "divisiones", "m19"), { "diasLibres.2026-12-25": "Navidad" }));
   });
@@ -904,6 +1037,15 @@ describe("calendario (días libres)", () => {
   test("coordinación marca en cualquier división; jugador, médico y PF no", async () => {
     await assertSucceeds(updateDoc(doc(db(COORD), "divisiones", "plantel"), { "diasLibres.2026-12-25": "Navidad" }));
     for (const u of [JUG, MED, PF]) await assertFails(updateDoc(doc(db(u), "divisiones", "plantel"), { "diasLibres.2026-12-31": "" }));
+  });
+
+  test("inicio y fin de temporada: los editan coordinación y admin; staff, jugador, médico y PF no", async () => {
+    const t = { temporadas: { 2027: { inicio: "2027-03-01", fin: "2027-11-30" } } };
+    await assertSucceeds(updateDoc(doc(db(COORD), "divisiones", "plantel"), t));
+    await assertSucceeds(updateDoc(doc(db(ADMIN), "divisiones", "plantel"), t));
+    await assertFails(updateDoc(doc(db(COORD), "divisiones", "plantel"), { temporadas: "x" }));
+    const otra = { temporadas: { 2027: { inicio: "2027-03-15", fin: "2027-11-30" } } }; // un valor distinto (escribir el mismo no cambia nada)
+    for (const u of [STAFF, JUG, MED, PF]) await assertFails(updateDoc(doc(db(u), "divisiones", "plantel"), otra));
   });
 });
 
@@ -1025,6 +1167,16 @@ describe("gimnasio", () => {
     await assertSucceeds(deleteDoc(doc(db(PF), "gimnasioRutinas", "r1")));
   });
 
+  test("rutina con bloques y superseries: hasta 20 ejercicios", async () => {
+    const l = { ejercicioId: "remo", series: 3, reps: 8, repsMax: 10, kg: null, pct: null, bloque: "Fuerza", junto: true, seg: false, lado: false };
+    await assertSucceeds(setDoc(doc(db(PF), "gimnasioRutinas", "r20"), rutina({ ejercicios: Array(20).fill(l) })));
+    await assertFails(setDoc(doc(db(PF), "gimnasioRutinas", "r21"), rutina({ ejercicios: Array(21).fill(l) })));
+    // Plan en varias semanas (opcional): 2 a 8 semanas
+    await assertSucceeds(setDoc(doc(db(PF), "gimnasioRutinas", "rp"), rutina({ semanas: 4, inicio: "2027-03-01" })));
+    await assertFails(setDoc(doc(db(PF), "gimnasioRutinas", "rp9"), rutina({ semanas: 9, inicio: "2027-03-01" })));
+    await assertFails(setDoc(doc(db(PF), "gimnasioRutinas", "rp1"), rutina({ semanas: 4, inicio: 20270301 })));
+  });
+
   test("staff, médico y jugador no arman rutinas; el jugador lee solo las de su división", async () => {
     await assertFails(setDoc(doc(db(STAFF), "gimnasioRutinas", "r1"), rutina({ actualizadaPor: STAFF.uid })));
     await assertFails(setDoc(doc(db(MED), "gimnasioRutinas", "r1"), rutina({ actualizadaPor: MED.uid })));
@@ -1058,6 +1210,15 @@ describe("gimnasio", () => {
     await assertFails(setDoc(doc(j, "gimnasioAvisos", `11111111_${hoy}_r2`), aviso(hoy, { rutinaId: "r2" })));
     await assertFails(setDoc(doc(j, "gimnasioAvisos", `22222222_${hoy}_r1`), aviso(hoy, { jugadorId: "22222222" })));
     await assertFails(setDoc(doc(j, "gimnasioAvisos", `11111111_${hoy}_r1`), aviso(hoy, { rpe: 11 })));
+    // Wellness opcional (1 a 5)
+    await assertSucceeds(setDoc(doc(j, "gimnasioAvisos", `11111111_${hace(1)}_r1`), aviso(hace(1), { sueno: 4, energia: 2, estres: null })));
+    await assertFails(setDoc(doc(j, "gimnasioAvisos", `11111111_${hace(1)}_r1`), aviso(hace(1), { sueno: 6 })));
+    await assertFails(setDoc(doc(j, "gimnasioAvisos", `11111111_${hace(1)}_r1`), aviso(hace(1), { animo: 3 })));
+    // Registro serie por serie (opcional, hasta 20 ejercicios)
+    const serie = { ejercicioId: "sentadilla", series: [{ reps: 5, kg: 100, rir: 2 }] };
+    await assertSucceeds(setDoc(doc(j, "gimnasioAvisos", `11111111_${hace(1)}_r1`), aviso(hace(1), { ejercicios: [serie] })));
+    await assertFails(setDoc(doc(j, "gimnasioAvisos", `11111111_${hace(1)}_r1`), aviso(hace(1), { ejercicios: Array(21).fill(serie) })));
+    await assertFails(setDoc(doc(j, "gimnasioAvisos", `11111111_${hace(1)}_r1`), aviso(hace(1), { ejercicios: "sentadilla" })));
     await assertSucceeds(getDocs(query(collection(j, "gimnasioAvisos"), where("jugadorId", "==", "11111111"))));
     await assertSucceeds(getDocs(query(collection(db(PF), "gimnasioAvisos"), where("divisionId", "==", "plantel"))));
     await assertSucceeds(getDocs(query(collection(db(STAFF), "gimnasioAvisos"), where("divisionId", "==", "plantel"))));
@@ -1139,41 +1300,19 @@ describe("gimnasio", () => {
   });
 });
 
-describe("perfil mensual (peso y altura)", () => {
+describe("peso y altura (unificado con Nutrición)", () => {
   const med = (uid, extra = {}) => ({ mes: "2026-12", pesoKg: 92.5, estaturaM: 1.86, fuente: "R-360", fecha: serverTimestamp(), cargadoPor: uid, ...extra });
 
-  test("staff de la división, PF y médico cargan; el staff de otra división y el jugador no", async () => {
-    await assertSucceeds(setDoc(doc(db(STAFF), "jugadores", "11111111", "mediciones", "2026-12"), med(STAFF.uid)));
-    await assertSucceeds(setDoc(doc(db(PF), "jugadores", "22222222", "mediciones", "2026-12"), med(PF.uid)));
-    await assertSucceeds(setDoc(doc(db(MED), "jugadores", "22222222", "mediciones", "2026-11"), med(MED.uid, { mes: "2026-11" })));
-    await assertFails(setDoc(doc(db(STAFF), "jugadores", "22222222", "mediciones", "2026-12"), med(STAFF.uid))); // m19
-    await assertFails(setDoc(doc(db(JUG), "jugadores", "11111111", "mediciones", "2026-12"), med(JUG.uid)));
-    await assertSucceeds(getDoc(doc(db(JUG), "jugadores", "11111111", "mediciones", "2026-12"))); // ve lo suyo
+  test("mediciones mensuales: quedan como historial; ya no las cargan staff, PF ni médico", async () => {
+    for (const u of [STAFF, PF, MED, JUG]) await assertFails(setDoc(doc(db(u), "jugadores", "11111111", "mediciones", "2026-12"), med(u.uid)));
+    await assertSucceeds(getDoc(doc(db(JUG), "jugadores", "11111111", "mediciones", "2026-12")));
+    await assertSucceeds(getDoc(doc(db(STAFF), "jugadores", "11111111", "mediciones", "2026-12")));
   });
 
-  test("medición inválida: id que no es un mes, peso fuera de rango, sin datos o con otra fuente", async () => {
-    await assertFails(setDoc(doc(db(STAFF), "jugadores", "11111111", "mediciones", "bduar-2026"), med(STAFF.uid, { mes: "bduar-2026" })));
-    await assertFails(setDoc(doc(db(STAFF), "jugadores", "11111111", "mediciones", "2026-12"), med(STAFF.uid, { pesoKg: 250 })));
-    await assertFails(setDoc(doc(db(STAFF), "jugadores", "11111111", "mediciones", "2026-12"), med(STAFF.uid, { pesoKg: null, estaturaM: null })));
-    await assertFails(setDoc(doc(db(STAFF), "jugadores", "11111111", "mediciones", "2026-12"), med(STAFF.uid, { fuente: "BD.UAR" })));
-    await assertFails(setDoc(doc(db(STAFF), "jugadores", "11111111", "mediciones", "2026-12"), med(STAFF.uid, { mes: "2026-11" })));
-  });
-
-  test("resumen del mes: lo escribe quien carga en esa división; lo lee el staff de la división", async () => {
-    const r = { divisionId: "plantel", mes: "2026-12", jugadores: { "11111111": { pesoKg: 92.5, estaturaM: 1.86 } }, actualizada: serverTimestamp() };
-    await assertSucceeds(setDoc(doc(db(STAFF), "medicionesMes", "plantel_2026-12"), r));
-    await assertFails(setDoc(doc(db(STAFF), "medicionesMes", "m19_2026-12"), { ...r, divisionId: "m19" }));
-    await assertFails(setDoc(doc(db(STAFF), "medicionesMes", "plantel_2026-11"), r)); // id no coincide
-    await assertSucceeds(getDoc(doc(db(STAFF), "medicionesMes", "plantel_2026-12")));
-    await assertSucceeds(getDoc(doc(db(STAFF), "medicionesMes", "plantel_2026-10"))); // no existe
-    await assertFails(getDoc(doc(db(JUG), "medicionesMes", "plantel_2026-12")));
-  });
-
-  test("divisiones infantiles (M14 a M6) son válidas; M5 no", async () => {
-    const r = { mes: "2026-12", jugadores: {}, actualizada: serverTimestamp() };
-    await assertSucceeds(setDoc(doc(db(ADMIN), "medicionesMes", "m14_2026-12"), { ...r, divisionId: "m14" }));
-    await assertSucceeds(setDoc(doc(db(ADMIN), "medicionesMes", "m6_2026-12"), { ...r, divisionId: "m6" }));
-    await assertFails(setDoc(doc(db(ADMIN), "medicionesMes", "m5_2026-12"), { ...r, divisionId: "m5" }));
+  test("medicionesMes ya no existe (todo denegado)", async () => {
+    const r = { divisionId: "plantel", mes: "2026-12", jugadores: {}, actualizada: serverTimestamp() };
+    await assertFails(setDoc(doc(db(ADMIN), "medicionesMes", "plantel_2026-12"), r));
+    await assertFails(getDoc(doc(db(STAFF), "medicionesMes", "plantel_2026-12")));
   });
 });
 
@@ -1282,13 +1421,24 @@ describe("nutrición", () => {
     await assertFails(setDoc(doc(db(NUT), "jugadores", "11111111", "antropometria", "2026-03-11"), control(NUT.uid)));
     await assertFails(setDoc(ref(NUT), control(NUT.uid, { pesoKg: 250 })));
     await assertFails(setDoc(ref(NUT), control(NUT.uid, { temporada: 2025 })));
+    await assertSucceeds(setDoc(ref(NUT), control(NUT.uid, { estaturaM: 1.86 })));
+    await assertFails(setDoc(ref(NUT), control(NUT.uid, { estaturaM: 2.6 })));
   });
 
-  test("peso en casa: el jugador carga solo el peso, de los últimos 7 días", async () => {
+  test("divisiones infantiles (M14 a M6) son válidas en el control; M5 no", async () => {
+    const ref = (u) => doc(db(u), "jugadores", "11111111", "antropometria", "2026-03-10");
+    await assertSucceeds(setDoc(ref(NUT), control(NUT.uid, { divisionId: "m14" })));
+    await assertSucceeds(setDoc(ref(NUT), control(NUT.uid, { divisionId: "m6" })));
+    await assertFails(setDoc(ref(NUT), control(NUT.uid, { divisionId: "m5" })));
+  });
+
+  test("peso en casa: el jugador carga peso y estatura, de los últimos 7 días", async () => {
     const f = hoy();
     const ok = control(JUG.uid, { fecha: f, origen: "casa", adiposaG: null, muscularG: null, temporada: Number(f.slice(0, 4)) });
     await assertSucceeds(setDoc(doc(db(JUG), "jugadores", "11111111", "antropometria", `casa-${f}`), ok));
     await assertFails(setDoc(doc(db(JUG), "jugadores", "11111111", "antropometria", `casa-${f}`), { ...ok, adiposaG: 20000 }));
+    await assertSucceeds(setDoc(doc(db(JUG), "jugadores", "11111111", "antropometria", `casa-${f}`), { ...ok, estaturaM: 1.82 }));
+    await assertFails(setDoc(doc(db(JUG), "jugadores", "11111111", "antropometria", `casa-${f}`), { ...ok, estaturaM: 1.0 }));
     await assertFails(setDoc(doc(db(JUG), "jugadores", "11111111", "antropometria", f), ok));
     await assertFails(setDoc(doc(db(JUG), "jugadores", "22222222", "antropometria", `casa-${f}`), { ...ok, divisionId: "m19" }));
     await assertSucceeds(deleteDoc(doc(db(JUG), "jugadores", "11111111", "antropometria", `casa-${f}`)));
@@ -1392,6 +1542,25 @@ describe("rutinas individuales", () => {
     await assertSucceeds(setDoc(doc(db(JUG), "gimnasioAvisos", `11111111_${hoy}_i1`), aviso("i1")));
     await assertFails(setDoc(doc(db(JUG), "gimnasioAvisos", `11111111_${hoy}_i2`), aviso("i2")));
     await assertFails(setDoc(doc(db(JUG), "gimnasioAvisos", `11111111_${hoy}_nada`), aviso("nada")));
+  });
+
+  test("video y nota del ejercicio: los carga el PF; los leen staff, jugador, médico y AT", async () => {
+    const d = (uid, extra = {}) => ({
+      video: "https://youtu.be/abc123", nota: "Espalda neutra", actualizado: serverTimestamp(), actualizadoPor: uid, ...extra,
+    });
+    await assertSucceeds(setDoc(doc(db(PF), "gimnasioDetalles", "sentadilla"), d(PF.uid)));
+    await assertSucceeds(setDoc(doc(db(COORD), "gimnasioDetalles", "banca"), d(COORD.uid, { video: "https://drive.google.com/file/d/x/view", nota: null })));
+    await assertSucceeds(setDoc(doc(db(PF), "gimnasioDetalles", "sentadilla"), d(PF.uid, { video: null })));
+    await assertFails(setDoc(doc(db(PF), "gimnasioDetalles", "remo"), d(PF.uid, { video: "https://vimeo.com/1" })));
+    await assertFails(setDoc(doc(db(PF), "gimnasioDetalles", "remo"), d(PF.uid, { nota: "x".repeat(201) })));
+    await assertFails(setDoc(doc(db(PF), "gimnasioDetalles", "remo"), d(PF.uid, { otro: 1 })));
+    await assertFails(setDoc(doc(db(PF), "gimnasioDetalles", "remo"), d(COORD.uid)));
+    for (const u of [STAFF, JUG, MED, AT]) {
+      await assertFails(setDoc(doc(db(u), "gimnasioDetalles", `x-${u.uid}`), d(u.uid)));
+      await assertSucceeds(getDocs(collection(db(u), "gimnasioDetalles")));
+    }
+    await assertFails(deleteDoc(doc(db(STAFF), "gimnasioDetalles", "sentadilla")));
+    await assertSucceeds(deleteDoc(doc(db(PF), "gimnasioDetalles", "sentadilla")));
   });
 
   test("médico y AT leen el catálogo de ejercicios", async () => {
@@ -1771,5 +1940,59 @@ describe("resultados en vivo (familias sin login)", () => {
     await assertFails(updateDoc(doc(db(AT), "resultados", TOKEN), { "partidos.p1.favor": 5 }));
     await assertFails(deleteDoc(doc(db(AT), "resultados", TOKEN)));
     await assertSucceeds(deleteDoc(doc(db(STAFF), "resultados", TOKEN)));
+  });
+});
+
+describe("ranking de gimnasio", () => {
+  const fila = (extra = {}) => ({
+    divisionId: "plantel", temporada: "2026", nombre: "Jug Uno", puesto: null,
+    ejercicios: { sentadilla: { rm: 116.5, kg: 100, reps: 5, fecha: "2026-12-10" } },
+    actualizado: serverTimestamp(), ...extra,
+  });
+
+  test("el jugador escribe la suya con su nombre y puesto; la ven su división y el staff", async () => {
+    const j = db(JUG);
+    await assertSucceeds(setDoc(doc(j, "gimnasioRanking", "11111111"), fila()));
+    await assertFails(setDoc(doc(j, "gimnasioRanking", "11111111"), fila({ nombre: "Otro Nombre" })));
+    await assertFails(setDoc(doc(j, "gimnasioRanking", "11111111"), fila({ puesto: 9 })));
+    await assertFails(setDoc(doc(j, "gimnasioRanking", "11111111"), fila({ dni: "1" }))); // nada más de la ficha
+    await assertFails(setDoc(doc(j, "gimnasioRanking", "22222222"), fila({ divisionId: "m19", nombre: "Otro Dos" })));
+    await assertSucceeds(getDocs(query(collection(j, "gimnasioRanking"), where("divisionId", "==", "plantel"))));
+    await assertFails(getDocs(query(collection(j, "gimnasioRanking"), where("divisionId", "==", "m19"))));
+    await assertSucceeds(getDocs(query(collection(db(STAFF), "gimnasioRanking"), where("divisionId", "==", "plantel"))));
+    await assertFails(deleteDoc(doc(j, "gimnasioRanking", "11111111")));
+  });
+
+  test("el PF escribe y borra la de cualquiera; el staff no escribe", async () => {
+    await assertSucceeds(setDoc(doc(db(PF), "gimnasioRanking", "22222222"), fila({ divisionId: "m19", nombre: "Otro Dos" })));
+    await assertFails(setDoc(doc(db(STAFF), "gimnasioRanking", "11111111"), fila()));
+    await assertSucceeds(deleteDoc(doc(db(PF), "gimnasioRanking", "22222222")));
+  });
+});
+
+describe("ranking de tests", () => {
+  const fila = (extra = {}) => ({
+    divisionId: "plantel", temporada: "2026", nombre: "Jug Uno", puesto: null,
+    tests: { bronco: { valor: 295, fecha: "2026-11-10" } },
+    actualizado: serverTimestamp(), ...extra,
+  });
+
+  test("el PF la escribe con el nombre y puesto de la ficha; el jugador y el staff no escriben", async () => {
+    await assertSucceeds(setDoc(doc(db(PF), "testsRanking", "11111111"), fila()));
+    await assertSucceeds(setDoc(doc(db(PF), "testsRanking", "11111111"), fila({ tests: {} }))); // sin resultados
+    await assertFails(setDoc(doc(db(PF), "testsRanking", "11111111"), fila({ nombre: "Otro Nombre" })));
+    await assertFails(setDoc(doc(db(PF), "testsRanking", "11111111"), fila({ puesto: 9 })));
+    await assertFails(setDoc(doc(db(PF), "testsRanking", "11111111"), fila({ dni: "1" })));
+    await assertFails(setDoc(doc(db(JUG), "testsRanking", "11111111"), fila()));
+    await assertFails(setDoc(doc(db(STAFF), "testsRanking", "11111111"), fila()));
+  });
+
+  test("la leen los jugadores de la división y el staff; el PF borra", async () => {
+    await assertSucceeds(setDoc(doc(db(PF), "testsRanking", "11111111"), fila()));
+    await assertSucceeds(getDocs(query(collection(db(JUG), "testsRanking"), where("divisionId", "==", "plantel"))));
+    await assertFails(getDocs(query(collection(db(JUG), "testsRanking"), where("divisionId", "==", "m19"))));
+    await assertSucceeds(getDocs(query(collection(db(STAFF), "testsRanking"), where("divisionId", "==", "plantel"))));
+    await assertFails(deleteDoc(doc(db(JUG), "testsRanking", "11111111")));
+    await assertSucceeds(deleteDoc(doc(db(PF), "testsRanking", "11111111")));
   });
 });

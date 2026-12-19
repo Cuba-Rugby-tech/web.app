@@ -2,21 +2,22 @@
 
 import { useEffect, useState } from "react";
 
-import { leerEstandares, leerTestsJugador, type Estandares, type ResultadosJugador } from "@/components/tests/datos";
-import { conUnidad, cumpleEstandar, formatoValor, mejora, resumenTest, TESTS } from "@/lib/tests";
+import { leerEstandares, leerTestsJugador, type EstandaresDivision, type ResultadosJugador } from "@/components/tests/datos";
+import { nombreDivision } from "@/lib/estructura";
+import { conUnidad, cumpleEstandar, formatoValor, GRUPOS_PUESTO, grupoLinea, mejora, resumenTest, TESTS, type TestFisico } from "@/lib/tests";
 
 const fechaCorta = (f: string) => f.split("-").reverse().join("/");
 
-// Último y mejor resultado de cada test, con la evolución y el estándar de la división.
+// Último y mejor resultado de cada test, con la evolución y los objetivos (estándares) de la división y de su puesto.
 // La usan la ficha (staff, preparador físico, coordinación, admin) y "Mis tests" del jugador.
-export function TestsDelJugador({ jugadorId, divisionId }: { jugadorId: string; divisionId: string }) {
-  const [datos, setDatos] = useState<{ r: ResultadosJugador; e: Estandares } | null>(null);
+export function TestsDelJugador({ jugadorId, divisionId, puestoNumero }: { jugadorId: string; divisionId: string; puestoNumero: number | null }) {
+  const [datos, setDatos] = useState<{ r: ResultadosJugador; e: EstandaresDivision } | null>(null);
   const [error, setError] = useState(false);
 
   useEffect(() => {
     let vigente = true;
     setDatos(null);
-    Promise.all([leerTestsJugador(jugadorId), leerEstandares(divisionId).catch(() => ({}))])
+    Promise.all([leerTestsJugador(jugadorId), leerEstandares(divisionId).catch((): EstandaresDivision => ({ valores: {}, porPuesto: {} }))])
       .then(([r, e]) => vigente && setDatos({ r, e }))
       .catch(() => vigente && setError(true));
     return () => {
@@ -27,6 +28,8 @@ export function TestsDelJugador({ jugadorId, divisionId }: { jugadorId: string; 
   if (error) return <p className="mt-2 text-sm text-red-400">No se pudieron cargar los tests.</p>;
   if (!datos) return <p className="mt-2 text-sm text-tenue">Cargando…</p>;
 
+  const grupo = grupoLinea(puestoNumero);
+  const nombreGrupo = GRUPOS_PUESTO.find((g) => g.id === grupo)?.nombre ?? "";
   const filas = TESTS.map((t) => ({ t, r: resumenTest(t, datos.r[t.id]) })).filter((x) => x.r);
   if (filas.length === 0) return <p className="mt-2 text-sm text-suave">Todavía no hay tests cargados.</p>;
 
@@ -35,7 +38,8 @@ export function TestsDelJugador({ jugadorId, divisionId }: { jugadorId: string; 
       {filas.map(({ t, r }) => {
         if (!r) return null;
         const m = mejora(t, r);
-        const cumple = cumpleEstandar(t, r.ultimo.valor, datos.e[t.id]);
+        const deDivision = datos.e.valores?.[t.id] ?? null;
+        const dePuesto = grupo ? (datos.e.porPuesto?.[t.id]?.[grupo] ?? null) : null;
         return (
           <li key={t.id} className="py-2 text-sm">
             <div className="flex items-baseline justify-between gap-3">
@@ -51,15 +55,33 @@ export function TestsDelJugador({ jugadorId, divisionId }: { jugadorId: string; 
                 </span>
               )}
               {r.cantidad > 1 && <span>Mejor: {conUnidad(t, r.mejor.valor)}</span>}
-              {cumple !== null && (
-                <span className={cumple ? "text-green-300" : "text-amber-300"}>
-                  {cumple ? "✓ Estándar" : "⚠ Debajo del estándar"} ({conUnidad(t, datos.e[t.id]!)})
-                </span>
-              )}
             </p>
+            {(deDivision !== null || dePuesto !== null) && (
+              <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+                <Objetivo titulo={`Obj. ${nombreDivision(divisionId)}`} t={t} valor={r.ultimo.valor} objetivo={deDivision} />
+                {grupo && <Objetivo titulo={`Obj. ${nombreGrupo}`} t={t} valor={r.ultimo.valor} objetivo={dePuesto} />}
+              </div>
+            )}
           </li>
         );
       })}
     </ul>
+  );
+}
+
+// Objetivo (estándar) de la división o del puesto, con ✓ si lo cumple y ⚠ si no
+function Objetivo({ titulo, t, valor, objetivo }: { titulo: string; t: TestFisico; valor: number; objetivo: number | null }) {
+  const cumple = cumpleEstandar(t, valor, objetivo);
+  return (
+    <div className="rounded-lg border border-borde px-2 py-1 text-xs">
+      <span className="etiqueta block truncate text-[10px] text-tenue">{titulo}</span>
+      {objetivo === null ? (
+        <span className="text-tenue">Sin objetivo</span>
+      ) : (
+        <span className={`font-semibold ${cumple ? "text-green-300" : "text-amber-300"}`}>
+          {cumple ? "✓" : "⚠"} {conUnidad(t, objetivo)}
+        </span>
+      )}
+    </div>
   );
 }

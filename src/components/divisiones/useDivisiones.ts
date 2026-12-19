@@ -4,8 +4,9 @@ import { collection, getDocs } from "firebase/firestore";
 import { useCallback, useEffect, useState } from "react";
 
 import { getDb } from "@/lib/firebase/client";
-import type { DiasLibres } from "@/lib/calendario";
+import type { DiasLibres, TemporadasDivision } from "@/lib/calendario";
 import type { Horario } from "@/lib/horarios";
+import type { ModulosDivision } from "@/lib/modulos";
 
 export interface DivisionDoc {
   id: string;
@@ -13,7 +14,9 @@ export interface DivisionDoc {
   orden: number;
   horarios?: Horario[];
   diasLibres?: DiasLibres; // { "AAAA-MM-DD": motivo } (calendario)
+  temporadas?: TemporadasDivision; // { "AAAA": { inicio, fin } }: fuera del rango es receso
   qr?: boolean; // presente por QR (sin definir = valor por defecto, ver usaQR)
+  modulosJugador?: ModulosDivision; // módulos que ve el jugador (sin definir = valor por defecto, ver moduloActivo)
 }
 
 // Documentos de divisiones/{id} (nombre, orden, horarios)

@@ -9,6 +9,7 @@ import {
   escucharSesion,
   guardarDuracion,
   guardarRegistro,
+  sumarAlRanking,
   leerAvisosDivision,
   leerEjercicios,
   leerRutina,
@@ -41,10 +42,12 @@ import {
   type Registro,
   type Rutina,
   type SesionGimnasio,
+  rutinaDeSemana,
 } from "@/lib/gimnasio";
 import { coincideJugador } from "@/lib/plantel";
 import { resumenTest, testPorId, veTests } from "@/lib/tests";
 import type { AvisoGimnasio } from "@/lib/gimnasio";
+import { marcasDeLineas } from "@/lib/ranking";
 import type { Jugador } from "@/lib/types";
 
 // Gimnasio · PR B: registro de una sesión (división + fecha + rutina). El PF registra por jugador lo que hizo
@@ -110,7 +113,8 @@ export default function SesionGimnasioPage() {
       .then(([r, propios, js, ts]) => {
         if (!vigente) return;
         if (!r) return setError("No existe la rutina.");
-        setRutina(r);
+        // Con plan en semanas, lo de la semana de la sesión
+        setRutina(rutinaDeSemana(r, params.fecha));
         setEjercicios(catalogo(propios));
         setJugadores(
           js.docs
@@ -412,6 +416,9 @@ export default function SesionGimnasioPage() {
           onCerrar={() => setAbierto(null)}
           onGuardar={async (r) => {
             await guardarRegistro(datosSesion, abierto, r);
+            // Ranking: suma las marcas de esta sesión (queda la mejor de la temporada)
+            const j = jugadores?.find((x) => x.id === abierto);
+            if (r && j) await sumarAlRanking(j, marcasDeLineas(r.ejercicios, datosSesion.fecha));
             setAbierto(null);
           }}
         />

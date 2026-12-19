@@ -1,6 +1,6 @@
 // Módulo Entrenamientos: biblioteca de ejercicios de campo (utilidades puras, testeables sin Firebase).
 // Ejercicios: cargan AT, staff, manager, Capitanía y admin; planes: AT, Capitanía y admin. Los jugadores no ven nada.
-import { entrenamientosDeFecha, type DiasLibres } from "./calendario.ts";
+import { entrenamientosDeFecha, type DiasLibres, type TemporadasDivision } from "./calendario.ts";
 import type { Horario } from "./horarios.ts";
 import { normalizarBusqueda } from "./plantel.ts";
 
@@ -238,14 +238,21 @@ export function planAnterior(ids: string[], actual: string): string | null {
 }
 
 // Entrenamientos de un mes (AAAA-MM), hasta una fecha inclusive, sin días libres: [{ id, fecha, hora, lugar }]
-export function sesionesDelMes(divisionId: string, horarios: Horario[], libres: DiasLibres | undefined, mes: string, hasta?: string) {
+export function sesionesDelMes(
+  divisionId: string,
+  horarios: Horario[],
+  libres: DiasLibres | undefined,
+  mes: string,
+  hasta?: string,
+  temporadas?: TemporadasDivision,
+) {
   const [a, m] = mes.split("-").map(Number);
   const dias = new Date(a, m, 0).getDate();
   const out: { id: string; fecha: string; hora: string; lugar: string }[] = [];
   for (let d = 1; d <= dias; d++) {
     const fecha = `${mes}-${String(d).padStart(2, "0")}`;
     if (hasta && fecha > hasta) break;
-    for (const h of entrenamientosDeFecha(horarios, libres, fecha))
+    for (const h of entrenamientosDeFecha(horarios, libres, fecha, temporadas))
       out.push({ id: idPlan(divisionId, fecha, h.hora), fecha, hora: h.hora, lugar: h.lugar });
   }
   return out;

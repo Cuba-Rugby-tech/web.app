@@ -13,13 +13,18 @@ import { AccesoJugador } from "@/components/plantel/AccesoJugador";
 import { EditarJugador } from "@/components/plantel/EditarJugador";
 import { TestsDelJugador } from "@/components/tests/TestsDelJugador";
 import { aMedicionMes, PesoDelJugador } from "@/components/mediciones/PesoDelJugador";
+import { leerControles } from "@/components/nutricion/datos";
 import { GimnasioDelJugador } from "@/components/gimnasio/GimnasioDelJugador";
 import { RutinasIndividuales, veIndividuales } from "@/components/gimnasio/RutinasIndividuales";
 import { cargaGimnasio } from "@/lib/gimnasio";
 import { AsistenciaDelJugador } from "@/components/presentismo/AsistenciaDelJugador";
+import { CitasDelJugador } from "@/components/citas/CitasDelJugador";
+import { gestionaCitas } from "@/lib/citas";
 import { nombreDivision, TEMPORADA_ACTUAL } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { veDisponibilidad } from "@/lib/lesiones";
+import { conControles } from "@/lib/mediciones";
+import type { ControlAntropometrico } from "@/lib/nutricion";
 import { cargaPartidos } from "@/lib/partidos";
 import { edad, iniciales, textoPuesto } from "@/lib/plantel";
 import { esStaff, type Jugador } from "@/lib/types";
@@ -44,6 +49,7 @@ interface Medicion {
 interface Detalle {
   privado: Privado | null;
   mediciones: Medicion[];
+  controles: ControlAntropometrico[];
   temporadas: { anio: string; divisionId: string }[];
 }
 
@@ -113,11 +119,13 @@ export function FichaJugador({
     const db = getDb();
     (async () => {
       try {
-        const [priv, meds, temps] = await Promise.all([
+        const [priv, meds, controles, temps] = await Promise.all([
           // El preparador físico no ve los datos privados (contacto, obra social)
           getDoc(doc(db, "jugadores", jugador.id, "privado", "datos")).catch(() => null),
           // El asistente táctico no ve peso y altura
           getDocs(collection(db, "jugadores", jugador.id, "mediciones")).catch(() => ({ docs: [] })),
+          // Peso y estatura actuales: controles de Nutrición (12/2026)
+          leerControles(jugador.id).catch(() => []),
           // El preparador físico no ve el historial
           getDocs(collection(db, "jugadores", jugador.id, "temporadas")).catch(() => ({ docs: [] })),
         ]);
@@ -128,6 +136,7 @@ export function FichaJugador({
         setDetalle({
           privado: priv?.exists() ? (priv.data() as Privado) : null,
           mediciones,
+          controles,
           temporadas: temps.docs
             .map((d) => ({ anio: d.id, divisionId: String(d.data().divisionId ?? "") }))
             .sort((a, b) => b.anio.localeCompare(a.anio)),
@@ -245,7 +254,7 @@ export function FichaJugador({
         {perfil && !esAT && (
           <section className="mt-6">
             <h3 className="border-b border-borde pb-1 text-sm font-semibold text-acento">Tests físicos</h3>
-            <TestsDelJugador jugadorId={jugador.id} divisionId={jugador.divisionActual} />
+            <TestsDelJugador jugadorId={jugador.id} divisionId={jugador.divisionActual} puestoNumero={jugador.puestoNumero ?? null} />
           </section>
         )}
 
@@ -261,6 +270,10 @@ export function FichaJugador({
             <h3 className="border-b border-borde pb-1 text-sm font-semibold text-acento">Rutinas individuales</h3>
             <RutinasIndividuales perfil={perfil} uid={sesion.user.uid} jugador={jugador} />
           </section>
+        )}
+
+        {perfil && gestionaCitas(perfil) && sesion.estado === "conSesion" && (
+          <CitasDelJugador perfil={perfil} uid={sesion.user.uid} jugador={jugador} />
         )}
 
         {error && <p className="mt-6 text-sm text-red-400">No se pudo cargar el resto de la ficha.</p>}
@@ -287,7 +300,7 @@ export function FichaJugador({
             {!esAT && (
               <section className="mt-6">
                 <h3 className="border-b border-borde pb-1 text-sm font-semibold text-acento">Peso y altura</h3>
-                <PesoDelJugador mediciones={detalle.mediciones.map(aMedicionMes)} />
+                <PesoDelJugador mediciones={conControles(detalle.mediciones.map(aMedicionMes), detalle.controles)} />
               </section>
             )}
 

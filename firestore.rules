@@ -86,16 +86,6 @@ service cloud.firestore {
     }
 
     // Perfil mensual (peso y altura): staff de la división, PF, médico / kine, coordinación y admin
-    function cargaMediciones(divisionId) {
-      return esAdmin() || rol() == 'coordinacion' || esPF() || esMedico() || esStaffDe(divisionId);
-    }
-
-    function medicionValida(d) {
-      return (d.get('pesoKg', null) == null || (d.pesoKg is number && d.pesoKg >= 30 && d.pesoKg <= 200))
-        && (d.get('estaturaM', null) == null || (d.estaturaM is number && d.estaturaM >= 1.2 && d.estaturaM <= 2.3))
-        && (d.get('pesoKg', null) != null || d.get('estaturaM', null) != null);
-    }
-
     // Datos que edita el jugador en "Mis datos"
     function telefonoValido(t) {
       return t is string && t.matches('^[+0-9 ()-]{0,25}$');
@@ -205,12 +195,26 @@ service cloud.firestore {
       return d.get('diasLibres', {}) is map && d.get('diasLibres', {}).size() <= 400;
     }
 
+    // Inicio y fin de temporada por año: { "AAAA": { inicio, fin } } (fuera del rango es receso)
+    function temporadasValidas(d) {
+      return d.get('temporadas', {}) is map && d.get('temporadas', {}).size() <= 10;
+    }
+
+    // Módulos del jugador por división: { gimnasio, nutricion, tests } en true / false
+    function modulosJugadorValidos(m) {
+      return m is map && m.keys().hasOnly(['gimnasio', 'nutricion', 'tests'])
+        && m.get('gimnasio', true) is bool && m.get('nutricion', true) is bool && m.get('tests', true) is bool;
+    }
+
     match /divisiones/{divisionId} {
       allow read: if tienePerfil();
       allow write: if esAdmin();
-      // Coordinación solo edita los horarios de entrenamiento y los días libres
+      // Coordinación solo edita los horarios de entrenamiento, los días libres, el inicio y fin de temporada y los
+      // módulos que ve el jugador (solo ocultan: ver src/lib/modulos.ts)
       allow update: if rol() == 'coordinacion'
-        && soloCambia(['horarios', 'diasLibres'])
+        && soloCambia(['horarios', 'diasLibres', 'temporadas', 'modulosJugador'])
+        && temporadasValidas(request.resource.data)
+        && modulosJugadorValidos(request.resource.data.get('modulosJugador', {}))
         && request.resource.data.get('horarios', []) is list
         && request.resource.data.get('horarios', []).size() <= 14
         && diasLibresValidos(request.resource.data);
@@ -304,25 +308,17 @@ service cloud.firestore {
           && equipoValido(request.resource.data.get('equipoId', null), divisionDe(jugadorId));
       }
 
-      // Mediciones corporales (dato de salud; silo Rendimiento)
-      // Perfil mensual: id = AAAA-MM (una por mes; la de BD.UAR la escribe la importación del admin).
+      // Mediciones mensuales viejas (dato de salud): historial de "Peso y altura" y base de BD.UAR (bduar-{temporada}).
+      // Desde 12/2026 peso y estatura se cargan en Nutrición (antropometria); acá solo escribe el admin (importación).
       match /mediciones/{medicionId} {
         allow read: if veSalud() || esPF()
           || esElJugador(jugadorId)
           || esStaffDe(divisionDe(jugadorId));
         allow write: if esAdmin();
-        allow create, update: if cargaMediciones(divisionDe(jugadorId))
-          && medicionId.matches('^[0-9]{4}-[0-9]{2}$')
-          && request.resource.data.keys().hasOnly(['mes', 'pesoKg', 'estaturaM', 'fuente', 'fecha', 'cargadoPor'])
-          && request.resource.data.mes == medicionId
-          && request.resource.data.fuente == 'R-360'
-          && medicionValida(request.resource.data)
-          && request.resource.data.cargadoPor == request.auth.uid;
-        allow delete: if cargaMediciones(divisionDe(jugadorId)) && medicionId.matches('^[0-9]{4}-[0-9]{2}$');
       }
 
       // Nutrición · controles antropométricos (dato de salud). id = AAAA-MM-DD (consultorio, lo carga la
-      // nutricionista) o casa-AAAA-MM-DD (peso autorreportado por el jugador, últimos 7 días; ampliación 12/2026).
+      // nutricionista) o casa-AAAA-MM-DD (peso y estatura autorreportados por el jugador, últimos 7 días; ampliaciones 12/2026).
       match /antropometria/{controlId} {
         allow read: if veNutricion(jugadorId);
         allow create, update: if controlValido(request.resource.data)
@@ -342,18 +338,6 @@ service cloud.firestore {
           );
         allow delete: if cargaNutricion() || (esElJugador(jugadorId) && controlId.matches('^casa-.*'));
       }
-    }
-
-    // Resumen del perfil mensual por división y mes (para el KPI "% medidos"): id = {division}_{AAAA-MM}.
-    // jugadores = { jugadorId: { pesoKg, estaturaM } }. Se escribe junto con la medición.
-    match /medicionesMes/{mesId} {
-      allow read: if resource == null || veSalud() || esPF() || esStaffDe(resource.data.divisionId);
-      allow create, update: if cargaMediciones(request.resource.data.divisionId)
-        && request.resource.data.keys().hasOnly(['divisionId', 'mes', 'jugadores', 'actualizada'])
-        && divisionValida(request.resource.data.divisionId)
-        && request.resource.data.mes is string && request.resource.data.mes.matches('^[0-9]{4}-[0-9]{2}$')
-        && mesId == request.resource.data.divisionId + '_' + request.resource.data.mes
-        && request.resource.data.jugadores is map;
     }
 
     // ---------- Presentismo ----------
@@ -579,13 +563,14 @@ service cloud.firestore {
     }
 
     function controlValido(d) {
-      return d.keys().hasOnly(['fecha', 'origen', 'pesoKg', 'adiposaG', 'muscularG', 'divisionId', 'temporada', 'cargadoPor', 'creado'])
+      return d.keys().hasOnly(['fecha', 'origen', 'pesoKg', 'adiposaG', 'muscularG', 'estaturaM', 'divisionId', 'temporada', 'cargadoPor', 'creado'])
         && d.fecha is string && d.fecha.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && d.fecha <= hoyArgentina()
         && d.origen in ['consultorio', 'casa']
         && d.pesoKg is number && d.pesoKg >= 30 && d.pesoKg <= 200
         && enRango(d.get('adiposaG', null), 1000, 80000)
         && enRango(d.get('muscularG', null), 5000, 100000)
+        && enRango(d.get('estaturaM', null), 1.2, 2.3)
         && divisionValida(d.divisionId)
         && d.temporada is int && d.fecha.matches('^' + string(d.temporada) + '-.*')
         && d.cargadoPor == request.auth.uid
@@ -721,11 +706,32 @@ service cloud.firestore {
 
     // Estándares por división, los define el preparador físico: { valores: { test: valor } }
     // Los ven quienes ven tests (el staff, solo los de sus divisiones) y los jugadores de esa división.
+    // Ranking de tests (ampliación autorizada por los admins 12/2026): una ficha por jugador con nombre, puesto y su
+    // mejor resultado de la temporada por test (nada más de su ficha). La escriben el PF / Capitanía / admin al cargar
+    // tests; nombre y puesto tienen que ser los de su ficha. La leen los jugadores de la división y quienes ven tests.
+    function rankingTestsValido(d, jugadorId) {
+      let j = get(/databases/$(database)/documents/jugadores/$(jugadorId)).data;
+      return d.keys().hasOnly(['divisionId', 'temporada', 'nombre', 'puesto', 'tests', 'actualizado'])
+        && d.divisionId == j.divisionActual
+        && d.temporada == temporadaActual()
+        && d.nombre == j.nombre + ' ' + j.apellido
+        && d.puesto == j.get('puestoNumero', null)
+        && d.tests is map && d.tests.size() <= 20
+        && d.actualizado == request.time;
+    }
+
+    match /testsRanking/{jugadorId} {
+      allow read: if veTests(resource.data.divisionId) || esJugadorDe(resource.data.divisionId);
+      allow create, update: if cargaTests() && rankingTestsValido(request.resource.data, jugadorId);
+      allow delete: if cargaTests();
+    }
+
     match /testsEstandares/{divisionId} {
       allow read: if veTests(divisionId) || esJugadorDe(divisionId);
       allow write: if cargaTests()
-        && request.resource.data.keys().hasOnly(['valores', 'actualizada', 'actualizadaPor'])
-        && request.resource.data.valores is map;
+        && request.resource.data.keys().hasOnly(['valores', 'porPuesto', 'actualizada', 'actualizadaPor'])
+        && request.resource.data.get('valores', {}) is map
+        && request.resource.data.get('porPuesto', {}) is map;
     }
 
     // ---------- Gimnasio ----------
@@ -749,24 +755,42 @@ service cloud.firestore {
       allow delete: if cargaTests();
     }
 
+    // Video y nota técnica de cualquier ejercicio (del catálogo fijo o propio). Los carga el PF; los ve quien ve el catálogo.
+    match /gimnasioDetalles/{ejercicioId} {
+      allow read: if veGimnasio() || rol() in ['jugador', 'medico', 'at'];
+      allow create, update: if cargaTests()
+        && request.resource.data.keys().hasOnly(['video', 'nota', 'actualizado', 'actualizadoPor'])
+        && (request.resource.data.video == null
+          || (request.resource.data.video is string && request.resource.data.video.size() <= 300
+            && request.resource.data.video.matches('^https://((www|m)[.])?(youtube[.]com|youtu[.]be|drive[.]google[.]com)/[^ ]*$')))
+        && (request.resource.data.nota == null
+          || (request.resource.data.nota is string && request.resource.data.nota.size() <= 200))
+        && request.resource.data.actualizado == request.time
+        && request.resource.data.actualizadoPor == request.auth.uid;
+      allow delete: if cargaTests();
+    }
+
     function rutinaValida(d) {
       return d.nombre is string && d.nombre.size() > 0 && d.nombre.size() <= 40
         && d.grupo in ['todos', 'forwards', 'backs']
         && d.dias is list && d.dias.size() <= 7
-        && d.ejercicios is list && d.ejercicios.size() > 0 && d.ejercicios.size() <= 15
-        && d.temporada == temporadaActual();
+        && d.ejercicios is list && d.ejercicios.size() > 0 && d.ejercicios.size() <= 20
+        && d.temporada == temporadaActual()
+        // Plan en varias semanas (opcional): 2 a 8 semanas desde un lunes; cada semana se valida en la app
+        && (d.get('semanas', null) == null || (d.semanas is int && d.semanas >= 2 && d.semanas <= 8))
+        && (d.get('inicio', null) == null || (d.inicio is string && d.inicio.size() == 10));
     }
 
     match /gimnasioRutinas/{rutinaId} {
       allow read: if veTests(resource.data.divisionId) || esJugadorDe(resource.data.divisionId);
       allow create: if cargaTests()
         && request.resource.data.keys().hasOnly(['divisionId', 'temporada', 'nombre', 'grupo', 'dias', 'ejercicios',
-             'actualizada', 'actualizadaPor'])
+             'semanas', 'inicio', 'actualizada', 'actualizadaPor'])
         && divisionValida(request.resource.data.divisionId)
         && rutinaValida(request.resource.data)
         && request.resource.data.actualizadaPor == request.auth.uid;
       allow update: if cargaTests()
-        && soloCambia(['nombre', 'grupo', 'dias', 'ejercicios', 'actualizada', 'actualizadaPor'])
+        && soloCambia(['nombre', 'grupo', 'dias', 'ejercicios', 'semanas', 'inicio', 'actualizada', 'actualizadaPor'])
         && rutinaValida(request.resource.data)
         && request.resource.data.actualizadaPor == request.auth.uid;
       allow delete: if cargaTests();
@@ -837,8 +861,13 @@ service cloud.firestore {
       return rol() == 'jugador' && divisionDe(perfil().get('jugadorId', '-')) == divisionId;
     }
 
+    function unoACinco(v) {
+      return v == null || (v is int && v >= 1 && v <= 5);
+    }
+
     function avisoGimnasioValido(d, avisoId) {
-      return d.keys().hasOnly(['jugadorId', 'divisionId', 'rutinaId', 'rutinaNombre', 'fecha', 'semana', 'rpe', 'minutos', 'creado'])
+      return d.keys().hasOnly(['jugadorId', 'divisionId', 'rutinaId', 'rutinaNombre', 'fecha', 'semana', 'rpe', 'minutos', 'creado',
+             'sueno', 'energia', 'estres', 'ejercicios'])
         && esElJugador(d.jugadorId)
         && d.divisionId == divisionDe(d.jugadorId)
         && d.fecha is string && d.fecha.size() == 10
@@ -853,7 +882,33 @@ service cloud.firestore {
         && d.rutinaNombre is string && d.rutinaNombre.size() <= 60
         && (d.rpe == null || (d.rpe is int && d.rpe >= 1 && d.rpe <= 10))
         && (d.minutos == null || (d.minutos is int && d.minutos >= 1 && d.minutos <= 300))
+        // Wellness opcional (1 a 5)
+        && unoACinco(d.get('sueno', null)) && unoACinco(d.get('energia', null)) && unoACinco(d.get('estres', null))
+        // Registro serie por serie (12/2026, opcional): hasta 20 ejercicios; cada serie se valida en la app
+        // (src/lib/gimnasio.ts, validarEjerciciosHechos): las reglas no recorren listas
+        && (d.get('ejercicios', null) == null || (d.ejercicios is list && d.ejercicios.size() <= 20))
         && d.creado == request.time;
+    }
+
+    // Ranking de gimnasio (12/2026, autorizado por los admins): una ficha por jugador con su nombre, su puesto y
+    // su mejor marca de la temporada por ejercicio (nada más de su ficha). Lo escriben el propio jugador (al avisar
+    // con series) y el PF / Capitanía / admin; nombre y puesto tienen que ser los de su ficha.
+    // Lo leen los jugadores de la división y quienes ven el gimnasio de esa división.
+    function rankingValido(d, jugadorId) {
+      let j = get(/databases/$(database)/documents/jugadores/$(jugadorId)).data;
+      return d.keys().hasOnly(['divisionId', 'temporada', 'nombre', 'puesto', 'ejercicios', 'actualizado'])
+        && d.divisionId == j.divisionActual
+        && d.temporada == temporadaActual()
+        && d.nombre == j.nombre + ' ' + j.apellido
+        && d.puesto == j.get('puestoNumero', null)
+        && d.ejercicios is map && d.ejercicios.size() <= 60
+        && d.actualizado == request.time;
+    }
+
+    match /gimnasioRanking/{jugadorId} {
+      allow read: if veTests(resource.data.divisionId) || esJugadorDe(resource.data.divisionId);
+      allow create, update: if (esElJugador(jugadorId) || cargaTests()) && rankingValido(request.resource.data, jugadorId);
+      allow delete: if cargaTests();
     }
 
     // Rutinas individuales (readaptación, trabajo extra): las asignan PF, médico / kine, AT de la división,
@@ -1081,6 +1136,54 @@ service cloud.firestore {
           && request.resource.data.creadoPor == request.auth.uid;
         allow delete: if tomaLista(resource.data.divisionId);
       }
+    }
+
+    // Agenda del jugador (ampliación autorizada 12/2026): copia de cada partido sin planilla, formación ni resultado.
+    // id = id del partido. La escribe quien guarda o borra el partido, en el mismo lote. El jugador la lee para
+    // ver sus próximos partidos en el Inicio (no lee el partido entero). No se envía nada (regla de oro).
+    match /agendaPartidos/{partidoId} {
+      allow read: if veTodo() || esStaffDe(resource.data.divisionId) || esATDe(resource.data.divisionId)
+        || esJugadorDe(resource.data.divisionId);
+      allow create, update: if tomaLista(request.resource.data.divisionId)
+        && request.resource.data.keys().hasOnly(['divisionId', 'equipoId', 'fecha', 'hora', 'rival', 'condicion', 'lugar', 'estado'])
+        && existsAfter(/databases/$(database)/documents/partidos/$(partidoId))
+        && getAfter(/databases/$(database)/documents/partidos/$(partidoId)).data.divisionId == request.resource.data.divisionId
+        && partidoValido(request.resource.data);
+      allow delete: if tomaLista(resource.data.divisionId);
+    }
+
+    // ---------- Citas (ampliación autorizada 12/2026) ----------
+    // El médico / kine, la nutricionista o el PF citan a un jugador o a toda una división (jugadorId null).
+    // Cada tipo lo gestiona su rol y el admin (igual que tiposDe() en src/lib/citas.ts). El jugador ve las suyas y
+    // las de su división en su Inicio. No se envía nada (regla de oro).
+
+    function gestionaCita(tipo) {
+      return esAdmin() || (tipo == 'test' && esPF()) || (tipo == 'medica' && esMedico())
+        || (tipo == 'nutricion' && esNutri());
+    }
+
+    function citaValida(d) {
+      return d.keys().hasOnly(['tipo', 'divisionId', 'jugadorId', 'jugadorNombre', 'fecha', 'hora', 'lugar', 'nota',
+             'creadaPor', 'creada', 'actualizada'])
+        && d.tipo in ['test', 'medica', 'nutricion']
+        && divisionValida(d.divisionId)
+        && (d.jugadorId == null || (d.jugadorId is string && divisionDe(d.jugadorId) == d.divisionId))
+        && textoOpcional(d.get('jugadorNombre', null), 80)
+        && d.fecha is string && d.fecha.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.hora is string && d.hora.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+        && d.lugar is string && d.lugar.size() > 0 && d.lugar.size() <= 60
+        && d.nota is string && d.nota.size() <= 100;
+    }
+
+    match /citas/{citaId} {
+      allow read: if gestionaCita(resource.data.tipo) || esElJugador(resource.data.jugadorId)
+        || (resource.data.jugadorId == null && esJugadorDe(resource.data.divisionId));
+      allow create: if gestionaCita(request.resource.data.tipo) && citaValida(request.resource.data)
+        && request.resource.data.creadaPor == request.auth.uid;
+      allow update: if gestionaCita(resource.data.tipo) && gestionaCita(request.resource.data.tipo)
+        && citaValida(request.resource.data)
+        && request.resource.data.creadaPor == resource.data.creadaPor;
+      allow delete: if gestionaCita(resource.data.tipo);
     }
 
     // ---------- Registro de importaciones (auditoría) ----------

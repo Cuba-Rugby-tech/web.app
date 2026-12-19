@@ -16,10 +16,16 @@ import {
   catalogo,
   ejerciciosDelJugador,
   MESES_EJERCICIOS,
+  promedioWellness,
   semanasDelJugador,
+  sumarDias,
+  WELLNESS,
+  WELLNESS_BAJO,
   sesionesConAvisos,
   type Ejercicio,
   type SesionGimnasio,
+  adherencia,
+  SEMANAS_ADHERENCIA,
 } from "@/lib/gimnasio";
 import { fechaLocal } from "@/lib/presentismo";
 import { resumenTest, testPorId } from "@/lib/tests";
@@ -32,6 +38,7 @@ interface Datos {
   ejercicios: Ejercicio[];
   tests: ResultadosJugador;
   objetivo: number;
+  wellness: ReturnType<typeof promedioWellness>; // últimos 14 días
 }
 
 const fechaCorta = (f: string) => f.split("-").reverse().slice(0, 2).join("/");
@@ -75,6 +82,11 @@ export function GimnasioDelJugador({
             ejercicios: catalogo(propios),
             tests,
             objetivo: obj[divisionId],
+            wellness: promedioWellness(
+              avisos.filter(
+                (a) => a.jugadorId === jugadorId && a.fecha >= sumarDias(fechaLocal(), -14),
+              ),
+            ),
           }),
       )
       .catch(() => vigente && setError(true));
@@ -98,6 +110,11 @@ export function GimnasioDelJugador({
     );
 
   const semanas = semanasDelJugador(datos.sesiones, jugadorId, fechaLocal());
+  const adh = adherencia(
+    datos.sesiones.map((s) => s.fecha),
+    datos.objetivo,
+    fechaLocal(),
+  );
   const max = Math.max(1, ...semanas.map((s) => s.cargaInterna));
   const ejercicios = ejerciciosDelJugador(
     datos.sesiones,
@@ -114,9 +131,38 @@ export function GimnasioDelJugador({
         (a.e?.nombre ?? "").localeCompare(b.e?.nombre ?? "", "es"),
     );
 
+  const w = datos.wellness;
   return (
     <div className="mt-2">
-      <p className="text-xs text-tenue">
+      {w.n > 0 && (
+        <p className="mb-2 text-sm text-suave">
+          Wellness{" "}
+          <span className="text-xs text-tenue">(14 días · {w.n} avisos · 1 mal, 5 bien)</span>:{" "}
+          {WELLNESS.map((x, i) => (
+            <span key={x.id}>
+              {i > 0 && " · "}
+              {x.corto}{" "}
+              <span
+                className={`font-semibold ${w[x.id] != null && w[x.id]! <= WELLNESS_BAJO ? "text-amber-300" : "text-texto"}`}
+              >
+                {w[x.id]?.toLocaleString("es-AR") ?? "—"}
+              </span>
+            </span>
+          ))}
+        </p>
+      )}
+      {adh.pct !== null && (
+        <p className="text-sm text-suave">
+          Adherencia:{" "}
+          <span className={`font-semibold ${adh.pct >= 80 ? "text-texto" : "text-amber-300"}`}>
+            {adh.pct}%
+          </span>{" "}
+          <span className="text-xs text-tenue">
+            ({adh.hechas} de {adh.esperadas} sesiones · {SEMANAS_ADHERENCIA} semanas completas)
+          </span>
+        </p>
+      )}
+      <p className="mt-2 text-xs text-tenue">
         Últimas {semanas.length} semanas · objetivo {datos.objetivo} sesiones
       </p>
       <div

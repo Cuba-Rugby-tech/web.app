@@ -84,6 +84,7 @@ export function ResumenNutricion({ jugador, propio = false }: { jugador: Jugador
   const { objetivos: o, controles, horarios, agua } = datos;
   const ultPeso = ultimoCon(controles, "pesoKg");
   const ultAdiposa = ultimoCon(controles, "adiposaG", "consultorio");
+  const ultEstatura = ultimoCon(controles, "estaturaM");
   const rango: [number, number] | null = o.adiposaMinG != null && o.adiposaMaxG != null ? [o.adiposaMinG, o.adiposaMaxG] : null;
   const enRango = ultAdiposa && rango ? ultAdiposa.adiposaG! >= rango[0] && ultAdiposa.adiposaG! <= rango[1] : null;
   const kcal = kcalObjetivo(o);
@@ -125,6 +126,7 @@ export function ResumenNutricion({ jugador, propio = false }: { jugador: Jugador
             </Chip>
           )}
           {o.pesoObjetivoKg != null && <p className="mt-1 text-xs text-suave">Objetivo {fmt1(o.pesoObjetivoKg)} kg</p>}
+          {ultEstatura && <p className="mt-1 text-xs text-suave">Estatura {Math.round(ultEstatura.estaturaM! * 100)} cm</p>}
         </Kpi>
         <Kpi etiqueta="Masa adiposa" valor={ultAdiposa ? `${fmt0(ultAdiposa.adiposaG!)} g` : "—"}>
           {enRango !== null && <Chip tono={enRango ? "ok" : "alerta"}>{enRango ? "En rango ideal" : "Fuera del rango ideal"}</Chip>}

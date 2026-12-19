@@ -21,8 +21,11 @@ import {
 
 import { TEMPORADA_ACTUAL } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
+import { combinarMarcas, marcasDeTemporada, type FilaRanking, type Marcas } from "@/lib/ranking";
+import type { Jugador } from "@/lib/types";
 import {
   idEjercicio,
+  type DetalleEjercicio,
   type Ejercicio,
   type Grupo,
   type Rutina,
@@ -65,8 +68,41 @@ export async function crearEjercicio(
   });
 }
 
+// Borra el ejercicio propio y su video / nota
 export const borrarEjercicio = (id: string) =>
-  deleteDoc(doc(getDb(), "gimnasioEjercicios", id));
+  Promise.all([
+    deleteDoc(doc(getDb(), "gimnasioEjercicios", id)),
+    deleteDoc(doc(getDb(), "gimnasioDetalles", id)),
+  ]);
+
+// Video y nota de cada ejercicio (gimnasioDetalles/{ejercicioId})
+export async function leerDetalles(): Promise<Record<string, DetalleEjercicio>> {
+  const snap = await getDocs(collection(getDb(), "gimnasioDetalles"));
+  return Object.fromEntries(
+    snap.docs.map((d) => [
+      d.id,
+      { video: d.data().video ?? null, nota: d.data().nota ?? null },
+    ]),
+  );
+}
+
+// Sin video ni nota se borra el documento
+export async function guardarDetalle(
+  ejercicioId: string,
+  d: DetalleEjercicio,
+  uid: string,
+) {
+  const ref = doc(getDb(), "gimnasioDetalles", ejercicioId);
+  const video = d.video?.trim() || null;
+  const nota = d.nota?.trim() || null;
+  if (!video && !nota) return deleteDoc(ref);
+  await setDoc(ref, {
+    video,
+    nota,
+    actualizado: serverTimestamp(),
+    actualizadoPor: uid,
+  });
+}
 
 export async function leerRutinas(divisionId: string): Promise<Rutina[]> {
   const snap = await getDocs(
@@ -81,7 +117,7 @@ export async function leerRutinas(divisionId: string): Promise<Rutina[]> {
     .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
 }
 
-type DatosRutina = Pick<Rutina, "nombre" | "grupo" | "dias" | "ejercicios">;
+type DatosRutina = Pick<Rutina, "nombre" | "grupo" | "dias" | "ejercicios"> & Partial<Pick<Rutina, "semanas" | "inicio">>;
 
 // Firestore no acepta undefined: kg / pct van como null si no se usan
 const limpiar = (d: DatosRutina) => ({
@@ -94,6 +130,12 @@ const limpiar = (d: DatosRutina) => ({
     reps: l.reps,
     kg: l.kg ?? null,
     pct: l.pct ?? null,
+    bloque: l.bloque?.trim() || null,
+    junto: !!l.junto,
+    repsMax: l.repsMax ?? null,
+    seg: !!l.seg,
+    lado: !!l.lado,
+    prog: l.prog?.length ? l.prog.map((w) => ({ series: w.series, reps: w.reps, carga: w.carga ?? null })) : null,
   })),
 });
 
@@ -106,6 +148,9 @@ export async function guardarRutina(
   const db = getDb();
   const comun = {
     ...limpiar(d),
+    // Plan en varias semanas (solo rutinas de división)
+    semanas: d.semanas ?? null,
+    inicio: d.semanas ? (d.inicio ?? null) : null,
     actualizada: serverTimestamp(),
     actualizadaPor: uid,
   };
@@ -394,3 +439,60 @@ export async function guardarIndividual(
 }
 
 export const borrarIndividual = (id: string) => deleteDoc(doc(getDb(), "gimnasioIndividuales", id));
+
+// ---------- Ranking (autorizado 12/2026) ----------
+// Una ficha por jugador con su nombre, su puesto y su mejor marca de la temporada por ejercicio.
+
+const temporadaRanking = () => String(TEMPORADA_ACTUAL);
+
+const fichaRanking = (j: Pick<Jugador, "id" | "nombre" | "apellido" | "puestoNumero" | "divisionActual">, ejercicios: Marcas) => ({
+  divisionId: j.divisionActual,
+  temporada: temporadaRanking(),
+  nombre: `${j.nombre} ${j.apellido}`,
+  puesto: j.puestoNumero ?? null,
+  ejercicios,
+  actualizado: serverTimestamp(),
+});
+
+export async function leerRanking(divisionId: string): Promise<FilaRanking[]> {
+  const s = await getDocs(query(collection(getDb(), "gimnasioRanking"), where("divisionId", "==", divisionId)));
+  return s.docs
+    .map((d) => ({ jugadorId: d.id, ...(d.data() as Omit<FilaRanking, "jugadorId">) }))
+    .filter((f) => f.temporada === temporadaRanking());
+}
+
+// Suma marcas nuevas a la ficha del jugador (queda la mejor de cada ejercicio). Si falla, no corta el guardado.
+export async function sumarAlRanking(
+  j: Pick<Jugador, "id" | "nombre" | "apellido" | "puestoNumero" | "divisionActual">,
+  nuevas: Marcas,
+) {
+  if (!Object.keys(nuevas).length) return;
+  try {
+    const ref = doc(getDb(), "gimnasioRanking", j.id);
+    // Si todavía no existe, el jugador no la puede leer: arranca vacía
+    const previa = await getDoc(ref).catch(() => null);
+    const d = previa?.exists() ? (previa.data() as Omit<FilaRanking, "jugadorId">) : null;
+    const base = d && d.temporada === temporadaRanking() && d.divisionId === j.divisionActual ? d.ejercicios : {};
+    await setDoc(ref, fichaRanking(j, combinarMarcas(base, nuevas)));
+  } catch (e) {
+    console.error("No se pudo actualizar el ranking", e);
+  }
+}
+
+// Rearma el ranking de la división desde las sesiones y los avisos de la temporada (PF, Capitanía, admin)
+export async function recalcularRanking(divisionId: string, jugadores: Jugador[]) {
+  const [sesiones, avisos, actuales] = await Promise.all([
+    leerSesiones(divisionId),
+    leerAvisosDivision(divisionId),
+    leerRanking(divisionId),
+  ]);
+  const marcas = marcasDeTemporada(sesiones, avisos, temporadaRanking());
+  const db = getDb();
+  // Una ficha por jugador de la división, aunque no tenga marcas: así el ranking muestra quién falta registrar
+  await Promise.all([
+    ...jugadores.map((j) => setDoc(doc(db, "gimnasioRanking", j.id), fichaRanking(j, marcas[j.id] ?? {}))),
+    ...actuales
+      .filter((f) => !jugadores.some((j) => j.id === f.jugadorId))
+      .map((f) => deleteDoc(doc(db, "gimnasioRanking", f.jugadorId))),
+  ]);
+}

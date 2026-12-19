@@ -16,7 +16,9 @@ import {
 
 import { TEMPORADA_ACTUAL } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
-import { idJornada, type PorFecha, type TestId } from "@/lib/tests";
+import { marcasTests, type FilaRankingTests } from "@/lib/rankingTests";
+import { idJornada, type EstandaresPuesto, type GrupoPuesto, type PorFecha, type TestId } from "@/lib/tests";
+import type { Jugador } from "@/lib/types";
 
 // Resultados de un jugador: { test: { fecha: valor } }
 export type ResultadosJugador = Partial<Record<TestId, PorFecha>>;
@@ -89,15 +91,23 @@ export async function leerTestsDivision(divisionId: string): Promise<Record<stri
 
 export type Estandares = Partial<Record<TestId, number>>;
 
-export async function leerEstandares(divisionId: string): Promise<Estandares> {
-  const s = await getDoc(doc(getDb(), "testsEstandares", divisionId));
-  return (s.data()?.valores ?? {}) as Estandares;
+// Estándares de la división y, opcionales, por grupo de puesto
+export interface EstandaresDivision {
+  valores: Estandares;
+  porPuesto: EstandaresPuesto;
 }
 
-export async function guardarEstandar(divisionId: string, testId: TestId, valor: number | null, uid: string) {
+export async function leerEstandares(divisionId: string): Promise<EstandaresDivision> {
+  const s = await getDoc(doc(getDb(), "testsEstandares", divisionId));
+  return { valores: (s.data()?.valores ?? {}) as Estandares, porPuesto: (s.data()?.porPuesto ?? {}) as EstandaresPuesto };
+}
+
+// Sin grupo: el de la división; con grupo: el de ese puesto (null lo borra y vuelve a usarse el de la división)
+export async function guardarEstandar(divisionId: string, testId: TestId, valor: number | null, uid: string, grupo?: GrupoPuesto) {
+  const v = valor ?? deleteField();
   await setDoc(
     doc(getDb(), "testsEstandares", divisionId),
-    { valores: { [testId]: valor ?? deleteField() }, actualizada: serverTimestamp(), actualizadaPor: uid },
+    { ...(grupo ? { porPuesto: { [testId]: { [grupo]: v } } } : { valores: { [testId]: v } }), actualizada: serverTimestamp(), actualizadaPor: uid },
     { merge: true },
   );
 }
@@ -106,4 +116,35 @@ export async function guardarEstandar(divisionId: string, testId: TestId, valor:
 export async function borrarJornada(j: Jornada, uid: string) {
   await guardarJornada({ divisionId: j.divisionId, fecha: j.fecha, testId: j.testId, uid, resultados: {}, existente: j });
   await deleteDoc(doc(getDb(), "testsFisicos", j.id));
+}
+
+// ---------- Ranking de tests (autorizado por los admins 12/2026) ----------
+
+const temporadaRanking = () => String(TEMPORADA_ACTUAL);
+
+export async function leerRankingTests(divisionId: string): Promise<FilaRankingTests[]> {
+  const s = await getDocs(query(collection(getDb(), "testsRanking"), where("divisionId", "==", divisionId)));
+  return s.docs
+    .map((d) => ({ jugadorId: d.id, ...(d.data() as Omit<FilaRankingTests, "jugadorId">) }))
+    .filter((f) => f.temporada === temporadaRanking());
+}
+
+// PF / Capitanía / admin: rearma el ranking de la división con los resultados de cada jugador (una ficha por jugador
+// activo, aunque no tenga tests, para ver quién falta). Se llama al guardar o borrar una jornada y con el botón.
+export async function recalcularRankingTests(divisionId: string, jugadores: Pick<Jugador, "id" | "nombre" | "apellido" | "puestoNumero">[]) {
+  const [resultados, actuales] = await Promise.all([leerTestsDivision(divisionId), leerRankingTests(divisionId)]);
+  const db = getDb();
+  await Promise.all([
+    ...jugadores.map((j) =>
+      setDoc(doc(db, "testsRanking", j.id), {
+        divisionId,
+        temporada: temporadaRanking(),
+        nombre: `${j.nombre} ${j.apellido}`,
+        puesto: j.puestoNumero ?? null,
+        tests: marcasTests(resultados[j.id] ?? {}, temporadaRanking()),
+        actualizado: serverTimestamp(),
+      }),
+    ),
+    ...actuales.filter((f) => !jugadores.some((j) => j.id === f.jugadorId)).map((f) => deleteDoc(doc(db, "testsRanking", f.jugadorId))),
+  ]);
 }

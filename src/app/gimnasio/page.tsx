@@ -9,14 +9,21 @@ import {
   borrarEjercicio,
   borrarRutina,
   crearEjercicio,
+  guardarDetalle,
   guardarRutina,
+  leerDetalles,
   leerEjercicios,
   leerRutinas,
+  leerRanking,
   leerSesiones,
+  recalcularRanking,
   leerObjetivos,
   guardarObjetivo,
 } from "@/components/gimnasio/datos";
 import { FormRutina } from "@/components/gimnasio/FormRutina";
+import { LineasRutina } from "@/components/gimnasio/LineasRutina";
+import { RankingGimnasio } from "@/components/gimnasio/RankingGimnasio";
+import { NombreEjercicio } from "@/components/gimnasio/VideoEjercicio";
 import { Opcion } from "@/components/lesiones/FormLesion";
 import { BarraApp } from "@/components/navegacion/BarraApp";
 import {
@@ -32,9 +39,14 @@ import {
   GRUPOS,
   GRUPOS_RUTINA,
   kgDesdePct,
+  semanaDelPlan,
+  idEjercicio,
+  textoProgresion,
   resumenSesion,
-  textoLinea,
+  MAX_NOTA,
+  validarDetalle,
   validarEjercicio,
+  type DetalleEjercicio,
   type Ejercicio,
   type Grupo,
   type Rutina,
@@ -42,6 +54,7 @@ import {
   type TestRM,
 } from "@/lib/gimnasio";
 import { fechaLocal } from "@/lib/presentismo";
+import type { FilaRanking } from "@/lib/ranking";
 import { DIAS } from "@/lib/horarios";
 import { resumenTest, testPorId, veTests } from "@/lib/tests";
 import { esStaff, type Jugador } from "@/lib/types";
@@ -55,6 +68,7 @@ interface Datos {
   tests: Record<string, ResultadosJugador>;
   sesiones: SesionGimnasio[];
   objetivo: number;
+  ranking: FilaRanking[];
 }
 
 export default function GimnasioPage() {
@@ -77,6 +91,7 @@ export default function GimnasioPage() {
 
   const [division, setDivision] = useState("");
   const [propios, setPropios] = useState<Ejercicio[]>([]);
+  const [detalles, setDetalles] = useState<Record<string, DetalleEjercicio>>({});
   const [datos, setDatos] = useState<Datos | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [abierta, setAbierta] = useState<Rutina | "nueva" | null>(null);
@@ -84,11 +99,15 @@ export default function GimnasioPage() {
   const [jugador, setJugador] = useState(""); // calcular kg para este jugador
   const [registrando, setRegistrando] = useState(false);
   const div = division || misDivisiones[0]?.id || "";
-  const ejercicios = useMemo(() => catalogo(propios), [propios]);
+  const ejercicios = useMemo(() => catalogo(propios, detalles), [propios, detalles]);
   const ejercicio = (id: string) => ejercicios.find((e) => e.id === id);
 
   const cargarEjercicios = useCallback(
-    () => leerEjercicios().then(setPropios),
+    () =>
+      Promise.all([leerEjercicios(), leerDetalles()]).then(([p, d]) => {
+        setPropios(p);
+        setDetalles(d);
+      }),
     [],
   );
 
@@ -97,7 +116,7 @@ export default function GimnasioPage() {
     setDatos(null);
     setError(null);
     try {
-      const [rutinas, js, tests, sesiones, objetivos] = await Promise.all([
+      const [rutinas, js, tests, sesiones, objetivos, ranking] = await Promise.all([
         leerRutinas(div),
         getDocs(
           query(
@@ -108,6 +127,7 @@ export default function GimnasioPage() {
         leerTestsDivision(div).catch(() => ({})),
         leerSesiones(div),
         leerObjetivos([div]),
+        leerRanking(div).catch(() => []),
       ]);
       const jugadores = js.docs
         .map((d) => ({ id: d.id, ...(d.data() as Omit<Jugador, "id">) }))
@@ -124,6 +144,7 @@ export default function GimnasioPage() {
         tests,
         sesiones,
         objetivo: objetivos[div],
+        ranking,
       });
     } catch (e) {
       setError((e as Error).message);
@@ -297,48 +318,80 @@ export default function GimnasioPage() {
                             {r.dias.length > 0 &&
                               ` · ${r.dias.map((d) => DIAS[d - 1].slice(0, 3)).join(", ")}`}
                           </p>
+                          <TextoPlan rutina={r} />
                         </div>
                         {carga && (
-                          <button
-                            onClick={() => setAbierta(r)}
-                            className="shrink-0 text-sm text-acento hover:underline"
-                          >
-                            Editar
-                          </button>
+                          <span className="flex shrink-0 gap-3">
+                            <button
+                              onClick={() =>
+                                setAbierta({ ...r, id: "", nombre: `${r.nombre} (copia)`.slice(0, 40) })
+                              }
+                              className="text-sm text-acento hover:underline"
+                            >
+                              Duplicar
+                            </button>
+                            <button
+                              onClick={() => setAbierta(r)}
+                              className="text-sm text-acento hover:underline"
+                            >
+                              Editar
+                            </button>
+                          </span>
                         )}
                       </div>
-                      <ol className="mt-3 space-y-1.5 text-sm">
-                        {r.ejercicios.map((l, i) => {
-                          const e = ejercicio(l.ejercicioId);
-                          const base = l.pct != null ? rm(e?.test) : null;
+                      <LineasRutina
+                        lineas={r.ejercicios}
+                        ejercicios={ejercicios}
+                        debajo={(l) => {
+                          const prog = textoProgresion(l);
+                          return prog && <span className="block text-xs text-tenue">{prog}</span>;
+                        }}
+                        extra={(l) => {
+                          const base = l.pct != null && jugador ? rm(ejercicio(l.ejercicioId)?.test) : null;
                           return (
-                            <li
-                              key={i}
-                              className="flex items-baseline justify-between gap-3 border-t border-borde pt-1.5 first:border-t-0 first:pt-0"
-                            >
-                              <span className="min-w-0 truncate text-texto">
-                                {e?.nombre ?? "Ejercicio borrado"}
-                              </span>
-                              <span className="shrink-0 text-right text-suave">
-                                {textoLinea(l)}
-                                {l.pct != null && jugador && (
-                                  <span
-                                    className={`block text-xs ${base ? "text-acento" : "text-tenue"}`}
-                                  >
-                                    {base
-                                      ? `→ ${kgDesdePct(l.pct, base).toLocaleString("es-AR")} kg`
-                                      : "sin 1RM cargado"}
-                                  </span>
-                                )}
-                              </span>
-                            </li>
+                            <>
+                              {l.pct != null && jugador && (
+                                <span className={`block text-xs ${base ? "text-acento" : "text-tenue"}`}>
+                                  {base
+                                    ? `→ ${kgDesdePct(l.pct, base).toLocaleString("es-AR")} kg`
+                                    : "sin 1RM cargado"}
+                                </span>
+                              )}
+                            </>
                           );
-                        })}
-                      </ol>
+                        }}
+                      />
                     </section>
                   ))}
                 </div>
               </>
+            )}
+
+            {datos && (
+              <section className="mt-8">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h2 className="etiqueta text-tenue">Ranking de la temporada</h2>
+                  {carga && (
+                    <button
+                      onClick={async () => {
+                        try {
+                          await recalcularRanking(div, datos.jugadores);
+                          await cargar();
+                        } catch (e) {
+                          setError(`No se pudo recalcular el ranking: ${(e as Error).message}`);
+                        }
+                      }}
+                      className="text-sm text-acento hover:underline"
+                    >
+                      Recalcular ranking
+                    </button>
+                  )}
+                </div>
+                <RankingGimnasio filas={datos.ranking} ejercicios={ejercicios} division={nombreDivision(div)} />
+                <p className="mt-1 text-xs text-tenue">
+                  Lo ven también los jugadores de la división (solo nombre, puesto y valores).
+                </p>
+              </section>
             )}
 
             {datos && (
@@ -430,13 +483,18 @@ export default function GimnasioPage() {
               </button>
             </div>
             <FormRutina
-              key={abierta === "nueva" ? "nueva" : abierta.id}
+              key={abierta === "nueva" ? "nueva" : abierta.id || "copia"}
               rutina={abierta === "nueva" ? null : abierta}
               ejercicios={ejercicios}
+              onCrearEjercicio={async (nombre, grupo) => {
+                await crearEjercicio(nombre, grupo, null, uid);
+                await cargarEjercicios();
+                return idEjercicio(nombre);
+              }}
               onCancelar={() => setAbierta(null)}
               onGuardar={async (d) => {
                 await guardarRutina(
-                  abierta === "nueva" ? null : abierta.id,
+                  abierta === "nueva" ? null : abierta.id || null,
                   div,
                   d,
                   uid,
@@ -445,7 +503,7 @@ export default function GimnasioPage() {
                 cargar();
               }}
               onBorrar={
-                abierta === "nueva"
+                abierta === "nueva" || !abierta.id
                   ? undefined
                   : async () => {
                       const ok = await confirmar({
@@ -469,6 +527,10 @@ export default function GimnasioPage() {
         <Ejercicios
           ejercicios={ejercicios}
           onCerrar={() => setVerEjercicios(false)}
+          onDetalle={async (id, d) => {
+            await guardarDetalle(id, d, uid);
+            await cargarEjercicios();
+          }}
           onCrear={async (nombre, grupo, test) => {
             await crearEjercicio(nombre, grupo, test, uid);
             await cargarEjercicios();
@@ -498,11 +560,13 @@ export default function GimnasioPage() {
 function Ejercicios({
   ejercicios,
   onCerrar,
+  onDetalle,
   onCrear,
   onBorrar,
 }: {
   ejercicios: Ejercicio[];
   onCerrar: () => void;
+  onDetalle: (id: string, d: DetalleEjercicio) => Promise<void>;
   onCrear: (nombre: string, grupo: Grupo, test: TestRM | null) => Promise<void>;
   onBorrar: (e: Ejercicio) => Promise<void>;
 }) {
@@ -510,6 +574,7 @@ function Ejercicios({
   const [grupo, setGrupo] = useState<Grupo>("piernas");
   const [test, setTest] = useState<TestRM | "">("");
   const [error, setError] = useState<string | null>(null);
+  const [editando, setEditando] = useState<string | null>(null); // ejercicio con video / nota abiertos
 
   async function crear() {
     const e = validarEjercicio(nombre, ejercicios);
@@ -600,22 +665,42 @@ function Ejercicios({
                   {es.map((e) => (
                     <li
                       key={e.id}
-                      className="flex items-center justify-between border-t border-borde py-1.5 text-sm first:border-t-0"
+                      className="border-t border-borde py-1.5 text-sm first:border-t-0"
                     >
-                      <span className="text-texto">
-                        {e.nombre}
-                        {e.test && (
-                          <span className="ml-2 text-xs text-tenue">% 1RM</span>
-                        )}
-                      </span>
-                      {!e.base && (
-                        <button
-                          onClick={() => onBorrar(e)}
-                          aria-label={`Borrar ${e.nombre}`}
-                          className="px-1 text-tenue hover:text-red-300"
-                        >
-                          ×
-                        </button>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="min-w-0 text-texto">
+                          <NombreEjercicio ejercicio={e} />
+                          {e.test && (
+                            <span className="ml-2 text-xs text-tenue">% 1RM</span>
+                          )}
+                        </span>
+                        <span className="flex shrink-0 items-center gap-1">
+                          <button
+                            onClick={() => setEditando(editando === e.id ? null : e.id)}
+                            className="px-1 text-xs text-acento hover:underline"
+                          >
+                            {e.video || e.nota ? "Editar video" : "+ Video"}
+                          </button>
+                          {!e.base && (
+                            <button
+                              onClick={() => onBorrar(e)}
+                              aria-label={`Borrar ${e.nombre}`}
+                              className="px-1 text-tenue hover:text-red-300"
+                            >
+                              ×
+                            </button>
+                          )}
+                        </span>
+                      </div>
+                      {editando === e.id && (
+                        <FormDetalle
+                          ejercicio={e}
+                          onCancelar={() => setEditando(null)}
+                          onGuardar={async (d) => {
+                            await onDetalle(e.id, d);
+                            setEditando(null);
+                          }}
+                        />
                       )}
                     </li>
                   ))}
@@ -624,6 +709,78 @@ function Ejercicios({
             );
           })}
         </ul>
+      </div>
+    </div>
+  );
+}
+
+// Video (YouTube o Drive) y nota técnica de un ejercicio. Vacíos, se borran.
+function FormDetalle({
+  ejercicio: e,
+  onCancelar,
+  onGuardar,
+}: {
+  ejercicio: Ejercicio;
+  onCancelar: () => void;
+  onGuardar: (d: DetalleEjercicio) => Promise<void>;
+}) {
+  const [video, setVideo] = useState(e.video ?? "");
+  const [nota, setNota] = useState(e.nota ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const [guardando, setGuardando] = useState(false);
+
+  async function guardar() {
+    const d = { video: video.trim() || null, nota: nota.trim() || null };
+    const x = validarDetalle(d);
+    if (x) return setError(x);
+    setError(null);
+    setGuardando(true);
+    try {
+      await onGuardar(d);
+    } catch (y) {
+      setError(`No se pudo guardar: ${(y as Error).message}`);
+      setGuardando(false);
+    }
+  }
+
+  const campo =
+    "mt-1 block w-full rounded-lg border border-borde bg-superficie px-2 py-1.5 text-sm text-texto";
+  return (
+    <div className="mt-2 rounded-xl bg-superficie-alta p-3">
+      <label className="block text-xs text-suave">
+        Video (link de YouTube o Google Drive)
+        <input
+          value={video}
+          onChange={(x) => setVideo(x.target.value)}
+          placeholder="https://youtu.be/…"
+          maxLength={300}
+          inputMode="url"
+          className={campo}
+        />
+      </label>
+      <label className="mt-2 block text-xs text-suave">
+        Nota técnica (la ve el jugador)
+        <textarea
+          value={nota}
+          onChange={(x) => setNota(x.target.value)}
+          maxLength={MAX_NOTA}
+          rows={2}
+          placeholder="Ej.: espalda neutra, bajar en 3 segundos"
+          className={campo}
+        />
+      </label>
+      {error && <p className="mt-2 text-xs text-red-300">{error}</p>}
+      <div className="mt-2 flex gap-3">
+        <button
+          onClick={guardar}
+          disabled={guardando}
+          className="rounded-lg bg-acento px-3 py-1.5 text-sm text-fondo disabled:opacity-40"
+        >
+          {guardando ? "Guardando…" : "Guardar"}
+        </button>
+        <button onClick={onCancelar} className="text-sm text-suave hover:underline">
+          Cancelar
+        </button>
       </div>
     </div>
   );
@@ -708,5 +865,18 @@ function NuevaSesion({
         </div>
       </div>
     </div>
+  );
+}
+
+// "Plan de 4 semanas desde el 1/3 · semana 2" (rutinas con plan)
+function TextoPlan({ rutina }: { rutina: Rutina }) {
+  const s = semanaDelPlan(rutina, fechaLocal());
+  if (!s || !rutina.inicio) return null;
+  const desde = rutina.inicio.split("-").reverse().slice(0, 2).join("/");
+  return (
+    <p className="text-xs text-acento">
+      Plan de {s.total} semanas desde el {desde} ·{" "}
+      {s.estado === "antes" ? "todavía no empezó" : s.estado === "terminado" ? "terminado" : `semana ${s.n}`}
+    </p>
   );
 }

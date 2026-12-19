@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { ejerciciosDelJugador, epley, lunesDe, resumenSemana, semanasDelJugador, sumarDias, totalesSemana, variacion, cargaInterna, catalogo, jugadoresDeRutina, planificado, resumenSesion, tonelaje, validarDuracion, validarRegistro, EJERCICIOS_BASE, idEjercicio, kgDesdePct, rutinasPara, textoLinea, validarEjercicio, validarRutina, totalesConAvisos, validarAviso, sesionesConAvisos, vigente, validarHasta } from "../src/lib/gimnasio.ts";
+import { ejerciciosDelJugador, epley, lunesDe, resumenSemana, semanasDelJugador, sumarDias, totalesSemana, variacion, cargaInterna, catalogo, jugadoresDeRutina, planificado, resumenSesion, tonelaje, validarDuracion, validarRegistro, EJERCICIOS_BASE, idEjercicio, kgDesdePct, rutinasPara, textoLinea, validarEjercicio, validarRutina, totalesConAvisos, validarAviso, sesionesConAvisos, vigente, validarHasta, validarDetalle, adherencia, promedioWellness, maximosDelJugador, validarEjerciciosHechos, lineasDeAviso, pctDe1RM, semanaDelPlan, rutinaDeSemana, textoProgresion, validarPlan } from "../src/lib/gimnasio.ts";
 
 test("idEjercicio arma un id sin tildes ni símbolos", () => {
   assert.equal(idEjercicio("Press inclinado c/ mancuernas"), "press-inclinado-c-mancuernas");
@@ -19,7 +19,7 @@ test("catalogo suma los propios, sin repetir los base, ordenado por grupo", () =
 test("validarEjercicio", () => {
   assert.match(validarEjercicio("", []), /nombre/);
   assert.match(validarEjercicio("Sentadilla", EJERCICIOS_BASE), /Ya existe/);
-  assert.equal(validarEjercicio("Face pull", EJERCICIOS_BASE), null);
+  assert.equal(validarEjercicio("Sentadilla zercher", EJERCICIOS_BASE), null);
 });
 
 const ok = { nombre: "Fuerza A", grupo: "forwards", dias: [1, 4], ejercicios: [{ ejercicioId: "sentadilla", series: 4, reps: 6, pct: 80 }] };
@@ -187,5 +187,118 @@ describe("rutinas individuales", () => {
     assert.equal(validarHasta(null), null);
     assert.equal(validarHasta("2026-12-31"), null);
     assert.ok(validarHasta("31/12/2026"));
+  });
+});
+
+test("catálogo: suma el video y la nota de cada ejercicio (base o propio)", () => {
+  const c = catalogo([{ id: "face-pull", nombre: "Face pull", grupo: "traccion" }], {
+    sentadilla: { video: "https://youtu.be/abc123", nota: null },
+    "face-pull": { video: null, nota: "Codos altos" },
+  });
+  assert.equal(c.find((e) => e.id === "sentadilla").video, "https://youtu.be/abc123");
+  assert.equal(c.find((e) => e.id === "face-pull").nota, "Codos altos");
+  assert.equal(c.find((e) => e.id === "banca").video, null);
+});
+
+test("validarDetalle: link de YouTube o Drive y nota de hasta 200", () => {
+  assert.equal(validarDetalle({ video: "https://youtu.be/abc123", nota: "ok" }), null);
+  assert.equal(validarDetalle({ video: null, nota: null }), null);
+  assert.match(validarDetalle({ video: "https://vimeo.com/1", nota: null }), /YouTube/);
+  assert.match(validarDetalle({ video: null, nota: "x".repeat(201) }), /200/);
+});
+
+test("wellness: promedios de los avisos que respondieron y validación de 1 a 5", () => {
+  const w = promedioWellness([
+    { sueno: 2, energia: 4, estres: null },
+    { sueno: 3, energia: null, estres: null },
+    { sueno: null, energia: null, estres: null }, // no respondió
+    {}, // aviso viejo
+  ]);
+  assert.deepEqual(w, { sueno: 2.5, energia: 4, estres: null, n: 2 });
+  const hoy = "2026-12-18";
+  assert.equal(validarAviso({ fecha: hoy, rpe: null, minutos: null, sueno: 5, energia: 1, estres: null }, hoy), null);
+  assert.match(validarAviso({ fecha: hoy, rpe: null, minutos: null, sueno: 6 }, hoy), /1 a 5/);
+});
+
+test("adherencia: 4 semanas completas, con tope en el objetivo de cada semana", () => {
+  const hoy = "2026-12-18"; // viernes; semana actual desde el lunes 14 (no cuenta)
+  const fechas = [
+    "2026-12-15", "2026-12-16", "2026-12-17", // semana actual: no cuenta
+    "2026-12-07", "2026-12-09", "2026-12-11", // 3 sesiones, tope 2
+    "2026-11-30", "2026-12-02", // 2
+    "2026-11-24", // 1
+    // semana del 16/11: 0
+    "2026-11-10", // fuera de las 4 semanas
+  ];
+  assert.deepEqual(adherencia(fechas, 2, hoy), { pct: 63, hechas: 5, esperadas: 8 });
+  assert.deepEqual(adherencia([], 0, hoy), { pct: null, hechas: 0, esperadas: 0 });
+});
+
+test("registro serie por serie: validación, líneas, tonelaje en los totales y máximos", () => {
+  const sent = (series) => ({ ejercicioId: "sentadilla", series });
+  assert.equal(validarEjerciciosHechos([sent([{ reps: 5, kg: 100, rir: 2 }])]), null);
+  assert.match(validarEjerciciosHechos([sent([{ reps: 0, kg: 100 }])]), /Repeticiones/);
+  assert.match(validarEjerciciosHechos([sent([{ reps: 5, kg: 100, rir: 6 }])]), /RIR/);
+  assert.match(validarEjerciciosHechos([sent([])]), /series/);
+  assert.equal(validarEjerciciosHechos([{ ejercicioId: "plancha", seg: true, series: [{ reps: 60, kg: null }] }]), null);
+
+  const a1 = { id: "a1", jugadorId: "J1", divisionId: "plantel", rutinaId: "r1", rutinaNombre: "F", fecha: "2026-12-14", semana: "2026-12-14", rpe: 8, minutos: 60,
+    ejercicios: [sent([{ reps: 5, kg: 100 }, { reps: 5, kg: 105 }]), { ejercicioId: "plancha", seg: true, series: [{ reps: 60, kg: 20 }] }] };
+  const a2 = { ...a1, id: "a2", fecha: "2026-12-16", ejercicios: [sent([{ reps: 3, kg: 110 }])] };
+  assert.equal(lineasDeAviso(a1).length, 3);
+  assert.equal(lineasDeAviso(a1)[2].kg, null); // por tiempo: sin tonelaje
+  const t = totalesConAvisos({}, [a1]);
+  assert.equal(t.J1.carga, 5 * 100 + 5 * 105);
+  assert.equal(t.J1.cargaInterna, 480);
+
+  const [m] = maximosDelJugador([a2, a1]);
+  assert.equal(m.ejercicioId, "sentadilla");
+  assert.equal(m.mejorKg, 110);
+  assert.equal(m.fecha, "2026-12-16");
+  assert.equal(m.delta, 5);
+  assert.deepEqual(m.historial.map((h) => h.kg), [105, 110]);
+  assert.equal(maximosDelJugador([a1]).length, 1); // la plancha (por tiempo) no entra
+  assert.equal(pctDe1RM(80, 100), 80);
+  assert.equal(pctDe1RM(null, 100), null);
+});
+
+test("plan en varias semanas: semana actual, rutina de la semana, texto y validación", () => {
+  const plan = { semanas: 4, inicio: "2027-03-01" }; // lunes
+  assert.equal(semanaDelPlan({}, "2027-03-10"), null);
+  assert.deepEqual(semanaDelPlan(plan, "2027-02-20"), { n: 1, total: 4, estado: "antes" });
+  assert.deepEqual(semanaDelPlan(plan, "2027-03-07"), { n: 1, total: 4, estado: "en curso" }); // domingo
+  assert.deepEqual(semanaDelPlan(plan, "2027-03-10"), { n: 2, total: 4, estado: "en curso" });
+  assert.deepEqual(semanaDelPlan(plan, "2027-04-20"), { n: 4, total: 4, estado: "terminado" });
+  const l = { ejercicioId: "sentadilla", series: 4, reps: 8, repsMax: 10, pct: 70, kg: null,
+    prog: [{ series: 4, reps: 8, carga: 70 }, { series: 4, reps: 6, carga: 75 }, { series: 3, reps: 5, carga: 80 }, { series: 3, reps: 3, carga: 85 }] };
+  const sinProg = { ejercicioId: "remo", series: 3, reps: 10, kg: 40, pct: null };
+  const r = rutinaDeSemana({ ...plan, ejercicios: [l, sinProg] }, "2027-03-17");
+  assert.deepEqual([r.ejercicios[0].series, r.ejercicios[0].reps, r.ejercicios[0].pct, r.ejercicios[0].repsMax], [3, 5, 80, null]);
+  assert.equal(r.ejercicios[1], sinProg);
+  assert.equal(textoProgresion(l), "4×8 70% → 4×6 75% → 3×5 80% → 3×3 85%");
+  assert.equal(validarPlan({ ...plan, ejercicios: [l, sinProg] }), null);
+  assert.match(validarPlan({ semanas: 4, inicio: "2027-03-02", ejercicios: [l] }), /lunes/);
+  assert.match(validarPlan({ semanas: 3, inicio: "2027-03-01", ejercicios: [l] }), /todas las semanas/);
+  assert.match(validarPlan({ ...plan, ejercicios: [{ ...l, prog: [...l.prog.slice(0, 3), { series: 3, reps: 3, carga: 120 }] }] }), /30 a 110/);
+  assert.match(validarPlan({ ejercicios: [l] }), /semanas/);
+});
+
+describe("catálogo y buscador de ejercicios", async () => {
+  const { buscarEjercicios, catalogo, EJERCICIOS_BASE, idEjercicio } = await import("../src/lib/gimnasio.ts");
+  test("56 ejercicios base, sin ids repetidos; los nuevos usan idEjercicio(nombre)", () => {
+    assert.equal(EJERCICIOS_BASE.length, 56);
+    assert.equal(new Set(EJERCICIOS_BASE.map((e) => e.id)).size, 56);
+    for (const e of EJERCICIOS_BASE.slice(10)) assert.equal(e.id, idEjercicio(e.nombre));
+  });
+  test("un propio con el mismo id que uno base no se duplica", () => {
+    const c = catalogo([{ id: "sentadilla-bulgara", nombre: "Sentadilla búlgara", grupo: "piernas", test: null }]);
+    assert.equal(c.filter((e) => e.id === "sentadilla-bulgara").length, 1);
+  });
+  test("busca sin tildes, por palabras, primero los que empiezan así", () => {
+    const c = catalogo([]);
+    assert.deepEqual(buscarEjercicios(c, "bulgara").map((e) => e.nombre), ["Sentadilla búlgara"]);
+    assert.ok(buscarEjercicios(c, "press manc").every((e) => /Press.*mancuernas/.test(e.nombre)));
+    assert.equal(buscarEjercicios(c, "sent")[0].nombre.startsWith("Sentadilla"), true);
+    assert.equal(buscarEjercicios(c, "").length, c.length);
   });
 });

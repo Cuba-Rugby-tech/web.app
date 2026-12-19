@@ -1,5 +1,6 @@
 // Partidos: tipos y cálculos puros (testeables sin Firebase). Ver docs/roadmap.md.
-// Cargan el staff de la división, coordinación y admin. Los jugadores no ven nada (por ahora).
+// Cargan el staff de la división, coordinación y admin. El jugador solo ve sus próximos partidos en el Inicio
+// (agendaPartidos, ver src/lib/agenda.ts; ampliación autorizada 12/2026).
 
 export type Condicion = "local" | "visitante";
 export type EstadoPartido = "programado" | "jugado" | "suspendido";

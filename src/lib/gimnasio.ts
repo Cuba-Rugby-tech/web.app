@@ -2,6 +2,9 @@
 // Arman las rutinas el preparador físico, coordinación y admin (igual que cargaTests() en firestore.rules).
 // El staff de la división las consulta. Los jugadores no ven nada (por ahora).
 
+import { videoValido } from "./entrenamientos.ts";
+import { normalizarBusqueda } from "./plantel.ts";
+
 export { cargaTests as cargaGimnasio } from "./tests.ts";
 
 export type Grupo =
@@ -35,6 +38,22 @@ export interface Ejercicio {
   grupo: Grupo;
   test?: TestRM | null; // si la carga en % se calcula con el 1RM de ese test
   base?: boolean; // del catálogo fijo (no se borra)
+  video?: string | null; // link de YouTube o Drive (gimnasioDetalles)
+  nota?: string | null; // nota técnica del PF (gimnasioDetalles)
+}
+
+// Video y nota de un ejercicio (del catálogo fijo o propio): gimnasioDetalles/{ejercicioId}
+export interface DetalleEjercicio {
+  video: string | null;
+  nota: string | null;
+}
+
+export const MAX_NOTA = 200;
+
+export function validarDetalle(d: DetalleEjercicio): string | null {
+  if (d.video && !videoValido(d.video)) return "El video tiene que ser un link de YouTube o de Google Drive (https://…).";
+  if (d.nota && d.nota.length > MAX_NOTA) return `La nota, hasta ${MAX_NOTA} caracteres.`;
+  return null;
 }
 
 // Catálogo fijo. El preparador físico suma otros (gimnasioEjercicios).
@@ -54,6 +73,53 @@ export const EJERCICIOS_BASE: Ejercicio[] = [
   { id: "remo", nombre: "Remo con barra", grupo: "traccion" },
   { id: "cargada", nombre: "Cargada de potencia", grupo: "potencia" },
   { id: "plancha", nombre: "Plancha", grupo: "core" },
+  // Ampliación 12/2026 (id = idEjercicio(nombre), así no se duplica si el PF ya lo había creado)
+  { id: "sentadilla-frontal", nombre: "Sentadilla frontal", grupo: "piernas" },
+  { id: "sentadilla-bulgara", nombre: "Sentadilla búlgara", grupo: "piernas" },
+  { id: "peso-muerto-rumano", nombre: "Peso muerto rumano", grupo: "piernas" },
+  { id: "peso-muerto-con-trap-bar", nombre: "Peso muerto con trap bar", grupo: "piernas" },
+  { id: "prensa", nombre: "Prensa", grupo: "piernas" },
+  { id: "step-up-al-cajon", nombre: "Step up al cajón", grupo: "piernas" },
+  { id: "nordic-curl", nombre: "Nordic curl", grupo: "piernas" },
+  { id: "curl-femoral", nombre: "Curl femoral", grupo: "piernas" },
+  { id: "elevacion-de-gemelos", nombre: "Elevación de gemelos", grupo: "piernas" },
+  { id: "press-inclinado", nombre: "Press inclinado", grupo: "empuje" },
+  { id: "press-de-banca-con-mancuernas", nombre: "Press de banca con mancuernas", grupo: "empuje" },
+  { id: "press-inclinado-con-mancuernas", nombre: "Press inclinado con mancuernas", grupo: "empuje" },
+  { id: "fondos-en-paralelas", nombre: "Fondos en paralelas", grupo: "empuje" },
+  { id: "flexiones-de-brazos", nombre: "Flexiones de brazos", grupo: "empuje" },
+  { id: "push-press", nombre: "Push press", grupo: "empuje" },
+  { id: "landmine-press", nombre: "Landmine press", grupo: "empuje" },
+  { id: "dominadas-supinas", nombre: "Dominadas supinas", grupo: "traccion" },
+  { id: "remo-con-mancuerna", nombre: "Remo con mancuerna", grupo: "traccion" },
+  { id: "remo-invertido", nombre: "Remo invertido", grupo: "traccion" },
+  { id: "jalon-al-pecho", nombre: "Jalón al pecho", grupo: "traccion" },
+  { id: "face-pull", nombre: "Face pull", grupo: "traccion" },
+  { id: "remo-en-polea-baja", nombre: "Remo en polea baja", grupo: "traccion" },
+  { id: "encogimientos-trapecio", nombre: "Encogimientos (trapecio)", grupo: "traccion" },
+  { id: "arranque-de-potencia", nombre: "Arranque de potencia", grupo: "potencia" },
+  { id: "colgada-hang-clean", nombre: "Colgada (hang clean)", grupo: "potencia" },
+  { id: "jerk", nombre: "Jerk", grupo: "potencia" },
+  { id: "salto-al-cajon", nombre: "Salto al cajón", grupo: "potencia" },
+  { id: "saltos-con-vallas", nombre: "Saltos con vallas", grupo: "potencia" },
+  { id: "salto-en-largo", nombre: "Salto en largo", grupo: "potencia" },
+  { id: "lanzamiento-de-balon-medicinal", nombre: "Lanzamiento de balón medicinal", grupo: "potencia" },
+  { id: "sentadilla-con-salto", nombre: "Sentadilla con salto", grupo: "potencia" },
+  { id: "trineo-empuje", nombre: "Trineo (empuje)", grupo: "potencia" },
+  { id: "plancha-lateral", nombre: "Plancha lateral", grupo: "core" },
+  { id: "pallof-press", nombre: "Pallof press", grupo: "core" },
+  { id: "rueda-abdominal", nombre: "Rueda abdominal", grupo: "core" },
+  { id: "rotacion-rusa", nombre: "Rotación rusa", grupo: "core" },
+  { id: "dead-bug", nombre: "Dead bug", grupo: "core" },
+  { id: "elevacion-de-piernas-colgado", nombre: "Elevación de piernas colgado", grupo: "core" },
+  { id: "carga-de-granjero-farmer-walk", nombre: "Carga de granjero (farmer walk)", grupo: "core" },
+  { id: "lenador-en-polea", nombre: "Leñador en polea", grupo: "core" },
+  { id: "movilidad-de-cadera", nombre: "Movilidad de cadera", grupo: "otro" },
+  { id: "movilidad-de-hombros", nombre: "Movilidad de hombros", grupo: "otro" },
+  { id: "foam-roller", nombre: "Foam roller", grupo: "otro" },
+  { id: "cuello-isometricos", nombre: "Cuello (isométricos)", grupo: "otro" },
+  { id: "rotadores-de-hombro-con-banda", nombre: "Rotadores de hombro con banda", grupo: "otro" },
+  { id: "bicicleta-remo-ergometro", nombre: "Bicicleta / remo ergómetro", grupo: "otro" },
 ].map((e) => ({
   ...e,
   grupo: e.grupo as Grupo,
@@ -61,19 +127,40 @@ export const EJERCICIOS_BASE: Ejercicio[] = [
   base: true,
 }));
 
-// Base + propios, sin repetir id, ordenados por grupo y nombre
-export function catalogo(propios: Ejercicio[]): Ejercicio[] {
+// Base + propios, sin repetir id, ordenados por grupo y nombre, con su video y nota (si tienen)
+export function catalogo(
+  propios: Ejercicio[],
+  detalles: Record<string, DetalleEjercicio> = {},
+): Ejercicio[] {
   const ids = new Set(EJERCICIOS_BASE.map((e) => e.id));
   const orden = (g: Grupo) => GRUPOS.findIndex((x) => x.id === g);
+  const conDetalle = (e: Ejercicio): Ejercicio => ({
+    ...e,
+    video: detalles[e.id]?.video ?? null,
+    nota: detalles[e.id]?.nota ?? null,
+  });
   return [
     ...EJERCICIOS_BASE,
     ...propios
       .filter((e) => !ids.has(e.id))
       .map((e) => ({ ...e, base: false })),
-  ].sort(
+  ]
+    .map(conDetalle)
+    .sort(
     (a, b) =>
       orden(a.grupo) - orden(b.grupo) || a.nombre.localeCompare(b.nombre, "es"),
   );
+}
+
+// Buscador de ejercicios: todas las palabras escritas (sin tildes ni mayúsculas); primero los que empiezan así
+export function buscarEjercicios(ejercicios: Ejercicio[], texto: string): Ejercicio[] {
+  const q = normalizarBusqueda(texto);
+  if (!q) return ejercicios;
+  const palabras = q.split(/\s+/);
+  const n = (e: Ejercicio) => normalizarBusqueda(e.nombre);
+  return ejercicios
+    .filter((e) => palabras.every((p) => n(e).includes(p)))
+    .sort((a, b) => Number(n(b).startsWith(q)) - Number(n(a).startsWith(q)));
 }
 
 // "Press inclinado c/ mancuernas" → "press-inclinado-c-mancuernas"
@@ -101,13 +188,54 @@ export function validarEjercicio(
   return null;
 }
 
-// Línea de la rutina: series × repeticiones con carga en kg o en % del 1RM (o sin carga: peso corporal)
+// Línea de la rutina: series × repeticiones con carga en kg o en % del 1RM (o sin carga: peso corporal).
+// Opcional (12/2026, ideas de Spectrum Coach): bloque (Entrada en calor, Fuerza…), superserie con la línea anterior,
+// rango de repeticiones (8-10), segundos en vez de repeticiones (15″) y por lado (4/4).
 export interface LineaRutina {
   ejercicioId: string;
   series: number;
-  reps: number;
+  reps: number; // repeticiones o segundos (seg)
   kg?: number | null;
   pct?: number | null;
+  bloque?: string | null;
+  junto?: boolean; // en superserie con la línea anterior
+  repsMax?: number | null; // rango: reps–repsMax
+  seg?: boolean;
+  lado?: boolean;
+  // Planificación en varias semanas (12/2026, idea de Spectrum Coach): series, reps y carga de cada semana
+  // (la semana 1 es la misma que la línea). La carga va en la unidad de la línea (kg o %); sin carga, null.
+  prog?: SemanaLinea[] | null;
+}
+
+export interface SemanaLinea {
+  series: number;
+  reps: number;
+  carga: number | null;
+}
+
+export const MAX_BLOQUE = 24;
+export const BLOQUES_SUGERIDOS = ["Entrada en calor", "Movilidad", "Potencia", "Fuerza", "Accesorios", "Core"];
+export const MAX_SEGUNDOS = 300;
+
+// Bloques consecutivos con la etiqueta de cada línea: A, B1, B2, C… (las superseries comparten letra)
+export function estructura(
+  lineas: LineaRutina[],
+): { bloque: string | null; lineas: { i: number; etiqueta: string }[] }[] {
+  const letras: number[] = []; // letra de cada línea (0 = A)
+  lineas.forEach((l, i) => letras.push(i === 0 ? 0 : l.junto ? letras[i - 1] : letras[i - 1] + 1));
+  const etiqueta = (i: number) => {
+    const letra = String.fromCharCode(65 + (letras[i] % 26));
+    const grupo = letras.flatMap((x, j) => (x === letras[i] ? [j] : []));
+    return grupo.length > 1 ? `${letra}${grupo.indexOf(i) + 1}` : letra;
+  };
+  const bloques: { bloque: string | null; lineas: { i: number; etiqueta: string }[] }[] = [];
+  lineas.forEach((l, i) => {
+    const b = l.bloque?.trim() || null;
+    const ultimo = bloques[bloques.length - 1];
+    if (ultimo && ultimo.bloque === b) ultimo.lineas.push({ i, etiqueta: etiqueta(i) });
+    else bloques.push({ bloque: b, lineas: [{ i, etiqueta: etiqueta(i) }] });
+  });
+  return bloques;
 }
 
 export interface Rutina {
@@ -118,6 +246,77 @@ export interface Rutina {
   grupo: GrupoRutina;
   dias: number[]; // 1 = lunes … 7 = domingo
   ejercicios: LineaRutina[];
+  // Planificación en varias semanas (opcional): cantidad de semanas (2 a 8) y lunes en que empieza
+  semanas?: number | null;
+  inicio?: string | null;
+}
+
+export const MAX_SEMANAS_PLAN = 8;
+
+// Semana del plan para una fecha (1 = la del inicio). Antes del inicio vale la 1; después del final, la última.
+export function semanaDelPlan(
+  r: Pick<Rutina, "semanas" | "inicio">,
+  fecha: string,
+): { n: number; total: number; estado: "antes" | "en curso" | "terminado" } | null {
+  if (!r.semanas || !r.inicio) return null;
+  const dias = Math.round((Date.parse(`${lunesDe(fecha)}T12:00:00Z`) - Date.parse(`${r.inicio}T12:00:00Z`)) / 86400000);
+  const n = Math.floor(dias / 7) + 1;
+  return {
+    n: Math.min(r.semanas, Math.max(1, n)),
+    total: r.semanas,
+    estado: n < 1 ? "antes" : n > r.semanas ? "terminado" : "en curso",
+  };
+}
+
+// La línea con lo de la semana n (si tiene progresión; con progresión no hay rango de reps)
+export function lineaDeSemana(l: LineaRutina, n: number): LineaRutina {
+  const w = l.prog?.[n - 1];
+  if (!w) return l;
+  return {
+    ...l,
+    series: w.series,
+    reps: w.reps,
+    repsMax: null,
+    kg: l.kg != null ? w.carga : null,
+    pct: l.pct != null ? w.carga : null,
+  };
+}
+
+// La rutina como se hace en la semana de esa fecha (sin plan, queda igual)
+export function rutinaDeSemana<R extends Pick<Rutina, "semanas" | "inicio" | "ejercicios">>(r: R, fecha: string): R {
+  const s = semanaDelPlan(r, fecha);
+  return s ? { ...r, ejercicios: r.ejercicios.map((l) => lineaDeSemana(l, s.n)) } : r;
+}
+
+// "4×8 70% → 4×6 75% → 3×5 80%"
+export function textoProgresion(l: LineaRutina): string | null {
+  if (!l.prog?.length) return null;
+  const u = l.pct != null ? "%" : l.kg != null ? " kg" : "";
+  return l.prog
+    .map((w) => `${w.series}×${w.reps}${l.seg ? "″" : ""}${w.carga != null && u ? ` ${w.carga.toLocaleString("es-AR")}${u}` : ""}`)
+    .join(" → ");
+}
+
+export function validarPlan(r: Pick<Rutina, "semanas" | "inicio" | "ejercicios">): string | null {
+  if (r.semanas == null && r.inicio == null) {
+    return r.ejercicios.some((l) => l.prog?.length) ? "Elegí la cantidad de semanas del plan." : null;
+  }
+  if (!entero(r.semanas, 2, MAX_SEMANAS_PLAN)) return `Plan: de 2 a ${MAX_SEMANAS_PLAN} semanas.`;
+  if (!r.inicio || !/^\d{4}-\d{2}-\d{2}$/.test(r.inicio) || lunesDe(r.inicio) !== r.inicio)
+    return "El plan empieza un lunes: elegí la fecha.";
+  for (const l of r.ejercicios) {
+    if (!l.prog) continue;
+    if (l.prog.length !== r.semanas) return "Completá todas las semanas de cada ejercicio.";
+    for (const w of l.prog) {
+      if (!entero(w.series, 1, 10)) return "Series: de 1 a 10 (en cada semana).";
+      if (l.seg ? !entero(w.reps, 1, MAX_SEGUNDOS) : !entero(w.reps, 1, 50))
+        return l.seg ? `Segundos: de 1 a ${MAX_SEGUNDOS} (en cada semana).` : "Repeticiones: de 1 a 50 (en cada semana).";
+      if (l.pct != null && !entero(w.carga, 30, 110)) return "Porcentaje del 1RM: de 30 a 110 (en cada semana).";
+      if (l.kg != null && !(typeof w.carga === "number" && w.carga > 0 && w.carga <= 500))
+        return "Carga: de 0,5 a 500 kg (en cada semana).";
+    }
+  }
+  return null;
 }
 
 // Rutina individual (readaptación, trabajo extra): asignada a un jugador, con vencimiento opcional
@@ -132,7 +331,7 @@ export function validarHasta(hasta: string | null): string | null {
   return hasta && !/^\d{4}-\d{2}-\d{2}$/.test(hasta) ? "Revisá la fecha de vencimiento." : null;
 }
 
-export const MAX_EJERCICIOS = 15;
+export const MAX_EJERCICIOS = 20;
 
 const entero = (v: unknown, min: number, max: number) =>
   typeof v === "number" && Number.isInteger(v) && v >= min && v <= max;
@@ -154,12 +353,18 @@ export function validarRutina(
   )
     return "Revisá los días.";
   if (r.ejercicios.length === 0) return "Agregá al menos un ejercicio.";
+  if (r.ejercicios[0].junto) return "El primer ejercicio no puede ir en superserie con el anterior.";
   if (r.ejercicios.length > MAX_EJERCICIOS)
     return `Hasta ${MAX_EJERCICIOS} ejercicios por rutina.`;
   for (const l of r.ejercicios) {
     if (!l.ejercicioId) return "Elegí el ejercicio en cada fila.";
     if (!entero(l.series, 1, 10)) return "Series: de 1 a 10.";
-    if (!entero(l.reps, 1, 50)) return "Repeticiones: de 1 a 50.";
+    if (l.seg ? !entero(l.reps, 1, MAX_SEGUNDOS) : !entero(l.reps, 1, 50))
+      return l.seg ? `Segundos: de 1 a ${MAX_SEGUNDOS}.` : "Repeticiones: de 1 a 50.";
+    if (l.repsMax != null && !entero(l.repsMax, l.reps + 1, l.seg ? MAX_SEGUNDOS : 50))
+      return "En el rango, el segundo número tiene que ser mayor (ej.: 8-10).";
+    if ((l.bloque ?? "").trim().length > MAX_BLOQUE)
+      return `El nombre del bloque, hasta ${MAX_BLOQUE} caracteres.`;
     if (l.kg != null && l.pct != null)
       return "Cada ejercicio va en kg o en %, no los dos.";
     if (l.kg != null && !(typeof l.kg === "number" && l.kg > 0 && l.kg <= 500))
@@ -177,9 +382,9 @@ export function validarRutina(
 export const kgDesdePct = (pct: number, rm: number) =>
   Math.round((rm * pct) / 100 / 2.5) * 2.5;
 
-// "4 × 6 · 80%" / "3 × 10 · 40 kg" / "3 × 12"
+// "4 × 6 · 80%" / "3 × 10 · 40 kg" / "3 × 12" / "3 × 8-10" / "2 × 15″" / "2 × 4 por lado"
 export function textoLinea(l: LineaRutina): string {
-  const base = `${l.series} × ${l.reps}`;
+  const base = `${l.series} × ${l.reps}${l.repsMax ? `-${l.repsMax}` : ""}${l.seg ? "″" : ""}${l.lado ? " por lado" : ""}`;
   if (l.pct != null) return `${base} · ${l.pct}%`;
   if (l.kg != null) return `${base} · ${l.kg.toLocaleString("es-AR")} kg`;
   return base;
@@ -245,7 +450,8 @@ export function planificado(
       ejercicioId: l.ejercicioId,
       series: l.series,
       reps: l.reps,
-      kg: l.kg ?? (l.pct != null && base ? kgDesdePct(l.pct, base) : null),
+      // Con segundos no hay tonelaje: queda sin kg
+      kg: l.seg ? null : (l.kg ?? (l.pct != null && base ? kgDesdePct(l.pct, base) : null)),
     };
   });
 }
@@ -375,15 +581,129 @@ export interface AvisoGimnasio {
   semana: string; // lunes de la fecha
   rpe: number | null;
   minutos: number | null;
+  // Wellness (12/2026, opcional): 1 a 5, siempre 5 = bien (en estrés, 5 = muy bajo)
+  sueno?: number | null;
+  energia?: number | null;
+  estres?: number | null;
+  // Registro serie por serie (12/2026, opcional): lo que el jugador hizo en el gimnasio
+  ejercicios?: EjercicioHecho[] | null;
+}
+
+// ---------- Registro serie por serie (12/2026, idea de Spectrum Coach) ----------
+// El jugador entrena con la rutina en el celular: por serie carga reps (o segundos) y kg, y opcional las
+// repeticiones en reserva (RIR). Solo se guardan las series que tildó. Se guarda dentro del aviso.
+
+export interface SerieHecha {
+  reps: number; // repeticiones o segundos (si el ejercicio es por tiempo)
+  kg: number | null; // null = sin carga
+  rir?: number | null; // repeticiones en reserva (0 a 5)
+}
+
+export interface EjercicioHecho {
+  ejercicioId: string;
+  seg?: boolean;
+  series: SerieHecha[];
+}
+
+export const MAX_SERIES_HECHAS = 10;
+export const RIRS = [0, 1, 2, 3, 4, 5];
+export const DESCANSOS = [60, 90, 120]; // segundos
+
+export function validarEjerciciosHechos(xs: EjercicioHecho[]): string | null {
+  if (xs.length > MAX_EJERCICIOS) return `Hasta ${MAX_EJERCICIOS} ejercicios.`;
+  for (const x of xs) {
+    if (!x.ejercicioId || x.series.length === 0 || x.series.length > MAX_SERIES_HECHAS)
+      return `Cada ejercicio, de 1 a ${MAX_SERIES_HECHAS} series.`;
+    for (const s of x.series) {
+      if (x.seg ? !entero(s.reps, 1, MAX_SEGUNDOS) : !entero(s.reps, 1, 50))
+        return x.seg ? `Segundos: de 1 a ${MAX_SEGUNDOS}.` : "Repeticiones: de 1 a 50.";
+      if (s.kg !== null && !(typeof s.kg === "number" && s.kg > 0 && s.kg <= 500))
+        return "Carga: de 0,5 a 500 kg (o vacío si es sin carga).";
+      if (s.rir != null && !entero(s.rir, 0, 5)) return "RIR: de 0 a 5.";
+    }
+  }
+  return null;
+}
+
+// Las series del aviso como líneas de sesión (una por serie) para el tonelaje y los máximos
+export const lineasDeAviso = (a: Pick<AvisoGimnasio, "ejercicios">): LineaHecha[] =>
+  (a.ejercicios ?? []).flatMap((x) =>
+    x.series.map((s) => ({ ejercicioId: x.ejercicioId, series: 1, reps: s.reps, kg: x.seg ? null : s.kg })),
+  );
+
+// % del 1RM de una serie (redondeado), si el ejercicio tiene test y el jugador tiene 1RM
+export const pctDe1RM = (kg: number | null, rm: number | null) =>
+  kg && rm ? Math.round((kg / rm) * 100) : null;
+
+export interface MaximoEjercicio {
+  ejercicioId: string;
+  mejorKg: number;
+  reps: number;
+  fecha: string;
+  rmEstimado: number | null;
+  historial: { fecha: string; kg: number; reps: number }[]; // mejor serie de cada sesión, de la más vieja a la última
+  delta: number | null; // última sesión contra la anterior (kg)
+}
+
+// Mis máximos: mejor serie por ejercicio en los avisos del jugador, con su historial
+export function maximosDelJugador(avisos: Pick<AvisoGimnasio, "fecha" | "ejercicios">[]): MaximoEjercicio[] {
+  const m = new Map<string, MaximoEjercicio>();
+  for (const a of [...avisos].sort((x, y) => x.fecha.localeCompare(y.fecha))) {
+    for (const x of a.ejercicios ?? []) {
+      if (x.seg) continue;
+      const conKg = x.series.filter((s): s is SerieHecha & { kg: number } => s.kg !== null && s.reps >= 1);
+      if (!conKg.length) continue;
+      const mejor = conKg.reduce((b, s) => (s.kg > b.kg || (s.kg === b.kg && s.reps > b.reps) ? s : b));
+      const rm = Math.max(...conKg.map((s) => epley(s.kg, s.reps) ?? 0)) || null;
+      const e = m.get(x.ejercicioId) ?? {
+        ejercicioId: x.ejercicioId, mejorKg: 0, reps: 0, fecha: a.fecha, rmEstimado: null, historial: [], delta: null,
+      };
+      e.historial.push({ fecha: a.fecha, kg: mejor.kg, reps: mejor.reps });
+      if (mejor.kg > e.mejorKg || (mejor.kg === e.mejorKg && mejor.reps >= e.reps))
+        Object.assign(e, { mejorKg: mejor.kg, reps: mejor.reps, fecha: a.fecha });
+      if (rm !== null && (e.rmEstimado === null || rm > e.rmEstimado)) e.rmEstimado = rm;
+      m.set(x.ejercicioId, e);
+    }
+  }
+  return [...m.values()].map((e) => {
+    const h = e.historial;
+    return { ...e, delta: h.length > 1 ? h[h.length - 1].kg - h[h.length - 2].kg : null };
+  });
+}
+
+export type ClaveWellness = "sueno" | "energia" | "estres";
+export const WELLNESS: { id: ClaveWellness; corto: string; pregunta: string; malo: string; bueno: string }[] = [
+  { id: "sueno", corto: "Sueño", pregunta: "¿Cómo dormiste?", malo: "Muy mal", bueno: "Muy bien" },
+  { id: "energia", corto: "Energía", pregunta: "¿Cómo está tu energía?", malo: "Agotado", bueno: "A tope" },
+  { id: "estres", corto: "Estrés", pregunta: "¿Tu nivel de estrés?", malo: "Muy alto", bueno: "Muy bajo" },
+];
+export const WELLNESS_BAJO = 2.5; // promedio en este valor o menos: alerta
+
+// Promedio de cada pregunta en los avisos que la respondieron (null si ninguno)
+export function promedioWellness(
+  avisos: Pick<AvisoGimnasio, ClaveWellness>[],
+): Record<ClaveWellness, number | null> & { n: number } {
+  const prom = (k: ClaveWellness) => {
+    const xs = avisos.map((a) => a[k]).filter((v): v is number => typeof v === "number");
+    return xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : null;
+  };
+  return {
+    sueno: prom("sueno"),
+    energia: prom("energia"),
+    estres: prom("estres"),
+    n: avisos.filter((a) => WELLNESS.some((w) => typeof a[w.id] === "number")).length,
+  };
 }
 
 export const idAviso = (jugadorId: string, fecha: string, rutinaId: string) =>
   `${jugadorId}_${fecha}_${rutinaId}`;
 
 export function validarAviso(
-  a: Pick<AvisoGimnasio, "fecha" | "rpe" | "minutos">,
+  a: Pick<AvisoGimnasio, "fecha" | "rpe" | "minutos" | ClaveWellness>,
   hoy: string,
 ): string | null {
+  if (WELLNESS.some((w) => a[w.id] != null && !entero(a[w.id], 1, 5)))
+    return "Sueño, energía y estrés: de 1 a 5.";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(a.fecha) || a.fecha > hoy || a.fecha < sumarDias(hoy, -DIAS_AVISO))
     return `Fecha: de hoy hasta ${DIAS_AVISO} días atrás.`;
   if (a.rpe !== null && !entero(a.rpe, 1, 10)) return "Esfuerzo (RPE): de 1 a 10.";
@@ -406,12 +726,13 @@ export function totalesConAvisos(
     if (x.claves!.includes(clave)) continue;
     x.claves!.push(clave);
     x.sesiones++;
+    x.carga += tonelaje({ ejercicios: lineasDeAviso(a) });
     x.cargaInterna += cargaInterna(a.rpe, a.minutos) ?? 0;
   }
   return t;
 }
 
-// Para la ficha: los avisos como sesiones del jugador (sin ejercicios), salvo los que ya están registrados
+// Para la ficha: los avisos como sesiones del jugador (con sus series, si las registró), salvo los que ya están registrados
 export function sesionesConAvisos(
   sesiones: SesionGimnasio[],
   avisos: AvisoGimnasio[],
@@ -431,7 +752,7 @@ export function sesionesConAvisos(
       rutinaNombre: a.rutinaNombre,
       temporada: "",
       duracion: a.minutos,
-      registros: { [a.jugadorId]: { rpe: a.rpe, ejercicios: [] } },
+      registros: { [a.jugadorId]: { rpe: a.rpe, ejercicios: lineasDeAviso(a) } },
     }));
   return [...sesiones, ...extra];
 }
@@ -553,4 +874,26 @@ export function semanasDelJugador(
       cargaInterna: t?.cargaInterna ?? 0,
     };
   });
+}
+
+// Adherencia (idea de Spectrum Coach): sesiones de las últimas `semanas` semanas completas (sin la actual),
+// con tope en el objetivo de cada semana (una semana de más no tapa una de menos), ÷ objetivo × semanas.
+// `fechas`: una por sesión hecha (sin repetir la misma sesión).
+export const SEMANAS_ADHERENCIA = 4;
+
+export function adherencia(
+  fechas: string[],
+  objetivo: number,
+  hoy: string,
+  semanas = SEMANAS_ADHERENCIA,
+): { pct: number | null; hechas: number; esperadas: number } {
+  const esperadas = objetivo * semanas;
+  if (!esperadas) return { pct: null, hechas: 0, esperadas: 0 };
+  const actual = lunesDe(hoy);
+  let hechas = 0;
+  for (let i = 1; i <= semanas; i++) {
+    const lunes = sumarDias(actual, -7 * i);
+    hechas += Math.min(objetivo, fechas.filter((f) => lunesDe(f) === lunes).length);
+  }
+  return { pct: Math.round((hechas / esperadas) * 100), hechas, esperadas };
 }
