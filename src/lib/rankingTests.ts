@@ -52,18 +52,56 @@ export function marcasTests(resultados: Partial<Record<TestId, PorFecha>>, tempo
 
 export type FiltroRanking = { linea: IdLinea } | { puesto: number } | null;
 
-// Lista ordenada de un test (lo mejor primero); con filtro, solo esa línea o ese número de puesto
-export function rankingTest(filas: FilaRankingTests[], t: Pick<TestFisico, "id" | "mejor">, filtro: FiltroRanking = null): PuestoRankingTest[] {
-  const lista = filas
-    .filter((f) => f.tests?.[t.id])
-    .filter((f) => !filtro || ("linea" in filtro ? lineaDe(f.puesto)?.id === filtro.linea : f.puesto === filtro.puesto))
-    .map((f) => ({ jugadorId: f.jugadorId, nombre: f.nombre, puesto: f.puesto, marca: f.tests[t.id]! }))
-    .sort((a, b) => (t.mejor === "menos" ? a.marca.valor - b.marca.valor : b.marca.valor - a.marca.valor) || a.nombre.localeCompare(b.nombre, "es"));
+// ---------- Comparación genérica (gimnasio y tests usan la misma pantalla) ----------
+
+export interface MarcaComparable {
+  valor: number;
+  fecha: string;
+  detalle?: string; // ej.: "130 kg × 5"
+}
+
+export interface FilaComparable {
+  jugadorId: string;
+  nombre: string;
+  puesto: number | null;
+  marcas: Record<string, MarcaComparable | undefined>;
+}
+
+export interface PuestoComparable {
+  pos: number; // empatados comparten posición
+  jugadorId: string;
+  nombre: string;
+  puesto: number | null;
+  marca: MarcaComparable;
+}
+
+export const filtrar = (filas: FilaComparable[], filtro: FiltroRanking) =>
+  !filtro ? filas : filas.filter((f) => ("linea" in filtro ? lineaDe(f.puesto)?.id === filtro.linea : f.puesto === filtro.puesto));
+
+// Lista ordenada de una marca (lo mejor primero); con filtro, solo esa línea o ese número de puesto
+export function rankingMarcas(filas: FilaComparable[], id: string, mejor: "mas" | "menos", filtro: FiltroRanking = null): PuestoComparable[] {
+  const lista = filtrar(filas, filtro)
+    .filter((f) => f.marcas?.[id])
+    .map((f) => ({ jugadorId: f.jugadorId, nombre: f.nombre, puesto: f.puesto, marca: f.marcas[id]! }))
+    .sort((a, b) => (mejor === "menos" ? a.marca.valor - b.marca.valor : b.marca.valor - a.marca.valor) || a.nombre.localeCompare(b.nombre, "es"));
   return lista.map((x, i) => ({
     ...x,
     pos: i > 0 && lista[i - 1].marca.valor === x.marca.valor ? lista.findIndex((y) => y.marca.valor === x.marca.valor) + 1 : i + 1,
   }));
 }
+
+export const comparablesDeTests = (filas: FilaRankingTests[]): FilaComparable[] =>
+  filas.map((f) => ({ jugadorId: f.jugadorId, nombre: f.nombre, puesto: f.puesto, marcas: { ...f.tests } }));
+
+// Lista ordenada de un test (lo mejor primero); con filtro, solo esa línea o ese número de puesto
+export const rankingTest = (filas: FilaRankingTests[], t: Pick<TestFisico, "id" | "mejor">, filtro: FiltroRanking = null): PuestoRankingTest[] =>
+  rankingMarcas(comparablesDeTests(filas), t.id, t.mejor, filtro) as PuestoRankingTest[];
+
+// "Santiago López" → "Santiago L."
+export const nombreCorto = (nombre: string) => {
+  const ps = nombre.trim().split(/\s+/);
+  return ps.length > 1 ? `${ps[0]} ${ps.at(-1)!.charAt(0)}.` : nombre;
+};
 
 // Tests con al menos un resultado (para elegir en la pantalla), en el orden de TESTS
 export const testsConMarcas = (filas: FilaRankingTests[]) => TESTS.filter((t) => filas.some((f) => f.tests?.[t.id]));
