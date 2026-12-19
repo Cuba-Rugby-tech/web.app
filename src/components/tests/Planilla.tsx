@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { coincideJugador } from "@/lib/plantel";
 import { fechaLocal } from "@/lib/presentismo";
-import { formatoValor, leerValor, type TestFisico } from "@/lib/tests";
+import { enGrupoPuesto, formatoValor, GRUPOS_PUESTO, leerValor, type GrupoPuesto, type TestFisico } from "@/lib/tests";
 import type { Jugador } from "@/lib/types";
 
 // Planilla de una jornada: un campo por jugador. Vacío = no hizo el test.
@@ -33,11 +33,21 @@ export function Planilla({
     Object.fromEntries(Object.entries(resultados).map(([j, v]) => [j, formatoValor(test, v).replace(/\./g, "")])),
   );
   const [buscar, setBuscar] = useState("");
+  const [linea, setLinea] = useState<GrupoPuesto | "" | "sin">("");
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const invalidos = jugadores.filter((j) => (textos[j.id] ?? "").trim() && leerValor(test, textos[j.id]) === null);
-  const cargados = jugadores.filter((j) => leerValor(test, textos[j.id] ?? "") !== null).length;
+  const cargado = (j: Jugador) => leerValor(test, textos[j.id] ?? "") !== null;
+  const cargados = jugadores.filter(cargado).length;
+  // Mismas burbujas de puesto que la tabla, con el avance de cada una; "Sin puesto" solo si hay alguno
+  const sinPuesto = (j: Jugador) => !GRUPOS_PUESTO.some((g) => enGrupoPuesto(j, g.id));
+  const deLinea = (j: Jugador, g: GrupoPuesto | "" | "sin") => (g === "sin" ? sinPuesto(j) : enGrupoPuesto(j, g));
+  const burbujas: { id: GrupoPuesto | "" | "sin"; texto: string }[] = [
+    { id: "", texto: "Todos" },
+    ...GRUPOS_PUESTO.map((g) => ({ id: g.id, texto: g.nombre })),
+    ...(jugadores.some(sinPuesto) ? [{ id: "sin" as const, texto: "Sin puesto" }] : []),
+  ];
 
   async function guardar() {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || fecha > hoy) return setError("Elegí una fecha válida (no futura).");
@@ -91,13 +101,30 @@ export function Planilla({
         aria-label="Buscar jugador"
         className="mt-4 w-full rounded-xl border border-borde bg-superficie px-3 py-2 text-sm text-texto"
       />
+      <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Puesto">
+        {burbujas.map((b) => {
+          const xs = jugadores.filter((j) => deLinea(j, b.id));
+          return (
+            <button
+              key={b.id || "todos"}
+              type="button"
+              onClick={() => setLinea(b.id)}
+              aria-pressed={linea === b.id}
+              className={`rounded-full border px-3 py-1 text-xs ${linea === b.id ? "border-acento bg-acento text-fondo" : "border-borde text-suave hover:bg-superficie-alta"}`}
+            >
+              {b.texto} {xs.filter(cargado).length}/{xs.length}
+            </button>
+          );
+        })}
+      </div>
       <ul className="mt-2 divide-y divide-borde">
-        {jugadores.filter((j) => coincideJugador(j, buscar)).map((j) => {
+        {jugadores.filter((j) => deLinea(j, linea) && coincideJugador(j, buscar)).map((j) => {
           const mal = invalidos.includes(j);
           return (
             <li key={j.id} className="flex items-center justify-between gap-3 py-1.5">
               <label htmlFor={`v-${j.id}`} className="min-w-0 truncate text-sm text-texto">
                 {j.apellido}, {j.nombre}
+                {j.puestoNumero != null && <span className="ml-1.5 text-xs text-tenue">#{j.puestoNumero}</span>}
               </label>
               <input
                 id={`v-${j.id}`}
