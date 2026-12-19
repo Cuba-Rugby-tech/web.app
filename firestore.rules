@@ -1271,5 +1271,36 @@ service cloud.firestore {
       allow create, update: if esAdminSemilla() && nodoOrganigramaValido(request.resource.data);
       allow delete: if esAdminSemilla();
     }
+
+    // ---------- Registro de ingresos (solo admin lo ve) ----------
+    // ingresos/{uid}: cuántas veces inició sesión cada usuario (cada "Ingresar con Google").
+    // Lo escribe la propia app al ingresar: cada uno solo suma 1 a su contador. Mes en hora de Argentina (UTC-3).
+    function mesIngreso() {
+      let t = request.time - duration.value(3, 'h');
+      return string(t.year()) + '-' + (t.month() < 10 ? '0' : '') + string(t.month());
+    }
+
+    match /ingresos/{uid} {
+      allow read: if esAdmin() || (logueado() && request.auth.uid == uid);
+      allow create: if emailVerificado() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['email', 'nombre', 'total', 'porMes', 'primero', 'ultimo'])
+        && request.resource.data.email == miEmail()
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 100
+        && request.resource.data.total == 1
+        && request.resource.data.porMes is map
+        && request.resource.data.porMes.keys().hasOnly([mesIngreso()])
+        && request.resource.data.porMes[mesIngreso()] == 1
+        && request.resource.data.primero == request.time
+        && request.resource.data.ultimo == request.time;
+      allow update: if emailVerificado() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nombre', 'total', 'porMes', 'ultimo'])
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 100
+        && request.resource.data.total == resource.data.total + 1
+        && request.resource.data.porMes is map
+        && request.resource.data.porMes.diff(resource.data.porMes).affectedKeys().hasOnly([mesIngreso()])
+        && request.resource.data.porMes[mesIngreso()] == resource.data.porMes.get(mesIngreso(), 0) + 1
+        && request.resource.data.ultimo == request.time;
+      allow delete: if esAdmin();
+    }
   }
 }
