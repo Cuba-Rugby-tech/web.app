@@ -488,12 +488,11 @@ export async function recalcularRanking(divisionId: string, jugadores: Jugador[]
   ]);
   const marcas = marcasDeTemporada(sesiones, avisos, temporadaRanking());
   const db = getDb();
+  // Una ficha por jugador de la división, aunque no tenga marcas: así el ranking muestra quién falta registrar
   await Promise.all([
-    ...jugadores
-      .filter((j) => marcas[j.id] && Object.keys(marcas[j.id]).length)
-      .map((j) => setDoc(doc(db, "gimnasioRanking", j.id), fichaRanking(j, marcas[j.id]))),
+    ...jugadores.map((j) => setDoc(doc(db, "gimnasioRanking", j.id), fichaRanking(j, marcas[j.id] ?? {}))),
     ...actuales
-      .filter((f) => !jugadores.some((j) => j.id === f.jugadorId && marcas[j.id]))
+      .filter((f) => !jugadores.some((j) => j.id === f.jugadorId))
       .map((f) => deleteDoc(doc(db, "gimnasioRanking", f.jugadorId))),
   ]);
 }

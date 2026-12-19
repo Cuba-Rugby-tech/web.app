@@ -42,10 +42,20 @@ export function RankingGimnasio({
     // Vista del jugador: una lista según la burbuja elegida (línea y puesto solo si su ficha tiene puesto)
     const miPuesto = mia?.puesto ?? null;
     const opciones = [
-      { id: "camada" as const, texto: `👥 Camada · ${division}`, titulo: `Camada · ${division}`, lista: camada },
-      ...(miLinea ? [{ id: "linea" as const, texto: `Mi línea · ${textoLinea}`, titulo: `${textoLinea} · ${division}`, lista: pares }] : []),
+      { id: "camada" as const, texto: `👥 Camada · ${division}`, titulo: `Camada · ${division}`, lista: camada, todos: filas },
+      ...(miLinea
+        ? [{ id: "linea" as const, texto: `Mi línea · ${textoLinea}`, titulo: `${textoLinea} · ${division}`, lista: pares, todos: filas.filter((f) => lineaDe(f.puesto)?.id === miLinea) }]
+        : []),
       ...(miPuesto != null
-        ? [{ id: "puesto" as const, texto: `#${miPuesto} Mi puesto`, titulo: `Puesto #${miPuesto} · ${division}`, lista: ranking(filas.filter((f) => f.puesto === miPuesto), actual) }]
+        ? [
+            {
+              id: "puesto" as const,
+              texto: `#${miPuesto} Mi puesto`,
+              titulo: `Puesto #${miPuesto} · ${division}`,
+              lista: ranking(filas.filter((f) => f.puesto === miPuesto), actual),
+              todos: filas.filter((f) => f.puesto === miPuesto),
+            },
+          ]
         : []),
     ];
     const elegida = opciones.find((o) => o.id === grupo) ?? opciones[0];
@@ -72,6 +82,7 @@ export function RankingGimnasio({
         <div className="mt-3">
           <Lista filas={elegida.lista} yo={yo} />
         </div>
+        <SinMarca filas={elegida.todos} ejercicio={actual} yo={yo} />
         <Nota />
       </div>
     );
@@ -102,6 +113,7 @@ export function RankingGimnasio({
 
       <h3 className="etiqueta mt-4 text-xs text-tenue">Camada · {division}</h3>
       <Lista filas={camada} yo={yo} />
+      <SinMarca filas={filas} ejercicio={actual} />
 
       <h3 className="etiqueta mt-4 text-xs text-tenue">{yo ? `Tu línea · ${textoLinea || "sin puesto"}` : "Por línea"}</h3>
       {!yo && (
@@ -116,6 +128,23 @@ export function RankingGimnasio({
       {verLinea && <Lista filas={pares} yo={yo} />}
       <Nota />
     </div>
+  );
+}
+
+// Los de la lista que todavía no tienen marca en ese ejercicio (para ver quién falta registrar)
+function SinMarca({ filas, ejercicio, yo }: { filas: FilaRanking[]; ejercicio: string; yo?: string }) {
+  const xs = filas.filter((f) => !f.ejercicios?.[ejercicio]).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+  if (!xs.length) return null;
+  return (
+    <p className="mt-2 text-xs text-tenue">
+      <span className="etiqueta">Sin marca ({xs.length}):</span>{" "}
+      {xs.map((f, i) => (
+        <span key={f.jugadorId} className={f.jugadorId === yo ? "font-semibold text-acento" : ""}>
+          {f.nombre}
+          {i < xs.length - 1 ? ", " : ""}
+        </span>
+      ))}
+    </p>
   );
 }
 
