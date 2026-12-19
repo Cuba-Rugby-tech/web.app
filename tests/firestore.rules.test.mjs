@@ -1923,3 +1923,30 @@ describe("ranking de gimnasio", () => {
     await assertSucceeds(deleteDoc(doc(db(PF), "gimnasioRanking", "22222222")));
   });
 });
+
+describe("ranking de tests", () => {
+  const fila = (extra = {}) => ({
+    divisionId: "plantel", temporada: "2026", nombre: "Jug Uno", puesto: null,
+    tests: { bronco: { valor: 295, fecha: "2026-11-10" } },
+    actualizado: serverTimestamp(), ...extra,
+  });
+
+  test("el PF la escribe con el nombre y puesto de la ficha; el jugador y el staff no escriben", async () => {
+    await assertSucceeds(setDoc(doc(db(PF), "testsRanking", "11111111"), fila()));
+    await assertSucceeds(setDoc(doc(db(PF), "testsRanking", "11111111"), fila({ tests: {} }))); // sin resultados
+    await assertFails(setDoc(doc(db(PF), "testsRanking", "11111111"), fila({ nombre: "Otro Nombre" })));
+    await assertFails(setDoc(doc(db(PF), "testsRanking", "11111111"), fila({ puesto: 9 })));
+    await assertFails(setDoc(doc(db(PF), "testsRanking", "11111111"), fila({ dni: "1" })));
+    await assertFails(setDoc(doc(db(JUG), "testsRanking", "11111111"), fila()));
+    await assertFails(setDoc(doc(db(STAFF), "testsRanking", "11111111"), fila()));
+  });
+
+  test("la leen los jugadores de la división y el staff; el PF borra", async () => {
+    await assertSucceeds(setDoc(doc(db(PF), "testsRanking", "11111111"), fila()));
+    await assertSucceeds(getDocs(query(collection(db(JUG), "testsRanking"), where("divisionId", "==", "plantel"))));
+    await assertFails(getDocs(query(collection(db(JUG), "testsRanking"), where("divisionId", "==", "m19"))));
+    await assertSucceeds(getDocs(query(collection(db(STAFF), "testsRanking"), where("divisionId", "==", "plantel"))));
+    await assertFails(deleteDoc(doc(db(JUG), "testsRanking", "11111111")));
+    await assertSucceeds(deleteDoc(doc(db(PF), "testsRanking", "11111111")));
+  });
+});
