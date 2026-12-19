@@ -1022,6 +1022,25 @@ describe("citas (médico, nutricionista y PF)", () => {
     // A toda la división, sin devolución
     await assertFails(setDoc(doc(db(PF), "citas", "d1"), cita(PF, { devolucion: "Para todos" })));
   });
+
+  test("comentario privado: solo el rol de ese tipo y el admin; el jugador nunca", async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), "citas", "m1"), cita(MED, { tipo: "medica", jugadorId: "11111111" })));
+    const nota = (u) => doc(db(u), "citas", "m1", "privado", "nota");
+    await assertSucceeds(setDoc(nota(MED), { texto: "Revisar rodilla", actualizado: serverTimestamp() }));
+    await assertSucceeds(getDoc(nota(MED)));
+    await assertSucceeds(getDoc(nota(ADMIN)));
+    for (const u of [JUG, PF, NUT, STAFF, MAN, AT, COORD]) {
+      await assertFails(getDoc(nota(u)));
+      await assertFails(setDoc(nota(u), { texto: "x", actualizado: serverTimestamp() }));
+    }
+    await assertFails(setDoc(nota(MED), { texto: "x".repeat(1001), actualizado: serverTimestamp() }));
+    await assertFails(setDoc(nota(MED), { texto: "", actualizado: serverTimestamp() }));
+    await assertFails(setDoc(nota(MED), { texto: "x", actualizado: serverTimestamp(), extra: 1 }));
+    await assertFails(setDoc(doc(db(MED), "citas", "m1", "privado", "otro"), { texto: "x", actualizado: serverTimestamp() }));
+    await assertFails(setDoc(doc(db(MED), "citas", "noexiste", "privado", "nota"), { texto: "x", actualizado: serverTimestamp() }));
+    await assertSucceeds(deleteDoc(nota(MED)));
+  });
 });
 
 describe("módulos del jugador por división", () => {

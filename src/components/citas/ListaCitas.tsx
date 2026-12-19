@@ -5,6 +5,7 @@ import { useState } from "react";
 import { borrarCita } from "@/components/citas/datos";
 import { FormCita } from "@/components/citas/FormCita";
 import { FormDevolucion } from "@/components/citas/FormDevolucion";
+import { NotaPrivada } from "@/components/citas/NotaPrivada";
 import { useConfirmar } from "@/components/ui/Confirmacion";
 import { iconoTipo, textoTipo, type Cita } from "@/lib/citas";
 import { deFecha } from "@/lib/calendario";
@@ -67,7 +68,7 @@ export function ListaCitas({
                   onClick={async () => {
                     const ok = await confirmar({
                       titulo: "Borrar cita",
-                      mensaje: <p>Se borra la cita del {textoFecha(c.fecha)} a las {c.hora}. El jugador deja de verla.</p>,
+                      mensaje: <p>Se borra la cita del {textoFecha(c.fecha)} a las {c.hora}. El jugador deja de verla y se borra el comentario privado.</p>,
                       confirmar: "Borrar",
                       peligro: true,
                     });
@@ -81,6 +82,9 @@ export function ListaCitas({
                 </button>
               </div>
             )}
+            <div className="w-full">
+              <NotaPrivada cita={c} />
+            </div>
           </li>
         ),
       )}

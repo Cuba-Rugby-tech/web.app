@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
 import { proximasActividades } from "../src/lib/agenda.ts";
-import { gestionaCitas, pasadasIndividuales, proximas, tiposDe, validarCita, validarDevolucion } from "../src/lib/citas.ts";
+import { gestionaCitas, pasadasIndividuales, proximas, tiposDe, validarCita, validarDevolucion, validarNotaPrivada } from "../src/lib/citas.ts";
 
 const cita = (x = {}) => ({
   tipo: "test", divisionId: "m19", jugadorId: null, jugadorNombre: null, fecha: "2026-12-20", hora: "18:00", lugar: "Gimnasio", nota: "", ...x,
@@ -60,4 +60,9 @@ describe("devolución", () => {
     assert.equal(validarDevolucion("x".repeat(300)), null);
     assert.match(validarDevolucion("x".repeat(301)), /300/);
   });
+});
+
+test("comentario privado: hasta 1000 caracteres", () => {
+  assert.equal(validarNotaPrivada("x".repeat(1000)), null);
+  assert.match(validarNotaPrivada("x".repeat(1001)), /1000/);
 });

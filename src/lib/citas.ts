@@ -13,6 +13,7 @@ export const TIPOS_CITA: { id: TipoCita; texto: string; rol: string; icono: stri
 export const MAX_LUGAR = 60;
 export const MAX_NOTA = 100;
 export const MAX_DEVOLUCION = 300;
+export const MAX_NOTA_PRIVADA = 1000; // comentario privado del profesional (citas/{id}/privado/nota)
 export const DIAS_DEVOLUCION = 7; // la cita con devolución sigue en el Inicio del jugador estos días después
 export const DIAS_PASADAS = 14; // el profesional ve las citas individuales de estos días para escribir la devolución
 
@@ -72,4 +73,8 @@ export function pasadasIndividuales<T extends Pick<Cita, "fecha" | "hora" | "jug
 
 export function validarDevolucion(texto: string): string | null {
   return texto.trim().length > MAX_DEVOLUCION ? `La devolución puede tener hasta ${MAX_DEVOLUCION} caracteres.` : null;
+}
+
+export function validarNotaPrivada(texto: string): string | null {
+  return texto.trim().length > MAX_NOTA_PRIVADA ? `El comentario puede tener hasta ${MAX_NOTA_PRIVADA} caracteres.` : null;
 }

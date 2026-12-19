@@ -1161,6 +1161,21 @@ service cloud.firestore {
         && request.resource.data.creadaPor == resource.data.creadaPor
         && request.resource.data.get('creadaPorNombre', null) == resource.data.get('creadaPorNombre', null);
       allow delete: if gestionaCita(resource.data.tipo);
+
+      // Comentario privado del profesional (ampliación 12/2026): aparte, porque el jugador lee la cita entera.
+      // Solo el rol de ese tipo de cita y el admin; el jugador nunca.
+      match /privado/{docId} {
+        function gestionaEsta() {
+          return docId == 'nota' && exists(/databases/$(database)/documents/citas/$(citaId))
+            && gestionaCita(get(/databases/$(database)/documents/citas/$(citaId)).data.tipo);
+        }
+        allow read, delete: if gestionaEsta();
+        allow create, update: if gestionaEsta()
+          && request.resource.data.keys().hasOnly(['texto', 'actualizado'])
+          && request.resource.data.texto is string && request.resource.data.texto.size() > 0
+          && request.resource.data.texto.size() <= 1000
+          && request.resource.data.actualizado == request.time;
+      }
     }
 
     // ---------- Registro de importaciones (auditoría) ----------
