@@ -156,6 +156,7 @@ export function EditarJugador({
         puestoNombre: nuevoJugador.puestoNombre,
         divisionActual: nuevoJugador.divisionActual,
         categoriaUAR: nuevoJugador.categoriaUAR,
+        categoriaAnio: TEMPORADA_ACTUAL,
         esReferee: nuevoJugador.esReferee,
         activo: nuevoJugador.activo,
         ...(cambioDivision ? { equipoActual: null } : {}),
