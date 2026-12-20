@@ -9,7 +9,7 @@ import {
   initializeTestEnvironment,
 } from "@firebase/rules-unit-testing";
 import {
-  collection, deleteDoc, deleteField, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch,
+  collection, deleteDoc, deleteField, doc, getDoc, getDocs, increment, limit, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch,
 } from "firebase/firestore";
 
 let env;
@@ -1947,6 +1947,47 @@ describe("ranking de gimnasio", () => {
     await assertSucceeds(setDoc(doc(db(PF), "gimnasioRanking", "22222222"), fila({ divisionId: "m19", nombre: "Otro Dos" })));
     await assertFails(setDoc(doc(db(STAFF), "gimnasioRanking", "11111111"), fila()));
     await assertSucceeds(deleteDoc(doc(db(PF), "gimnasioRanking", "22222222")));
+  });
+});
+
+describe("registro de ingresos", () => {
+  const t = new Date(Date.now() - 3 * 3600 * 1000);
+  const MES = `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, "0")}`;
+  const nuevo = (u, extra = {}) => ({
+    email: u.email, nombre: "Staff", total: 1, porMes: { [MES]: 1 },
+    primero: serverTimestamp(), ultimo: serverTimestamp(), ...extra,
+  });
+  const sumar = (n = 1) => ({ nombre: "Staff", total: increment(n), [`porMes.${MES}`]: increment(n), ultimo: serverTimestamp() });
+
+  test("cada uno crea el suyo con total 1; no el de otro ni con datos falsos", async () => {
+    const s = db(STAFF);
+    await assertFails(setDoc(doc(s, "ingresos", STAFF.uid), nuevo(STAFF, { total: 5 })));
+    await assertFails(setDoc(doc(s, "ingresos", STAFF.uid), nuevo(STAFF, { email: "otro@ejemplo.com" })));
+    await assertFails(setDoc(doc(s, "ingresos", STAFF.uid), nuevo(STAFF, { porMes: { "2020-01": 1 } })));
+    await assertFails(setDoc(doc(s, "ingresos", JUG.uid), nuevo(STAFF)));
+    await assertSucceeds(setDoc(doc(s, "ingresos", STAFF.uid), nuevo(STAFF)));
+  });
+
+  test("solo suma de a 1 y no cambia el email", async () => {
+    const s = db(STAFF);
+    await assertSucceeds(setDoc(doc(s, "ingresos", STAFF.uid), nuevo(STAFF)));
+    await assertSucceeds(updateDoc(doc(s, "ingresos", STAFF.uid), sumar()));
+    await assertFails(updateDoc(doc(s, "ingresos", STAFF.uid), sumar(2)));
+    await assertFails(updateDoc(doc(s, "ingresos", STAFF.uid), { ...sumar(), email: "otro@ejemplo.com" }));
+    await assertFails(updateDoc(doc(db(JUG), "ingresos", STAFF.uid), sumar()));
+    const d = await getDoc(doc(s, "ingresos", STAFF.uid));
+    if (d.data().total !== 2 || d.data().porMes[MES] !== 2) throw new Error("contador incorrecto");
+  });
+
+  test("el admin ve la lista y borra; el resto solo el suyo", async () => {
+    await assertSucceeds(setDoc(doc(db(JUG), "ingresos", JUG.uid), nuevo(JUG, { nombre: "Jug" })));
+    await assertSucceeds(getDocs(collection(db(ADMIN), "ingresos")));
+    await assertFails(getDocs(collection(db(STAFF), "ingresos")));
+    await assertFails(getDocs(collection(db(COORD), "ingresos")));
+    await assertSucceeds(getDoc(doc(db(JUG), "ingresos", JUG.uid)));
+    await assertFails(getDoc(doc(db(STAFF), "ingresos", JUG.uid)));
+    await assertFails(deleteDoc(doc(db(JUG), "ingresos", JUG.uid)));
+    await assertSucceeds(deleteDoc(doc(db(ADMIN), "ingresos", JUG.uid)));
   });
 });
 

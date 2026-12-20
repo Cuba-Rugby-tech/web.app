@@ -128,6 +128,7 @@ Ampliación 12/2026. El médico / kine, la nutricionista y el PF citan a un juga
 | Invitaciones de jugadores (habilitar desde la ficha) | — | — | — | — | — | — | — | Carga |  |
 | Importar BD.UAR | — | — | — | — | — | — | — | Carga |  |
 | Mails de jugadores: totales por dominio y división (Gmail / Google Workspace / otros, sin mostrar ningún mail) | — | — | — | — | — | — | — | Ve |  |
+| Ingresos: cuántas veces inició sesión cada usuario (total, este mes, último ingreso; activos 7/30 días). Cada uno solo suma 1 a su propio contador al ingresar | — | — | — | — | — | — | — | Ve |  |
 | Crear o borrar jugadores | — | — | — | — | — | — | — | Carga |  |
 | Editar la ficha completa del jugador (datos básicos, división, contacto, obra social, contacto de emergencia, fichaje UAR; no el DNI) | — | — | — | — | — | — | — | Carga |  |
 | Demo: cargar o borrar los 2 jugadores demo de Plantel | — | — | — | — | — | — | — | Carga |  |
