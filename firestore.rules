@@ -101,9 +101,10 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/jugadores/$(jugadorId)).data.divisionActual;
     }
 
-    // Temporada en curso: actualizar cada año (debe coincidir con TEMPORADA_ACTUAL en src/lib/estructura.ts)
+    // Temporada en curso = año calendario en Argentina (UTC-3); cambia sola el 1/1 (igual que TEMPORADA_ACTUAL).
+    // Lo que tiene fecha (partidos, planes, convocatorias) se valida con el año de su fecha: se planifica a futuro.
     function temporadaActual() {
-      return '2026';
+      return string((request.time - duration.value(3, 'h')).year());
     }
 
     // Asignan equipos de una división: admin, coordinación y el staff de esa división
@@ -301,10 +302,17 @@ service cloud.firestore {
           || esStaffDe(divisionDe(jugadorId))
           || esATDe(divisionDe(jugadorId));
         allow write: if esAdmin();
-        // Equipo de la temporada en curso (mismo criterio que equipoActual)
+        // Equipo de la temporada en curso (mismo criterio que equipoActual). Si al cambiar de año todavía no existe
+        // la ficha de la temporada, quien asigna equipos la crea (solo división y equipo).
+        allow create: if anio == temporadaActual()
+          && puedeAsignarEquipo(divisionDe(jugadorId))
+          && request.resource.data.keys().hasOnly(['divisionId', 'equipoId'])
+          && request.resource.data.divisionId == divisionDe(jugadorId)
+          && equipoValido(request.resource.data.get('equipoId', null), divisionDe(jugadorId));
         allow update: if anio == temporadaActual()
           && puedeAsignarEquipo(divisionDe(jugadorId))
-          && soloCambia(['equipoId'])
+          && soloCambia(['equipoId', 'divisionId'])
+          && request.resource.data.get('divisionId', divisionDe(jugadorId)) == divisionDe(jugadorId)
           && equipoValido(request.resource.data.get('equipoId', null), divisionDe(jugadorId));
       }
 
@@ -1004,8 +1012,8 @@ service cloud.firestore {
       return d.keys().hasOnly(['convocatoriaId', 'divisionId', 'temporada', 'division', 'citacion', 'partidos',
              'cierre', 'cerrado', 'chicos', 'creadoPor', 'creado', 'actualizado'])
         && divisionValida(d.divisionId)
-        && d.temporada == temporadaActual()
         && citacionValida(d.citacion)
+        && d.temporada == d.citacion.fecha[0:4]
         && d.convocatoriaId == d.divisionId + '_' + d.citacion.fecha
         && d.division is string && d.division.size() <= 40
         && d.partidos is list && d.partidos.size() <= 12
@@ -1034,8 +1042,8 @@ service cloud.firestore {
       allow create, update: if tomaLista(request.resource.data.divisionId)
         && request.resource.data.keys().hasOnly(['divisionId', 'temporada', 'mes', 'convocatorias', 'partidos', 'actualizado'])
         && divisionValida(request.resource.data.divisionId)
-        && request.resource.data.temporada == temporadaActual()
         && request.resource.data.mes is string && request.resource.data.mes.matches('^[0-9]{4}-[0-9]{2}$')
+        && request.resource.data.temporada == request.resource.data.mes[0:4]
         && mesId == request.resource.data.divisionId + '_' + request.resource.data.mes
         && request.resource.data.get('convocatorias', {}) is map && request.resource.data.get('convocatorias', {}).size() <= 40
         && (resource == null || resource.data.divisionId == request.resource.data.divisionId);
@@ -1084,7 +1092,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['divisionId', 'equipoId', 'temporada', 'fecha', 'hora', 'rival', 'rivalId',
              'condicion', 'lugar', 'mapa', 'torneo', 'estado', 'puntosFavor', 'puntosContra', 'planilla',
              'reloj', 'bonusOfensivo', 'bonusDefensivo', 'formacionDe', 'creadoPor', 'creado', 'actualizado'])
-        && request.resource.data.temporada == temporadaActual()
+        && request.resource.data.temporada == string(request.resource.data.fecha)[0:4]
         && request.resource.data.creadoPor == request.auth.uid
         && partidoValido(request.resource.data);
       allow update: if tomaLista(resource.data.divisionId)
@@ -1228,7 +1236,7 @@ service cloud.firestore {
         && planId == request.resource.data.divisionId + '_' + request.resource.data.fecha + '_'
              + request.resource.data.hora.replace(':', '-')
         && request.resource.data.mes == request.resource.data.fecha[0:7]
-        && request.resource.data.temporada == temporadaActual()
+        && request.resource.data.temporada == request.resource.data.fecha[0:4]
         && request.resource.data.bloques is list
         && request.resource.data.bloques.size() > 0 && request.resource.data.bloques.size() <= 20
         && request.resource.data.actualizadoPor == request.auth.uid;

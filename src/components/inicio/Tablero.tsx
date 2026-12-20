@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { Detalle, leerNombres, type FilaDetalle } from "@/components/inicio/Detalle";
 import { useResumen } from "@/components/inicio/useResumen";
@@ -11,8 +11,9 @@ import { PanelPartidos } from "@/components/partidos/PanelPartidos";
 import { PanelEntrenamientos } from "@/components/entrenamientos/PanelEntrenamientos";
 import { PanelTests } from "@/components/tests/PanelTests";
 import { PanelGimnasio } from "@/components/gimnasio/PanelGimnasio";
+import { asegurarEquipos } from "@/components/equipos/datos";
 import { veEntrenamientos } from "@/lib/entrenamientos";
-import { nombreDivision, nombreVista, VISTAS } from "@/lib/estructura";
+import { nombreDivision, nombreVista, TEMPORADA_ACTUAL, VISTAS } from "@/lib/estructura";
 import { diaISO, nombreDia } from "@/lib/horarios";
 import { OBJETIVO_ASISTENCIA, pct, sumar, UMBRAL_RIESGO, type Conteo } from "@/lib/kpis";
 import { OPCIONES_ENCUESTA, type EstadoEncuesta } from "@/lib/presentismo";
@@ -92,6 +93,12 @@ export function Tablero({ perfil, divisiones }: { perfil: Perfil; divisiones: st
   const conDivision = divisiones.length > 1;
   const clave = divisiones.join(",");
   const esAT = perfil.rol === "at"; // asistente táctico: consulta (no toma lista)
+  const escribeEquipos = perfil.rol === "admin" || perfil.rol === "coordinacion";
+
+  // Cambio de año: los equipos de la temporada nueva se copian solos del año anterior
+  useEffect(() => {
+    if (escribeEquipos) asegurarEquipos(TEMPORADA_ACTUAL).catch(() => {});
+  }, [escribeEquipos]);
 
   function abrir(titulo: string, filas: FilaDetalle[], subtitulo?: string) {
     setDetalle({ titulo, filas, subtitulo });

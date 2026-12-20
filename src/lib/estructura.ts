@@ -3,8 +3,10 @@
 // Dominio de Google Workspace del club: solo estas cuentas pueden entrar (OAuth "Interno")
 export const DOMINIO_CLUB = "cuba.org.ar";
 
-// ⚠️ Cambio de temporada: actualizar también temporadaActual() en firestore.rules
-export const TEMPORADA_ACTUAL = 2026;
+// Temporada = año calendario: cambia sola el 1/1 (igual que temporadaActual() en firestore.rules, hora de Argentina).
+// Lo que tiene fecha (partidos, planes, convocatorias) queda en la temporada de su fecha: se planifica a futuro.
+export const TEMPORADA_ACTUAL = new Date().getFullYear();
+export const temporadaDe = (fecha: string) => Number(fecha.slice(0, 4));
 
 // Divisiones del CLUB (no las categorías UAR)
 export const DIVISIONES = [

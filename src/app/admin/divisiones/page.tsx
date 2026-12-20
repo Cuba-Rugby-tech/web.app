@@ -17,6 +17,7 @@ import { TemporadaDeDivision } from "@/components/divisiones/TemporadaDeDivision
 import { QRDeDivision } from "@/components/divisiones/QRDeDivision";
 import { GenerarAsistenciaJugadores } from "@/components/presentismo/GenerarAsistenciaJugadores";
 import { useDivisiones } from "@/components/divisiones/useDivisiones";
+import { copiarEquipos } from "@/components/equipos/datos";
 import { useEquipos, type Equipo } from "@/components/equipos/useEquipos";
 import { BarraApp } from "@/components/navegacion/BarraApp";
 import { useConfirmar } from "@/components/ui/Confirmacion";
@@ -27,17 +28,23 @@ import { getDb } from "@/lib/firebase/client";
 const SIN_HORARIOS: never[] = [];
 const SIN_TEMPORADAS = {};
 
-const rutaEquipo = (id: string) => doc(getDb(), "temporadas", String(TEMPORADA_ACTUAL), "equipos", id);
+const rutaDe = (anio: number, id: string) => doc(getDb(), "temporadas", String(anio), "equipos", id);
+const ANIOS_EQUIPOS = [TEMPORADA_ACTUAL, TEMPORADA_ACTUAL + 1];
 
 function EquiposDeDivision({
   divisionId,
+  anio,
   equipos,
+  soloLectura,
   onCambio,
 }: {
   divisionId: string;
+  anio: number;
   equipos: Equipo[];
+  soloLectura: boolean; // equipos heredados del año anterior: primero hay que copiarlos
   onCambio: () => Promise<void>;
 }) {
+  const rutaEquipo = (id: string) => rutaDe(anio, id);
   const confirmar = useConfirmar();
   const [nuevo, setNuevo] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -101,6 +108,14 @@ function EquiposDeDivision({
       await batch.commit();
     });
   }
+
+  if (soloLectura)
+    return (
+      <p className="text-sm text-suave">
+        {equipos.length ? equipos.map((e) => e.nombre).join(" · ") : "Sin equipos."}{" "}
+        <span className="text-tenue">({anio - 1})</span>
+      </p>
+    );
 
   return (
     <div>
@@ -274,11 +289,74 @@ function Migracion() {
   );
 }
 
+// Equipos por año: pasan solos del año anterior; se pueden copiar antes (año próximo) o rehacer
+function CopiaEquipos({
+  anio,
+  setAnio,
+  heredado,
+  onCambio,
+}: {
+  anio: number;
+  setAnio: (a: number) => void;
+  heredado: boolean;
+  onCambio: () => Promise<void>;
+}) {
+  const confirmar = useConfirmar();
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function copiar() {
+    if (
+      !heredado &&
+      !(await confirmar({
+        titulo: `¿Rehacer los equipos ${anio}?`,
+        mensaje: `Se borran los equipos ${anio} y se copian de nuevo los de ${anio - 1}. Los cambios que hiciste en ${anio} se pierden.`,
+        confirmar: "Rehacer",
+        peligro: true,
+      }))
+    )
+      return;
+    setError(null);
+    setOcupado(true);
+    try {
+      await copiarEquipos(anio - 1, anio, true);
+      await onCambio();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  return (
+    <div className="mt-4 flex flex-wrap items-center gap-2 rounded-2xl border border-borde bg-superficie p-3 text-sm">
+      <span className="etiqueta text-tenue">Equipos de</span>
+      {ANIOS_EQUIPOS.map((a) => (
+        <button
+          key={a}
+          onClick={() => setAnio(a)}
+          className={`rounded-lg px-3 py-1 font-semibold ${a === anio ? "bg-acento text-fondo" : "border border-borde text-suave"}`}
+        >
+          {a}
+        </button>
+      ))}
+      <span className="flex-1 text-tenue">
+        {heredado ? `Todavía usa los de ${anio - 1}: se copian solos el 1/1.` : "Se copiaron del año anterior; podés editarlos."}
+      </span>
+      <button onClick={copiar} disabled={ocupado} className="rounded-lg border border-borde px-3 py-1 text-acento disabled:opacity-40">
+        {heredado ? `Copiar ahora de ${anio - 1}` : `Rehacer desde ${anio - 1}`}
+      </button>
+      {error && <p className="w-full text-xs text-red-400">{error}</p>}
+    </div>
+  );
+}
+
 export default function DivisionesPage() {
   const sesion = useAuth();
   const perfil = sesion.estado === "conSesion" && sesion.perfil !== "cargando" ? sesion.perfil : null;
   const puedeEditar = perfil?.rol === "admin" || perfil?.rol === "coordinacion";
-  const { equipos, deDivision, recargar } = useEquipos(puedeEditar);
+  const [anio, setAnio] = useState(TEMPORADA_ACTUAL);
+  const { equipos, deDivision, recargar, heredado } = useEquipos(puedeEditar, anio);
   const { divisiones } = useDivisiones(puedeEditar);
 
   return (
@@ -287,6 +365,7 @@ export default function DivisionesPage() {
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
         <h1 className="titulo text-4xl text-texto">Divisiones</h1>
         <p className="etiqueta mt-1 text-acento">Temporada {TEMPORADA_ACTUAL}</p>
+        {puedeEditar && <CopiaEquipos anio={anio} setAnio={setAnio} heredado={heredado} onCambio={recargar} />}
 
         {sesion.estado === "cargando" || (sesion.estado === "conSesion" && sesion.perfil === "cargando") ? (
           <p className="mt-6 text-tenue">Cargando…</p>
@@ -305,8 +384,14 @@ export default function DivisionesPage() {
                   {DIVISIONES.filter((d) => rama.divisiones.includes(d.id)).map((d) => (
                     <article key={d.id} className="rounded-2xl border border-borde bg-superficie p-5">
                       <h3 className="titulo text-2xl text-texto">{d.nombre}</h3>
-                      <p className="etiqueta mt-1 mb-3 text-tenue">Equipos</p>
-                      <EquiposDeDivision divisionId={d.id} equipos={deDivision(d.id)} onCambio={recargar} />
+                      <p className="etiqueta mt-1 mb-3 text-tenue">Equipos {anio}</p>
+                      <EquiposDeDivision
+                        divisionId={d.id}
+                        anio={anio}
+                        equipos={deDivision(d.id)}
+                        soloLectura={heredado}
+                        onCambio={recargar}
+                      />
                       <p className="etiqueta mt-6 mb-3 text-tenue">Entrenamientos</p>
                       {divisiones?.[d.id] ? (
                         <>
