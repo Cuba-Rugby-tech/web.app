@@ -25,7 +25,7 @@ export default function CitasPage() {
   const cargar = useCallback(async () => {
     if (!perfil || !gestionaCitas(perfil)) return;
     try {
-      const cs = await leerCitasDeTipos(tiposDe(perfil.rol), perfil.rol === "admin");
+      const cs = await leerCitasDeTipos(tiposDe(perfil.rol), perfil.rol === "admin", perfil.rol === "at" ? (perfil.divisiones ?? []) : undefined);
       const hoy = fechaLocal();
       setCitas(proximas(cs, hoy));
       setPasadas(pasadasIndividuales(cs, hoy, sumarDias(hoy, -DIAS_PASADAS)));

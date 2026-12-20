@@ -2,12 +2,13 @@
 // una división (un test, un análisis, un control). El jugador la ve en su Inicio; la app no envía nada (regla de oro).
 // Cada tipo lo gestiona (ve, carga, edita y borra) su rol y el admin. Funciones puras: ver firestore.rules (citas).
 
-export type TipoCita = "test" | "medica" | "nutricion";
+export type TipoCita = "test" | "medica" | "nutricion" | "video";
 
 export const TIPOS_CITA: { id: TipoCita; texto: string; rol: string; icono: string }[] = [
   { id: "test", texto: "Test físico", rol: "preparador", icono: "⏱️" },
   { id: "medica", texto: "Control médico / análisis", rol: "medico", icono: "🩺" },
   { id: "nutricion", texto: "Control nutricional", rol: "nutricionista", icono: "🥗" },
+  { id: "video", texto: "Análisis de video", rol: "at", icono: "🎥" }, // el AT, solo sus divisiones
 ];
 
 export const MAX_LUGAR = 60;
@@ -37,7 +38,7 @@ export interface Cita {
 export type DatosCita = Omit<Cita, "id">;
 
 export const textoTipo = (t: TipoCita) => TIPOS_CITA.find((x) => x.id === t)?.texto ?? t;
-export const rolTipo = (t: TipoCita) => ({ test: "PF", medica: "Médico / kine", nutricion: "Nutricionista" })[t] ?? "";
+export const rolTipo = (t: TipoCita) => ({ test: "PF", medica: "Médico / kine", nutricion: "Nutricionista", video: "AT" })[t] ?? "";
 export const iconoTipo = (t: TipoCita) => TIPOS_CITA.find((x) => x.id === t)?.icono ?? "📌";
 
 // Tipos que gestiona un rol (igual que gestionaCita() en firestore.rules)

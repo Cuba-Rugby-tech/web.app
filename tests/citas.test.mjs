@@ -14,7 +14,8 @@ describe("citas", () => {
     assert.deepEqual(tiposDe("preparador"), ["test"]);
     assert.deepEqual(tiposDe("medico"), ["medica"]);
     assert.deepEqual(tiposDe("nutricionista"), ["nutricion"]);
-    assert.deepEqual(tiposDe("admin"), ["test", "medica", "nutricion"]);
+    assert.deepEqual(tiposDe("at"), ["video"]);
+    assert.deepEqual(tiposDe("admin"), ["test", "medica", "nutricion", "video"]);
     assert.equal(gestionaCitas({ rol: "staff" }), false);
     assert.equal(gestionaCitas({ rol: "jugador" }), false);
   });

@@ -27,6 +27,7 @@ Plantel y M22 se muestran juntas como "Plantel" en filtros y tableros; los permi
 | Entrar con Google | Sí, con invitación habilitada | Sí, autorizado por un admin | Sí, autorizado (por división) | Sí, autorizado (por división) | Sí, autorizado | Sí, autorizado | Sí, autorizado | Sí (lista fija: Sebastián y Diego) |  |
 | Inicio: tablero de KPIs | Propio: próximas actividades (entrenamientos de su división, partidos de su equipo y sus citas, 14 días), gimnasio de la semana, último test, agua de hoy y lesiones; no muestra su asistencia (oculta 12/2026) | Su div.: asistencia, disponibilidad, lesiones, partidos, tests, gimnasio | Su div.: asistencia, disponibilidad, lesiones, partidos, tests, gimnasio | Su div.: asistencia, disponibilidad, lesiones, partidos | Todas: disponibilidad, lesiones, tests, gimnasio | Todas: disponibilidad, tests, gimnasio | Todas: todo el tablero | Todas: todo el tablero |  |
 | Calendario (entrenamientos, días libres, receso) | — | Su div.: ve y marca días libres | Su div.: ve y marca días libres | Su div.: ve | — | — | Carga horarios, días libres e inicio/fin de temporada | Carga |  |
+| Inicio del AT: agenda de 14 días (entrenamientos de sus divisiones con plan ✅ o sin plan, partidos y sus citas de video) | — | — | — | Su div. | — | — | — | — |  |
 | Organigrama R-360 (`/organigrama/`, público: cualquiera con el link lo ve sin login) | Ve | Ve | Ve | Ve | Ve | Ve | Ve | Ve; editan solo los admins iniciales (Sebastián y Diego) |  |
 
 ## 2. Jugadores
@@ -88,7 +89,7 @@ En el menú la sección se llama **Nutrición** (ya no hay "Composición corpora
 
 ## 3 ter. Citas
 
-Ampliación 12/2026. El médico / kine, la nutricionista y el PF citan a un jugador o a toda una división (fecha, hora, lugar y una nota corta, sin datos médicos). Cada tipo lo gestiona su rol y el admin. El jugador las ve en "Próximas actividades" de su Inicio y **la app no envía nada** (regla de oro). Colección `citas`; menú **Citas** y sección "Próximas citas" de la ficha.
+Ampliación 12/2026. El médico / kine, la nutricionista, el PF y el AT (análisis de video, solo en sus divisiones) citan a un jugador o a toda una división (fecha, hora, lugar y una nota corta, sin datos médicos). Cada tipo lo gestiona su rol y el admin. El jugador las ve en "Próximas actividades" de su Inicio y **la app no envía nada** (regla de oro). Colección `citas`; menú **Citas** y sección "Próximas citas" de la ficha.
 
 **Detalle y devolución (ampliación 12/2026):** en el Inicio, el jugador toca una cita y ve el detalle: nota completa, lugar y quién lo citó (nombre guardado al crear, `creadaPorNombre`, y el rol). En las citas **individuales**, el profesional del mismo tipo (o el admin) puede escribir una **devolución** corta (hasta 300 caracteres) después de la cita, desde Citas → "Ya pasaron" (últimos 14 días). El jugador la ve al entrar, sin aviso; la cita con devolución sigue 7 días en su Inicio. Las citas a toda la división no llevan devolución. Las notas médicas de lesiones siguen aparte.
 
@@ -99,6 +100,7 @@ Ampliación 12/2026. El médico / kine, la nutricionista y el PF citan a un juga
 | Citas de test físico | Propio: las suyas y las de su división (Inicio), con detalle y devolución de las suyas | — | — | — | — | Carga, edita y borra (todas), con comentario privado | — | — | Carga (y comentario privado) |  |
 | Citas médicas (control, análisis) | Propio: las suyas y las de su división (Inicio), con detalle y devolución de las suyas | — | — | — | Carga, edita y borra (todas), con comentario privado | — | — | — | Carga (y comentario privado) |  |
 | Citas nutricionales | Propio: las suyas y las de su división (Inicio), con detalle y devolución de las suyas | — | — | — | — | — | Carga, edita y borra (todas), con comentario privado | — | Carga (y comentario privado) |  |
+| Citas de análisis de video (ampliación 12/2026) | Propio: las suyas y las de su división (Inicio), con detalle y devolución de las suyas | — | — | Su div.: carga, edita y borra, con comentario privado | — | — | — | — | Carga (y comentario privado) |  |
 
 ## 4. Entrenamientos
 
