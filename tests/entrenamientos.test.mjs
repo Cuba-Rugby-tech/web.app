@@ -121,3 +121,36 @@ describe("videoteca: permisos", () => {
     assert.ok(editaEjercicio({ rol: "coordinacion" }, "u1", { creadoPor: "u2" }));
   });
 });
+
+import { editaPlantilla, sesionesProximas, validarPlantilla } from "../src/lib/entrenamientos.ts";
+
+describe("plantillas de plan", () => {
+  const b = { ejercicioId: null, nombre: "Movilidad", categoria: "fisica", minutos: 10, nota: "" };
+
+  test("valida nombre y bloques", () => {
+    assert.equal(validarPlantilla("Defensa 1", [b]), null);
+    assert.match(validarPlantilla("  ", [b]), /nombre/);
+    assert.match(validarPlantilla("x".repeat(61), [b]), /60/);
+    assert.notEqual(validarPlantilla("Defensa 1", []), null);
+  });
+
+  test("edita la suya (AT); Capitanía y admin, todas", () => {
+    assert.equal(editaPlantilla({ rol: "at" }, "u1", { creadoPor: "u1" }), true);
+    assert.equal(editaPlantilla({ rol: "at" }, "u1", { creadoPor: "u2" }), false);
+    assert.equal(editaPlantilla({ rol: "coordinacion" }, "u1", { creadoPor: "u2" }), true);
+    assert.equal(editaPlantilla({ rol: "staff" }, "u1", { creadoPor: "u1" }), false);
+  });
+
+  test("próximas sesiones de varias divisiones, sin días libres, ordenadas", () => {
+    // 2026-12-14 es lunes
+    const s = sesionesProximas(
+      [
+        { id: "m19", horarios: [{ dia: 2, hora: "19:00", lugar: "Núñez" }], libres: { "2026-12-22": "" } },
+        { id: "m17", horarios: [{ dia: 2, hora: "18:00", lugar: "Núñez" }] },
+      ],
+      "2026-12-14",
+      14,
+    );
+    assert.deepEqual(s.map((x) => x.id), ["m17_2026-12-15_18-00", "m19_2026-12-15_19-00", "m17_2026-12-22_18-00"]);
+  });
+});

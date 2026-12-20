@@ -1235,6 +1235,25 @@ service cloud.firestore {
       allow delete: if cargaPlanes(resource.data.divisionId);
     }
 
+    // Plantillas de plan (sin fecha): se asignan copiándolas a las sesiones (entrenamientoPlanes). Las ve todo el que
+    // ve Entrenamientos; las crean AT, Capitanía y admin; cada AT edita y borra solo las suyas.
+    function plantillaValida(d) {
+      return d.keys().hasOnly(['nombre', 'bloques', 'actualizado', 'actualizadoPor', 'creadoPor'])
+        && d.nombre is string && d.nombre.size() > 0 && d.nombre.size() <= 60
+        && d.bloques is list && d.bloques.size() > 0 && d.bloques.size() <= 20
+        && d.actualizadoPor == request.auth.uid;
+    }
+
+    match /entrenamientoPlantillas/{plantillaId} {
+      allow read: if cargaEntrenamientos() || rol() in ['staff', 'manager'];
+      allow create: if cargaEntrenamientos() && plantillaValida(request.resource.data)
+        && request.resource.data.creadoPor == request.auth.uid;
+      allow update: if (veTodo() || (rol() == 'at' && resource.data.creadoPor == request.auth.uid))
+        && plantillaValida(request.resource.data)
+        && request.resource.data.creadoPor == resource.data.creadoPor;
+      allow delete: if veTodo() || (rol() == 'at' && resource.data.creadoPor == request.auth.uid);
+    }
+
     // Resumen del mes para los KPIs: id = {division}_{AAAA-MM}; planes = { idPlan: { minutos, ejercicios } }.
     // Se escribe junto con el plan.
     match /entrenamientoMes/{mesId} {

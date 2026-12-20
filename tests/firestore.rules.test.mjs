@@ -1517,6 +1517,38 @@ describe("nutrición", () => {
   });
 });
 
+describe("plantillas de plan", () => {
+  const t = (u, extra = {}) => ({
+    nombre: "Defensa 1", bloques: [{ ejercicioId: null, nombre: "Movilidad", categoria: "fisica", minutos: 10, nota: "" }],
+    actualizado: serverTimestamp(), actualizadoPor: u.uid, creadoPor: u.uid, ...extra,
+  });
+
+  test("arman AT, Capitanía y admin; staff y manager solo leen; jugador nada", async () => {
+    await assertSucceeds(setDoc(doc(db(AT), "entrenamientoPlantillas", "t1"), t(AT)));
+    await assertSucceeds(setDoc(doc(db(COORD), "entrenamientoPlantillas", "t2"), t(COORD)));
+    for (const u of [STAFF, MAN, JUG, PF]) await assertFails(setDoc(doc(db(u), "entrenamientoPlantillas", "x"), t(u)));
+    await assertSucceeds(getDocs(collection(db(STAFF), "entrenamientoPlantillas")));
+    await assertSucceeds(getDocs(collection(db(MAN), "entrenamientoPlantillas")));
+    await assertFails(getDocs(collection(db(JUG), "entrenamientoPlantillas")));
+    await assertFails(setDoc(doc(db(AT), "entrenamientoPlantillas", "t3"), t(AT, { creadoPor: "otro" })));
+    await assertFails(setDoc(doc(db(AT), "entrenamientoPlantillas", "t4"), t(AT, { nombre: "" })));
+    await assertFails(setDoc(doc(db(AT), "entrenamientoPlantillas", "t5"), t(AT, { bloques: [] })));
+  });
+
+  test("el AT edita y borra solo las suyas; Capitanía, todas", async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      await setDoc(doc(c.firestore(), "entrenamientoPlantillas", "mia"), t(AT));
+      await setDoc(doc(c.firestore(), "entrenamientoPlantillas", "ajena"), t({ uid: "otro-at" }));
+    });
+    await assertSucceeds(updateDoc(doc(db(AT), "entrenamientoPlantillas", "mia"), { nombre: "Defensa 2", actualizadoPor: AT.uid }));
+    await assertFails(updateDoc(doc(db(AT), "entrenamientoPlantillas", "mia"), { creadoPor: "otro", actualizadoPor: AT.uid }));
+    await assertFails(updateDoc(doc(db(AT), "entrenamientoPlantillas", "ajena"), { nombre: "X", actualizadoPor: AT.uid }));
+    await assertFails(deleteDoc(doc(db(AT), "entrenamientoPlantillas", "ajena")));
+    await assertSucceeds(updateDoc(doc(db(COORD), "entrenamientoPlantillas", "ajena"), { nombre: "X", actualizadoPor: COORD.uid }));
+    await assertSucceeds(deleteDoc(doc(db(AT), "entrenamientoPlantillas", "mia")));
+  });
+});
+
 describe("rutinas individuales", () => {
   const ind = (uid, extra = {}) => ({
     jugadorId: "11111111", divisionId: "plantel", temporada: "2026", nombre: "Readaptación rodilla", grupo: "todos", dias: [2, 4],
