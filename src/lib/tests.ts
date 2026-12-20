@@ -2,9 +2,9 @@
 
 // Cargan tests: preparador físico, coordinación y admin (igual que cargaTests() en firestore.rules)
 export const cargaTests = (p: { rol: string } | null | undefined) => !!p && ["preparador", "coordinacion", "admin"].includes(p.rol);
-// Consultan tests y gimnasio (igual que veTests() en firestore.rules; el staff, solo sus divisiones)
+// Consultan tests y gimnasio (igual que veTests() en firestore.rules; staff, manager y AT, solo sus divisiones)
 export const veTests = (p: { rol: string } | null | undefined) =>
-  cargaTests(p) || ["staff", "manager", "medico"].includes(p?.rol ?? "");
+  cargaTests(p) || ["staff", "manager", "at", "medico"].includes(p?.rol ?? "");
 
 export type TestId = "bronco" | "yoyo" | "sprint10" | "sprint40" | "cmj" | "sentadilla" | "banca";
 

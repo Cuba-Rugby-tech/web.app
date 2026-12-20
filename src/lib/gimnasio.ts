@@ -3,6 +3,7 @@
 // El staff de la división las consulta. Los jugadores no ven nada (por ahora).
 
 import { videoValido } from "./entrenamientos.ts";
+import { normalizarBusqueda } from "./plantel.ts";
 
 export { cargaTests as cargaGimnasio } from "./tests.ts";
 
@@ -72,6 +73,53 @@ export const EJERCICIOS_BASE: Ejercicio[] = [
   { id: "remo", nombre: "Remo con barra", grupo: "traccion" },
   { id: "cargada", nombre: "Cargada de potencia", grupo: "potencia" },
   { id: "plancha", nombre: "Plancha", grupo: "core" },
+  // Ampliación 12/2026 (id = idEjercicio(nombre), así no se duplica si el PF ya lo había creado)
+  { id: "sentadilla-frontal", nombre: "Sentadilla frontal", grupo: "piernas" },
+  { id: "sentadilla-bulgara", nombre: "Sentadilla búlgara", grupo: "piernas" },
+  { id: "peso-muerto-rumano", nombre: "Peso muerto rumano", grupo: "piernas" },
+  { id: "peso-muerto-con-trap-bar", nombre: "Peso muerto con trap bar", grupo: "piernas" },
+  { id: "prensa", nombre: "Prensa", grupo: "piernas" },
+  { id: "step-up-al-cajon", nombre: "Step up al cajón", grupo: "piernas" },
+  { id: "nordic-curl", nombre: "Nordic curl", grupo: "piernas" },
+  { id: "curl-femoral", nombre: "Curl femoral", grupo: "piernas" },
+  { id: "elevacion-de-gemelos", nombre: "Elevación de gemelos", grupo: "piernas" },
+  { id: "press-inclinado", nombre: "Press inclinado", grupo: "empuje" },
+  { id: "press-de-banca-con-mancuernas", nombre: "Press de banca con mancuernas", grupo: "empuje" },
+  { id: "press-inclinado-con-mancuernas", nombre: "Press inclinado con mancuernas", grupo: "empuje" },
+  { id: "fondos-en-paralelas", nombre: "Fondos en paralelas", grupo: "empuje" },
+  { id: "flexiones-de-brazos", nombre: "Flexiones de brazos", grupo: "empuje" },
+  { id: "push-press", nombre: "Push press", grupo: "empuje" },
+  { id: "landmine-press", nombre: "Landmine press", grupo: "empuje" },
+  { id: "dominadas-supinas", nombre: "Dominadas supinas", grupo: "traccion" },
+  { id: "remo-con-mancuerna", nombre: "Remo con mancuerna", grupo: "traccion" },
+  { id: "remo-invertido", nombre: "Remo invertido", grupo: "traccion" },
+  { id: "jalon-al-pecho", nombre: "Jalón al pecho", grupo: "traccion" },
+  { id: "face-pull", nombre: "Face pull", grupo: "traccion" },
+  { id: "remo-en-polea-baja", nombre: "Remo en polea baja", grupo: "traccion" },
+  { id: "encogimientos-trapecio", nombre: "Encogimientos (trapecio)", grupo: "traccion" },
+  { id: "arranque-de-potencia", nombre: "Arranque de potencia", grupo: "potencia" },
+  { id: "colgada-hang-clean", nombre: "Colgada (hang clean)", grupo: "potencia" },
+  { id: "jerk", nombre: "Jerk", grupo: "potencia" },
+  { id: "salto-al-cajon", nombre: "Salto al cajón", grupo: "potencia" },
+  { id: "saltos-con-vallas", nombre: "Saltos con vallas", grupo: "potencia" },
+  { id: "salto-en-largo", nombre: "Salto en largo", grupo: "potencia" },
+  { id: "lanzamiento-de-balon-medicinal", nombre: "Lanzamiento de balón medicinal", grupo: "potencia" },
+  { id: "sentadilla-con-salto", nombre: "Sentadilla con salto", grupo: "potencia" },
+  { id: "trineo-empuje", nombre: "Trineo (empuje)", grupo: "potencia" },
+  { id: "plancha-lateral", nombre: "Plancha lateral", grupo: "core" },
+  { id: "pallof-press", nombre: "Pallof press", grupo: "core" },
+  { id: "rueda-abdominal", nombre: "Rueda abdominal", grupo: "core" },
+  { id: "rotacion-rusa", nombre: "Rotación rusa", grupo: "core" },
+  { id: "dead-bug", nombre: "Dead bug", grupo: "core" },
+  { id: "elevacion-de-piernas-colgado", nombre: "Elevación de piernas colgado", grupo: "core" },
+  { id: "carga-de-granjero-farmer-walk", nombre: "Carga de granjero (farmer walk)", grupo: "core" },
+  { id: "lenador-en-polea", nombre: "Leñador en polea", grupo: "core" },
+  { id: "movilidad-de-cadera", nombre: "Movilidad de cadera", grupo: "otro" },
+  { id: "movilidad-de-hombros", nombre: "Movilidad de hombros", grupo: "otro" },
+  { id: "foam-roller", nombre: "Foam roller", grupo: "otro" },
+  { id: "cuello-isometricos", nombre: "Cuello (isométricos)", grupo: "otro" },
+  { id: "rotadores-de-hombro-con-banda", nombre: "Rotadores de hombro con banda", grupo: "otro" },
+  { id: "bicicleta-remo-ergometro", nombre: "Bicicleta / remo ergómetro", grupo: "otro" },
 ].map((e) => ({
   ...e,
   grupo: e.grupo as Grupo,
@@ -102,6 +150,17 @@ export function catalogo(
     (a, b) =>
       orden(a.grupo) - orden(b.grupo) || a.nombre.localeCompare(b.nombre, "es"),
   );
+}
+
+// Buscador de ejercicios: todas las palabras escritas (sin tildes ni mayúsculas); primero los que empiezan así
+export function buscarEjercicios(ejercicios: Ejercicio[], texto: string): Ejercicio[] {
+  const q = normalizarBusqueda(texto);
+  if (!q) return ejercicios;
+  const palabras = q.split(/\s+/);
+  const n = (e: Ejercicio) => normalizarBusqueda(e.nombre);
+  return ejercicios
+    .filter((e) => palabras.every((p) => n(e).includes(p)))
+    .sort((a, b) => Number(n(b).startsWith(q)) - Number(n(a).startsWith(q)));
 }
 
 // "Press inclinado c/ mancuernas" → "press-inclinado-c-mancuernas"

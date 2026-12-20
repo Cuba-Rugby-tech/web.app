@@ -667,7 +667,7 @@ service cloud.firestore {
 
     // Tests y gimnasio: los carga el PF (con Capitanía y admin); los consultan el médico / kine y el staff de la división
     function veTests(divisionId) {
-      return cargaTests() || esMedico() || esStaffDe(divisionId);
+      return cargaTests() || esMedico() || esStaffDe(divisionId) || esATDe(divisionId);
     }
 
     // Catálogo (igual que TESTS en src/lib/tests.ts)
@@ -845,7 +845,7 @@ service cloud.firestore {
 
     // Objetivo de sesiones por semana de cada división (lo define el PF; por defecto 2)
     match /gimnasioConfig/{divisionId} {
-      allow read: if veGimnasio() || esJugadorDe(divisionId);
+      allow read: if veGimnasio() || esJugadorDe(divisionId) || esATDe(divisionId);
       // Se crea y se edita; no se borra (por defecto vale 2)
       allow create, update: if cargaTests()
         && divisionValida(divisionId)
@@ -911,10 +911,10 @@ service cloud.firestore {
       allow delete: if cargaTests();
     }
 
-    // Rutinas individuales (readaptación, trabajo extra): las asignan PF, médico / kine, AT de la división,
-    // Capitanía y admin. Las ven además el staff / manager de la división y el propio jugador.
-    function asignaIndividual(divisionId) {
-      return cargaTests() || esMedico() || esATDe(divisionId);
+    // Rutinas individuales (readaptación, trabajo extra): las asignan PF, médico / kine, Capitanía y admin.
+    // Las ven además el staff / manager / AT de la división y el propio jugador.
+    function asignaIndividual() {
+      return cargaTests() || esMedico();
     }
 
     function hastaValido(d) {
@@ -922,9 +922,9 @@ service cloud.firestore {
     }
 
     match /gimnasioIndividuales/{rutinaId} {
-      allow read: if asignaIndividual(resource.data.divisionId) || esStaffDe(resource.data.divisionId)
+      allow read: if asignaIndividual() || esStaffDe(resource.data.divisionId) || esATDe(resource.data.divisionId)
         || esElJugador(resource.data.jugadorId);
-      allow create: if asignaIndividual(request.resource.data.divisionId)
+      allow create: if asignaIndividual()
         && request.resource.data.keys().hasOnly(['jugadorId', 'divisionId', 'temporada', 'nombre', 'grupo', 'dias',
              'ejercicios', 'hasta', 'actualizada', 'actualizadaPor'])
         && request.resource.data.divisionId == divisionDe(request.resource.data.jugadorId)
@@ -932,12 +932,12 @@ service cloud.firestore {
         && rutinaValida(request.resource.data)
         && hastaValido(request.resource.data)
         && request.resource.data.actualizadaPor == request.auth.uid;
-      allow update: if asignaIndividual(resource.data.divisionId)
+      allow update: if asignaIndividual()
         && soloCambia(['nombre', 'dias', 'ejercicios', 'hasta', 'actualizada', 'actualizadaPor'])
         && rutinaValida(request.resource.data)
         && hastaValido(request.resource.data)
         && request.resource.data.actualizadaPor == request.auth.uid;
-      allow delete: if asignaIndividual(resource.data.divisionId);
+      allow delete: if asignaIndividual();
     }
 
     match /gimnasioAvisos/{avisoId} {
@@ -1256,6 +1256,25 @@ service cloud.firestore {
       allow delete: if cargaPlanes(resource.data.divisionId);
     }
 
+    // Plantillas de plan (sin fecha): se asignan copiándolas a las sesiones (entrenamientoPlanes). Las ve todo el que
+    // ve Entrenamientos; las crean AT, Capitanía y admin; cada AT edita y borra solo las suyas.
+    function plantillaValida(d) {
+      return d.keys().hasOnly(['nombre', 'bloques', 'actualizado', 'actualizadoPor', 'creadoPor'])
+        && d.nombre is string && d.nombre.size() > 0 && d.nombre.size() <= 60
+        && d.bloques is list && d.bloques.size() > 0 && d.bloques.size() <= 20
+        && d.actualizadoPor == request.auth.uid;
+    }
+
+    match /entrenamientoPlantillas/{plantillaId} {
+      allow read: if cargaEntrenamientos() || rol() in ['staff', 'manager'];
+      allow create: if cargaEntrenamientos() && plantillaValida(request.resource.data)
+        && request.resource.data.creadoPor == request.auth.uid;
+      allow update: if (veTodo() || (rol() == 'at' && resource.data.creadoPor == request.auth.uid))
+        && plantillaValida(request.resource.data)
+        && request.resource.data.creadoPor == resource.data.creadoPor;
+      allow delete: if veTodo() || (rol() == 'at' && resource.data.creadoPor == request.auth.uid);
+    }
+
     // Resumen del mes para los KPIs: id = {division}_{AAAA-MM}; planes = { idPlan: { minutos, ejercicios } }.
     // Se escribe junto con el plan.
     match /entrenamientoMes/{mesId} {
@@ -1291,6 +1310,37 @@ service cloud.firestore {
       allow read: if true;
       allow create, update: if esAdminSemilla() && nodoOrganigramaValido(request.resource.data);
       allow delete: if esAdminSemilla();
+    }
+
+    // ---------- Registro de ingresos (solo admin lo ve) ----------
+    // ingresos/{uid}: cuántas veces inició sesión cada usuario (cada "Ingresar con Google").
+    // Lo escribe la propia app al ingresar: cada uno solo suma 1 a su contador. Mes en hora de Argentina (UTC-3).
+    function mesIngreso() {
+      let t = request.time - duration.value(3, 'h');
+      return string(t.year()) + '-' + (t.month() < 10 ? '0' : '') + string(t.month());
+    }
+
+    match /ingresos/{uid} {
+      allow read: if esAdmin() || (logueado() && request.auth.uid == uid);
+      allow create: if emailVerificado() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['email', 'nombre', 'total', 'porMes', 'primero', 'ultimo'])
+        && request.resource.data.email == miEmail()
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 100
+        && request.resource.data.total == 1
+        && request.resource.data.porMes is map
+        && request.resource.data.porMes.keys().hasOnly([mesIngreso()])
+        && request.resource.data.porMes[mesIngreso()] == 1
+        && request.resource.data.primero == request.time
+        && request.resource.data.ultimo == request.time;
+      allow update: if emailVerificado() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nombre', 'total', 'porMes', 'ultimo'])
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 100
+        && request.resource.data.total == resource.data.total + 1
+        && request.resource.data.porMes is map
+        && request.resource.data.porMes.diff(resource.data.porMes).affectedKeys().hasOnly([mesIngreso()])
+        && request.resource.data.porMes[mesIngreso()] == resource.data.porMes.get(mesIngreso(), 0) + 1
+        && request.resource.data.ultimo == request.time;
+      allow delete: if esAdmin();
     }
   }
 }

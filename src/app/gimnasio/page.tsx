@@ -40,6 +40,7 @@ import {
   GRUPOS_RUTINA,
   kgDesdePct,
   semanaDelPlan,
+  idEjercicio,
   textoProgresion,
   resumenSesion,
   MAX_NOTA,
@@ -56,7 +57,7 @@ import { fechaLocal } from "@/lib/presentismo";
 import type { FilaRanking } from "@/lib/ranking";
 import { DIAS } from "@/lib/horarios";
 import { resumenTest, testPorId, veTests } from "@/lib/tests";
-import { esStaff, type Jugador } from "@/lib/types";
+import { porDivision, type Jugador } from "@/lib/types";
 
 // Gimnasio · PR A: ejercicios y rutinas por división. PR B: sesiones (registro por jugador en /gimnasio/sesion/). Las arma el preparador físico (y coordinación / admin);
 // el staff de la división las consulta. Los jugadores no ven nada. Regla de oro: no se envía nada.
@@ -81,7 +82,7 @@ export default function GimnasioPage() {
   const ve = veTests(perfil);
   const misDivisiones = useMemo(
     () =>
-      esStaff(perfil?.rol)
+      porDivision(perfil?.rol)
         ? DIVISIONES.filter((d) => perfil.divisiones?.includes(d.id))
         : DIVISIONES,
     [perfil],
@@ -341,12 +342,14 @@ export default function GimnasioPage() {
                       <LineasRutina
                         lineas={r.ejercicios}
                         ejercicios={ejercicios}
-                        extra={(l) => {
+                        debajo={(l) => {
                           const prog = textoProgresion(l);
+                          return prog && <span className="block text-xs text-tenue">{prog}</span>;
+                        }}
+                        extra={(l) => {
                           const base = l.pct != null && jugador ? rm(ejercicio(l.ejercicioId)?.test) : null;
                           return (
                             <>
-                              {prog && <span className="block text-xs text-tenue">{prog}</span>}
                               {l.pct != null && jugador && (
                                 <span className={`block text-xs ${base ? "text-acento" : "text-tenue"}`}>
                                   {base
@@ -483,6 +486,11 @@ export default function GimnasioPage() {
               key={abierta === "nueva" ? "nueva" : abierta.id || "copia"}
               rutina={abierta === "nueva" ? null : abierta}
               ejercicios={ejercicios}
+              onCrearEjercicio={async (nombre, grupo) => {
+                await crearEjercicio(nombre, grupo, null, uid);
+                await cargarEjercicios();
+                return idEjercicio(nombre);
+              }}
               onCancelar={() => setAbierta(null)}
               onGuardar={async (d) => {
                 await guardarRutina(
