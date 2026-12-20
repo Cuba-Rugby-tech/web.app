@@ -2,16 +2,16 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { borrarIndividual, guardarIndividual, leerEjercicios, leerIndividuales } from "@/components/gimnasio/datos";
+import { borrarIndividual, crearEjercicio, guardarIndividual, leerEjercicios, leerIndividuales } from "@/components/gimnasio/datos";
 import { FormRutina } from "@/components/gimnasio/FormRutina";
 import { useConfirmar } from "@/components/ui/Confirmacion";
-import { cargaGimnasio, catalogo, textoLinea, vigente, type Ejercicio, type RutinaIndividual } from "@/lib/gimnasio";
+import { cargaGimnasio, catalogo, idEjercicio, textoLinea, vigente, type Ejercicio, type RutinaIndividual } from "@/lib/gimnasio";
 import { DIAS } from "@/lib/horarios";
 import { fechaLocal } from "@/lib/presentismo";
 import { porDivision, type Jugador, type Perfil } from "@/lib/types";
 
 // Rutinas individuales en la ficha (readaptación, trabajo extra). Las asignan PF, médico / kine,
-// AT de la división, Capitanía y admin; el staff / manager de la división las consulta.
+// Capitanía y admin; el staff / manager / AT de la división las consulta.
 // El jugador las ve en Mi gimnasio (sin avisos: regla de oro, se le dice en persona).
 
 export const veIndividuales = (p: Perfil | null) =>
@@ -20,10 +20,7 @@ export const veIndividuales = (p: Perfil | null) =>
 const fechaCorta = (f: string) => f.split("-").reverse().join("/");
 
 export function RutinasIndividuales({ perfil, uid, jugador }: { perfil: Perfil; uid: string; jugador: Jugador }) {
-  const puede =
-    cargaGimnasio(perfil) ||
-    perfil.rol === "medico" ||
-    (perfil.rol === "at" && (perfil.divisiones ?? []).includes(jugador.divisionActual));
+  const puede = cargaGimnasio(perfil) || perfil.rol === "medico";
   const [rutinas, setRutinas] = useState<RutinaIndividual[] | null>(null);
   const [ejercicios, setEjercicios] = useState<Ejercicio[]>([]);
   const [abierta, setAbierta] = useState<RutinaIndividual | "nueva" | null>(null);
@@ -56,6 +53,15 @@ export function RutinasIndividuales({ perfil, uid, jugador }: { perfil: Perfil; 
         rutina={abierta === "nueva" ? null : abierta}
         individual={{ hasta: abierta === "nueva" ? null : abierta.hasta }}
         ejercicios={ejercicios}
+        onCrearEjercicio={
+          cargaGimnasio(perfil)
+            ? async (nombre, grupo) => {
+                await crearEjercicio(nombre, grupo, null, uid);
+                setEjercicios(catalogo(await leerEjercicios()));
+                return idEjercicio(nombre);
+              }
+            : undefined
+        }
         onCancelar={() => setAbierta(null)}
         onGuardar={async (d, hasta) => {
           await guardarIndividual(abierta === "nueva" ? null : abierta.id, jugador, { ...d, grupo: "todos" }, hasta, uid);

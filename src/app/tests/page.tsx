@@ -44,7 +44,7 @@ import {
   type GrupoPuesto,
   type TestId,
 } from "@/lib/tests";
-import { esStaff, type Jugador } from "@/lib/types";
+import { porDivision, type Jugador } from "@/lib/types";
 
 // Tests físicos: carga el preparador físico (y coordinación / admin); el staff consulta su división.
 
@@ -102,7 +102,7 @@ export default function TestsPage() {
   const carga = cargaTests(perfil);
   const puedeVer = veTests(perfil);
   const misDivisiones = useMemo(
-    () => (esStaff(perfil?.rol) ? DIVISIONES.filter((d) => perfil.divisiones?.includes(d.id)) : DIVISIONES),
+    () => (porDivision(perfil?.rol) ? DIVISIONES.filter((d) => perfil.divisiones?.includes(d.id)) : DIVISIONES),
     [perfil],
   );
   const confirmar = useConfirmar();
@@ -151,7 +151,7 @@ export default function TestsPage() {
   }, [puedeVer, cargar]);
 
   const hoy = fechaLocal();
-  // Filtro por puesto: afecta la tabla y las tarjetas (no la planilla de carga)
+  // Filtro por puesto: afecta la tabla y las tarjetas (la planilla de carga tiene sus propias burbujas)
   const jugadores = useMemo(() => (datos?.jugadores ?? []).filter((j) => enGrupoPuesto(j, puesto)), [datos, puesto]);
   const filas = useMemo(
     () =>

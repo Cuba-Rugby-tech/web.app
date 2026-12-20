@@ -19,7 +19,7 @@ test("catalogo suma los propios, sin repetir los base, ordenado por grupo", () =
 test("validarEjercicio", () => {
   assert.match(validarEjercicio("", []), /nombre/);
   assert.match(validarEjercicio("Sentadilla", EJERCICIOS_BASE), /Ya existe/);
-  assert.equal(validarEjercicio("Face pull", EJERCICIOS_BASE), null);
+  assert.equal(validarEjercicio("Sentadilla zercher", EJERCICIOS_BASE), null);
 });
 
 const ok = { nombre: "Fuerza A", grupo: "forwards", dias: [1, 4], ejercicios: [{ ejercicioId: "sentadilla", series: 4, reps: 6, pct: 80 }] };
@@ -281,4 +281,24 @@ test("plan en varias semanas: semana actual, rutina de la semana, texto y valida
   assert.match(validarPlan({ semanas: 3, inicio: "2027-03-01", ejercicios: [l] }), /todas las semanas/);
   assert.match(validarPlan({ ...plan, ejercicios: [{ ...l, prog: [...l.prog.slice(0, 3), { series: 3, reps: 3, carga: 120 }] }] }), /30 a 110/);
   assert.match(validarPlan({ ejercicios: [l] }), /semanas/);
+});
+
+describe("catálogo y buscador de ejercicios", async () => {
+  const { buscarEjercicios, catalogo, EJERCICIOS_BASE, idEjercicio } = await import("../src/lib/gimnasio.ts");
+  test("56 ejercicios base, sin ids repetidos; los nuevos usan idEjercicio(nombre)", () => {
+    assert.equal(EJERCICIOS_BASE.length, 56);
+    assert.equal(new Set(EJERCICIOS_BASE.map((e) => e.id)).size, 56);
+    for (const e of EJERCICIOS_BASE.slice(10)) assert.equal(e.id, idEjercicio(e.nombre));
+  });
+  test("un propio con el mismo id que uno base no se duplica", () => {
+    const c = catalogo([{ id: "sentadilla-bulgara", nombre: "Sentadilla búlgara", grupo: "piernas", test: null }]);
+    assert.equal(c.filter((e) => e.id === "sentadilla-bulgara").length, 1);
+  });
+  test("busca sin tildes, por palabras, primero los que empiezan así", () => {
+    const c = catalogo([]);
+    assert.deepEqual(buscarEjercicios(c, "bulgara").map((e) => e.nombre), ["Sentadilla búlgara"]);
+    assert.ok(buscarEjercicios(c, "press manc").every((e) => /Press.*mancuernas/.test(e.nombre)));
+    assert.equal(buscarEjercicios(c, "sent")[0].nombre.startsWith("Sentadilla"), true);
+    assert.equal(buscarEjercicios(c, "").length, c.length);
+  });
 });

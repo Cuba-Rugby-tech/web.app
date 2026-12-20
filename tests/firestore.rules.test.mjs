@@ -9,7 +9,7 @@ import {
   initializeTestEnvironment,
 } from "@firebase/rules-unit-testing";
 import {
-  collection, deleteDoc, deleteField, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch,
+  collection, deleteDoc, deleteField, doc, getDoc, getDocs, increment, limit, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch,
 } from "firebase/firestore";
 
 let env;
@@ -786,6 +786,19 @@ describe("tests físicos", () => {
     await assertFails(setDoc(doc(db(MED), "testsFisicos", "plantel_2026-11-21_bronco"), jornada({ divisionId: "plantel", fecha: "2026-11-21" })));
   });
 
+  test("el AT consulta tests de su división (solo lectura)", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "testsFisicos", "plantel_2026-11-20_bronco"), jornada({ divisionId: "plantel", resultados: { "11111111": 300 } }));
+      await setDoc(doc(ctx.firestore(), "testsJugador", "22222222"), delJugador("22222222", "m19"));
+    });
+    const a = db(AT);
+    await assertSucceeds(getDocs(query(collection(a, "testsFisicos"), where("divisionId", "==", "plantel"))));
+    await assertSucceeds(getDocs(query(collection(a, "testsJugador"), where("divisionId", "==", "plantel"))));
+    await assertSucceeds(getDoc(doc(a, "testsEstandares", "plantel")));
+    await assertFails(getDoc(doc(a, "testsJugador", "22222222")));
+    await assertFails(setDoc(doc(a, "testsFisicos", "plantel_2026-11-21_bronco"), jornada({ divisionId: "plantel", fecha: "2026-11-21" })));
+  });
+
   test("el jugador ve solo sus resultados y no carga", async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
       await setDoc(doc(ctx.firestore(), "testsJugador", "11111111"), delJugador("11111111", "plantel"));
@@ -807,7 +820,7 @@ describe("tests físicos", () => {
     await assertSucceeds(getDoc(doc(db(STAFF), "testsEstandares", "plantel")));
     await assertFails(getDoc(doc(db(STAFF), "testsEstandares", "m19")));
     await assertSucceeds(getDoc(doc(db(MED), "testsEstandares", "m19")));
-    await assertFails(getDoc(doc(db(AT), "testsEstandares", "plantel")));
+    await assertSucceeds(getDoc(doc(db(AT), "testsEstandares", "plantel")));
     // Estándar por puesto: lo carga el PF; el staff no; campo desconocido no
     await assertSucceeds(setDoc(doc(db(PF), "testsEstandares", "plantel"), { porPuesto: { bronco: { pilares: 330 } } }, { merge: true }));
     await assertFails(setDoc(doc(db(STAFF), "testsEstandares", "plantel"), { porPuesto: { bronco: { pilares: 330 } } }, { merge: true }));
@@ -1167,6 +1180,18 @@ describe("gimnasio", () => {
     await assertSucceeds(deleteDoc(doc(db(PF), "gimnasioRutinas", "r1")));
   });
 
+  test("el AT consulta el gimnasio de su división, no carga", async () => {
+    const a = db(AT);
+    await assertSucceeds(getDocs(query(collection(a, "gimnasioRutinas"), where("divisionId", "==", "plantel"))));
+    await assertFails(getDocs(query(collection(a, "gimnasioRutinas"), where("divisionId", "==", "m19"))));
+    await assertSucceeds(getDocs(query(collection(a, "gimnasioSesiones"), where("divisionId", "==", "plantel"))));
+    await assertSucceeds(getDocs(query(collection(a, "gimnasioSemanas"), where("divisionId", "==", "plantel"))));
+    await assertSucceeds(getDocs(query(collection(a, "gimnasioRanking"), where("divisionId", "==", "plantel"))));
+    await assertSucceeds(getDoc(doc(a, "gimnasioConfig", "plantel")));
+    await assertFails(getDoc(doc(a, "gimnasioConfig", "m19")));
+    await assertFails(setDoc(doc(a, "gimnasioRutinas", "r1"), rutina({ actualizadaPor: AT.uid })));
+  });
+
   test("rutina con bloques y superseries: hasta 20 ejercicios", async () => {
     const l = { ejercicioId: "remo", series: 3, reps: 8, repsMax: 10, kg: null, pct: null, bloque: "Fuerza", junto: true, seg: false, lado: false };
     await assertSucceeds(setDoc(doc(db(PF), "gimnasioRutinas", "r20"), rutina({ ejercicios: Array(20).fill(l) })));
@@ -1189,7 +1214,7 @@ describe("gimnasio", () => {
     await assertSucceeds(getDocs(query(collection(db(JUG), "gimnasioRutinas"), where("divisionId", "==", "plantel"))));
     await assertFails(getDoc(doc(db(JUG), "gimnasioRutinas", "r2")));
     await assertSucceeds(getDoc(doc(db(MED), "gimnasioRutinas", "r1"))); // el médico consulta el gimnasio
-    await assertFails(getDoc(doc(db(AT), "gimnasioRutinas", "r1")));
+    await assertSucceeds(getDoc(doc(db(AT), "gimnasioRutinas", "r1")));
   });
 
   test("el jugador avisa que hizo una rutina de su división (últimos 7 días) y lo lee el PF", async () => {
@@ -1223,7 +1248,7 @@ describe("gimnasio", () => {
     await assertSucceeds(getDocs(query(collection(db(PF), "gimnasioAvisos"), where("divisionId", "==", "plantel"))));
     await assertSucceeds(getDocs(query(collection(db(STAFF), "gimnasioAvisos"), where("divisionId", "==", "plantel"))));
     await assertSucceeds(getDocs(query(collection(db(MED), "gimnasioAvisos"), where("divisionId", "==", "plantel"))));
-    await assertFails(getDocs(query(collection(db(AT), "gimnasioAvisos"), where("divisionId", "==", "plantel"))));
+    await assertSucceeds(getDocs(query(collection(db(AT), "gimnasioAvisos"), where("divisionId", "==", "plantel"))));
     await assertSucceeds(deleteDoc(doc(j, "gimnasioAvisos", `11111111_${hoy}_r1`)));
   });
 
@@ -1499,18 +1524,19 @@ describe("rutinas individuales", () => {
     actualizada: serverTimestamp(), actualizadaPor: uid, ...extra,
   });
 
-  test("asignan PF, médico y AT de la división; staff, manager y otros jugadores no", async () => {
+  test("asignan PF y médico; AT, staff, manager y jugadores no", async () => {
     await assertSucceeds(setDoc(doc(db(PF), "gimnasioIndividuales", "i1"), ind(PF.uid)));
     await assertSucceeds(setDoc(doc(db(MED), "gimnasioIndividuales", "i2"), ind(MED.uid, { hasta: null })));
-    await assertSucceeds(setDoc(doc(db(AT), "gimnasioIndividuales", "i3"), ind(AT.uid)));
-    await assertFails(setDoc(doc(db(AT), "gimnasioIndividuales", "i4"), ind(AT.uid, { jugadorId: "22222222", divisionId: "m19" })));
+    await assertFails(setDoc(doc(db(AT), "gimnasioIndividuales", "i3"), ind(AT.uid)));
     await assertFails(setDoc(doc(db(STAFF), "gimnasioIndividuales", "i5"), ind(STAFF.uid)));
     await assertFails(setDoc(doc(db(MAN), "gimnasioIndividuales", "i6"), ind(MAN.uid)));
     await assertFails(setDoc(doc(db(JUG), "gimnasioIndividuales", "i7"), ind(JUG.uid)));
     await assertFails(setDoc(doc(db(PF), "gimnasioIndividuales", "i8"), ind(PF.uid, { divisionId: "m19" }))); // no es su división
     await assertFails(setDoc(doc(db(PF), "gimnasioIndividuales", "i9"), ind(PF.uid, { hasta: "31/12" })));
     await assertFails(setDoc(doc(db(PF), "gimnasioIndividuales", "i10"), ind(PF.uid, { grupo: "backs" })));
-    await assertSucceeds(updateDoc(doc(db(AT), "gimnasioIndividuales", "i1"), { hasta: null, actualizadaPor: AT.uid }));
+    await assertFails(updateDoc(doc(db(AT), "gimnasioIndividuales", "i1"), { hasta: null, actualizadaPor: AT.uid }));
+    await assertFails(deleteDoc(doc(db(AT), "gimnasioIndividuales", "i1")));
+    await assertSucceeds(updateDoc(doc(db(MED), "gimnasioIndividuales", "i1"), { hasta: null, actualizadaPor: MED.uid }));
     await assertFails(updateDoc(doc(db(PF), "gimnasioIndividuales", "i1"), { jugadorId: "22222222", actualizadaPor: PF.uid }));
   });
 
@@ -1921,6 +1947,47 @@ describe("ranking de gimnasio", () => {
     await assertSucceeds(setDoc(doc(db(PF), "gimnasioRanking", "22222222"), fila({ divisionId: "m19", nombre: "Otro Dos" })));
     await assertFails(setDoc(doc(db(STAFF), "gimnasioRanking", "11111111"), fila()));
     await assertSucceeds(deleteDoc(doc(db(PF), "gimnasioRanking", "22222222")));
+  });
+});
+
+describe("registro de ingresos", () => {
+  const t = new Date(Date.now() - 3 * 3600 * 1000);
+  const MES = `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, "0")}`;
+  const nuevo = (u, extra = {}) => ({
+    email: u.email, nombre: "Staff", total: 1, porMes: { [MES]: 1 },
+    primero: serverTimestamp(), ultimo: serverTimestamp(), ...extra,
+  });
+  const sumar = (n = 1) => ({ nombre: "Staff", total: increment(n), [`porMes.${MES}`]: increment(n), ultimo: serverTimestamp() });
+
+  test("cada uno crea el suyo con total 1; no el de otro ni con datos falsos", async () => {
+    const s = db(STAFF);
+    await assertFails(setDoc(doc(s, "ingresos", STAFF.uid), nuevo(STAFF, { total: 5 })));
+    await assertFails(setDoc(doc(s, "ingresos", STAFF.uid), nuevo(STAFF, { email: "otro@ejemplo.com" })));
+    await assertFails(setDoc(doc(s, "ingresos", STAFF.uid), nuevo(STAFF, { porMes: { "2020-01": 1 } })));
+    await assertFails(setDoc(doc(s, "ingresos", JUG.uid), nuevo(STAFF)));
+    await assertSucceeds(setDoc(doc(s, "ingresos", STAFF.uid), nuevo(STAFF)));
+  });
+
+  test("solo suma de a 1 y no cambia el email", async () => {
+    const s = db(STAFF);
+    await assertSucceeds(setDoc(doc(s, "ingresos", STAFF.uid), nuevo(STAFF)));
+    await assertSucceeds(updateDoc(doc(s, "ingresos", STAFF.uid), sumar()));
+    await assertFails(updateDoc(doc(s, "ingresos", STAFF.uid), sumar(2)));
+    await assertFails(updateDoc(doc(s, "ingresos", STAFF.uid), { ...sumar(), email: "otro@ejemplo.com" }));
+    await assertFails(updateDoc(doc(db(JUG), "ingresos", STAFF.uid), sumar()));
+    const d = await getDoc(doc(s, "ingresos", STAFF.uid));
+    if (d.data().total !== 2 || d.data().porMes[MES] !== 2) throw new Error("contador incorrecto");
+  });
+
+  test("el admin ve la lista y borra; el resto solo el suyo", async () => {
+    await assertSucceeds(setDoc(doc(db(JUG), "ingresos", JUG.uid), nuevo(JUG, { nombre: "Jug" })));
+    await assertSucceeds(getDocs(collection(db(ADMIN), "ingresos")));
+    await assertFails(getDocs(collection(db(STAFF), "ingresos")));
+    await assertFails(getDocs(collection(db(COORD), "ingresos")));
+    await assertSucceeds(getDoc(doc(db(JUG), "ingresos", JUG.uid)));
+    await assertFails(getDoc(doc(db(STAFF), "ingresos", JUG.uid)));
+    await assertFails(deleteDoc(doc(db(JUG), "ingresos", JUG.uid)));
+    await assertSucceeds(deleteDoc(doc(db(ADMIN), "ingresos", JUG.uid)));
   });
 });
 

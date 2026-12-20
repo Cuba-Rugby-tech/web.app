@@ -1,6 +1,6 @@
 name: Deploy Firebase Hosting
 
-# PR  -> URL de preview (canal temporal, expira en 3 días; se borra al cerrar o mergear el PR)
+# PR  -> URL de preview (canal temporal, expira en 3 días; en cada PR se borran los canales de PRs cerrados)
 # main -> producción: primero publica firestore.rules y después la app
 on:
   pull_request:
@@ -10,8 +10,10 @@ on:
 
 jobs:
   deploy:
+    # Primero libera canales (si falla la limpieza, igual intenta publicar)
+    needs: limpiar-previews
     # Los PRs desde forks no tienen acceso a los secretos
-    if: github.event_name == 'push' || (github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository)
+    if: always() && (github.event_name == 'push' || (github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -57,24 +59,42 @@ jobs:
           channelId: ${{ github.event_name == 'push' && 'live' || '' }}
           expires: 3d
 
-  # Al cerrar o mergear un PR, borra su canal de preview (el sitio tiene un máximo de canales)
-  borrar-preview:
-    if: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+  # En cada PR (abrir, actualizar o cerrar) borra los canales de preview de PRs ya cerrados
+  # (el sitio tiene un máximo de canales). Si el listado falla, muestra el error y corta.
+  limpiar-previews:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      pull-requests: read
     steps:
-      - name: Borrar el canal pr<N>-…
+      # firebase-tools necesita firebase.json aunque se le pase --site/--project
+      - uses: actions/checkout@v4
+      - name: Borrar canales pr<N>-… de PRs cerrados
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
+          ACCION: ${{ github.event.action }}
         run: |
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
-          canales=$(npx --yes firebase-tools@latest hosting:channel:list --site cuba-rugby --project cubaglogin --json \
-            | jq -r '.result.channels[]?.name | split("/") | last' | grep "^pr${PR}-" || true)
-          if [ -z "$canales" ]; then echo "No hay canal de preview para el PR #$PR"; fi
+          trap 'rm -f "$RUNNER_TEMP/sa.json"' EXIT
+          if ! lista=$(npx --yes firebase-tools@latest hosting:channel:list --site cuba-rugby --project cubaglogin --json); then
+            echo "::error::No se pudieron listar los canales de preview"; echo "$lista"; exit 1
+          fi
+          if ! echo "$lista" | jq -e '.status == "success"' > /dev/null; then
+            echo "::error::Respuesta inesperada al listar los canales"; echo "$lista"; exit 1
+          fi
+          abiertos=$(gh api "repos/$REPO/pulls?state=open&per_page=100" --jq '.[].number')
+          canales=$(echo "$lista" | jq -r '.result.channels[]?.name | split("/") | last' | grep -E '^pr[0-9]+-' || true)
+          echo "Canales de preview: $(echo "$canales" | grep -c . || true)"
           for c in $canales; do
-            npx --yes firebase-tools@latest hosting:channel:delete "$c" --site cuba-rugby --project cubaglogin --force
+            n=${c#pr}; n=${n%%-*}
+            # El PR que se está cerrando ahora también se borra
+            if [ "$ACCION" = "closed" ] && [ "$n" = "$PR" ] || ! echo "$abiertos" | grep -qx "$n"; then
+              echo "Borro $c"
+              npx --yes firebase-tools@latest hosting:channel:delete "$c" --site cuba-rugby --project cubaglogin --force
+            fi
           done
-          rm -f "$RUNNER_TEMP/sa.json"

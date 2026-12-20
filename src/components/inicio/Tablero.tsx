@@ -91,7 +91,7 @@ export function Tablero({ perfil, divisiones }: { perfil: Perfil; divisiones: st
   const cerrar = useCallback(() => setDetalle(null), []);
   const conDivision = divisiones.length > 1;
   const clave = divisiones.join(",");
-  const esAT = perfil.rol === "at"; // asistente táctico: solo consulta asistencia, disponibilidad, lesiones y partidos
+  const esAT = perfil.rol === "at"; // asistente táctico: consulta (no toma lista)
 
   function abrir(titulo: string, filas: FilaDetalle[], subtitulo?: string) {
     setDetalle({ titulo, filas, subtitulo });
@@ -395,17 +395,13 @@ export function Tablero({ perfil, divisiones }: { perfil: Perfil; divisiones: st
           <h2 className="etiqueta mt-8 text-tenue">Partidos</h2>
           <PanelPartidos divisiones={divisiones} />
 
-          {!esAT && (
-            <>
-              {/* Tests físicos */}
-              <h2 className="etiqueta mt-8 text-tenue">Tests físicos</h2>
-              <PanelTests divisiones={divisiones} />
+          {/* Tests físicos */}
+          <h2 className="etiqueta mt-8 text-tenue">Tests físicos</h2>
+          <PanelTests divisiones={divisiones} />
 
-              {/* Gimnasio */}
-              <h2 className="etiqueta mt-8 text-tenue">Gimnasio</h2>
-              <PanelGimnasio divisiones={divisiones} />
-            </>
-          )}
+          {/* Gimnasio */}
+          <h2 className="etiqueta mt-8 text-tenue">Gimnasio</h2>
+          <PanelGimnasio divisiones={divisiones} />
 
           {/* Próximamente */}
           <h2 className="etiqueta mt-8 text-tenue">Próximamente</h2>
