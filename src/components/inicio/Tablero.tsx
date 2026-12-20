@@ -13,6 +13,7 @@ import { PanelEntrenamientos } from "@/components/entrenamientos/PanelEntrenamie
 import { PanelTests } from "@/components/tests/PanelTests";
 import { PanelGimnasio } from "@/components/gimnasio/PanelGimnasio";
 import { asegurarEquipos } from "@/components/equipos/datos";
+import { pasarJugadores } from "@/components/plantel/pase";
 import { veEntrenamientos } from "@/lib/entrenamientos";
 import { nombreDivision, nombreVista, TEMPORADA_ACTUAL, VISTAS } from "@/lib/estructura";
 import { diaISO, nombreDia } from "@/lib/horarios";
@@ -97,9 +98,12 @@ export function Tablero({ perfil, divisiones }: { perfil: Perfil; divisiones: st
   const escribeEquipos = perfil.rol === "admin" || perfil.rol === "coordinacion";
 
   // Cambio de año: los equipos de la temporada nueva se copian solos del año anterior
+  // y (solo el admin) los jugadores pasan de categoría UAR, una vez por año
+  const esAdmin = perfil.rol === "admin";
   useEffect(() => {
     if (escribeEquipos) asegurarEquipos(TEMPORADA_ACTUAL).catch(() => {});
-  }, [escribeEquipos]);
+    if (esAdmin) pasarJugadores(TEMPORADA_ACTUAL).catch(() => {});
+  }, [escribeEquipos, esAdmin]);
 
   function abrir(titulo: string, filas: FilaDetalle[], subtitulo?: string) {
     setDetalle({ titulo, filas, subtitulo });
