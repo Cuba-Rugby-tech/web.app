@@ -15,12 +15,19 @@ export interface Equipo {
   orden: number;
 }
 
-// Equipos de la temporada actual (temporadas/{anio}/equipos), agrupados por división y ordenados
-export function useEquipos(habilitado = true) {
+const leer = (anio: number) => getDocs(collection(getDb(), "temporadas", String(anio), "equipos"));
+
+// Equipos de una temporada (temporadas/{anio}/equipos), agrupados por división y ordenados.
+// Si el año todavía no tiene equipos, muestra los del año anterior (heredado = true) hasta que se copien.
+export function useEquipos(habilitado = true, anio: number = TEMPORADA_ACTUAL) {
   const [equipos, setEquipos] = useState<Equipo[] | null>(null);
+  const [heredado, setHeredado] = useState(false);
 
   const recargar = useCallback(async () => {
-    const snap = await getDocs(collection(getDb(), "temporadas", String(TEMPORADA_ACTUAL), "equipos"));
+    let snap = await leer(anio);
+    const vacio = snap.empty;
+    if (vacio) snap = await leer(anio - 1);
+    setHeredado(vacio && !snap.empty);
     setEquipos(
       snap.docs
         .map((d) => {
@@ -29,7 +36,7 @@ export function useEquipos(habilitado = true) {
         })
         .sort((a, b) => a.divisionId.localeCompare(b.divisionId) || (a.orden ?? 99) - (b.orden ?? 99)),
     );
-  }, []);
+  }, [anio]);
 
   useEffect(() => {
     if (habilitado) recargar().catch(() => setEquipos([]));
@@ -44,5 +51,5 @@ export function useEquipos(habilitado = true) {
     [equipos],
   );
 
-  return { equipos, deDivision, nombreEquipo, recargar };
+  return { equipos, deDivision, nombreEquipo, recargar, heredado };
 }

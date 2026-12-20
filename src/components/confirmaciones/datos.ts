@@ -33,7 +33,7 @@ import {
   type RespuestaConfirmacion,
   type ResumenConfirmacion,
 } from "@/lib/confirmaciones";
-import { TEMPORADA_ACTUAL } from "@/lib/estructura";
+import { TEMPORADA_ACTUAL, temporadaDe } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 
 // Convocatoria (división + día) con su link: confirmaciones/{token}, …/privado/mapa (alias → jugadorId, solo staff)
@@ -109,7 +109,7 @@ export async function generarLink(divisionId: string, citacion: Citacion, espera
   const link = {
     convocatoriaId: idConvocatoria(divisionId, citacion.fecha),
     divisionId,
-    temporada: String(TEMPORADA_ACTUAL),
+    temporada: String(temporadaDe(citacion.fecha)),
     citacion,
     cierre: cierreDe(citacion.fecha, citacion.hora),
     ...datos,
@@ -227,7 +227,7 @@ export async function guardarKpisConvocatoria(divisionId: string, fecha: string,
     doc(getDb(), "confirmacionesMes", idConfirmacionesMes(divisionId, fecha)),
     {
       divisionId,
-      temporada: String(TEMPORADA_ACTUAL),
+      temporada: String(temporadaDe(fecha)),
       mes: fecha.slice(0, 7),
       convocatorias: { [idConvocatoria(divisionId, fecha)]: resumen },
       actualizado: serverTimestamp(),

@@ -366,7 +366,7 @@ export default function PartidosPage() {
                   {abierto === "nuevo" ? "Nuevo partido" : <TituloConEscudos p={abierto} tam={40} />}
                 </h2>
                 <p className="text-sm text-acento">{nombreDivision(div)}</p>
-                {abierto !== "nuevo" && abierto.temporada === String(TEMPORADA_ACTUAL) && (
+                {abierto !== "nuevo" && Number(abierto.temporada) >= TEMPORADA_ACTUAL && (
                   <div className="flex flex-wrap items-start gap-x-3">
                     <Link href={`/partidos/vivo/?id=${abierto.id}`} className="etiqueta corte-angulo mt-3 inline-block bg-acento px-4 py-2 text-fondo hover:bg-acento/90">
                       Día de partido →

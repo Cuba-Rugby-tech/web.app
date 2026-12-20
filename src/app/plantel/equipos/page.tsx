@@ -230,7 +230,8 @@ export default function EquiposPage() {
         const batch = writeBatch(db);
         for (const [id, equipo] of lista.slice(i, i + MAX_POR_LOTE / 2)) {
           batch.update(doc(db, "jugadores", id), { equipoActual: equipo });
-          batch.update(doc(db, "jugadores", id, "temporadas", temporada), { equipoId: equipo });
+          // set con merge: al empezar el año la ficha de la temporada puede no existir todavía
+          batch.set(doc(db, "jugadores", id, "temporadas", temporada), { divisionId: division, equipoId: equipo }, { merge: true });
         }
         await batch.commit();
       }
@@ -249,7 +250,7 @@ export default function EquiposPage() {
     } finally {
       setGuardando(false);
     }
-  }, [cambios, autoguardado]);
+  }, [cambios, autoguardado, division]);
 
   // Autoguardado: guarda 1 s después del último cambio
   useEffect(() => {

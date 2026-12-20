@@ -12,6 +12,9 @@ import {
   collection, deleteDoc, deleteField, doc, getDoc, getDocs, increment, limit, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch,
 } from "firebase/firestore";
 
+// Temporada en curso (firestore.rules la calcula con la fecha del servidor)
+const T = String(new Date().getFullYear());
+
 let env;
 
 // Datos ficticios (regla de oro: nunca datos reales en tests)
@@ -249,8 +252,8 @@ describe("equipos por división", () => {
   beforeEach(async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
       const d = ctx.firestore();
-      await setDoc(doc(d, "temporadas", "2026", "equipos", "plantel-primera"), { divisionId: "plantel", nombre: "Primera" });
-      await setDoc(doc(d, "jugadores", "11111111", "temporadas", "2026"), { divisionId: "plantel" });
+      await setDoc(doc(d, "temporadas", T, "equipos", "plantel-primera"), { divisionId: "plantel", nombre: "Primera" });
+      await setDoc(doc(d, "jugadores", "11111111", "temporadas", T), { divisionId: "plantel" });
       await setDoc(doc(d, "users", STAFF_M21.uid), { email: STAFF_M21.email, nombre: "S21", rol: "staff", divisiones: ["m19"] });
     });
   });
@@ -258,7 +261,25 @@ describe("equipos por división", () => {
   test("coordinación y staff de la división asignan equipo", async () => {
     await assertSucceeds(updateDoc(doc(db(COORD), "jugadores", "11111111"), { equipoActual: "plantel-primera" }));
     await assertSucceeds(updateDoc(doc(db(STAFF), "jugadores", "11111111"), { equipoActual: null }));
-    await assertSucceeds(updateDoc(doc(db(STAFF), "jugadores", "11111111", "temporadas", "2026"), { equipoId: "plantel-primera" }));
+    await assertSucceeds(updateDoc(doc(db(STAFF), "jugadores", "11111111", "temporadas", T), { equipoId: "plantel-primera" }));
+  });
+
+  test("sin ficha de la temporada, quien asigna la crea (solo división y equipo)", async () => {
+    const ref = (u) => doc(db(u), "jugadores", "33333333", "temporadas", T);
+    await env.withSecurityRulesDisabled((c) =>
+      setDoc(doc(c.firestore(), "jugadores", "33333333"), { divisionActual: "plantel", nombre: "Ficticio" }),
+    );
+    await assertFails(setDoc(ref(STAFF), { divisionId: "plantel", equipoId: "plantel-primera", extra: 1 }));
+    await assertFails(setDoc(ref(STAFF), { divisionId: "m19", equipoId: "plantel-primera" }));
+    await assertFails(setDoc(ref(STAFF_M21), { divisionId: "plantel", equipoId: "plantel-primera" }));
+    await assertFails(setDoc(doc(db(STAFF), "jugadores", "33333333", "temporadas", String(Number(T) + 1)), { divisionId: "plantel", equipoId: null }));
+    await assertSucceeds(setDoc(ref(STAFF), { divisionId: "plantel", equipoId: "plantel-primera" }, { merge: true }));
+    await assertSucceeds(setDoc(ref(STAFF), { divisionId: "plantel", equipoId: null }, { merge: true }));
+  });
+
+  test("coordinación copia los equipos al año próximo", async () => {
+    await assertSucceeds(setDoc(doc(db(COORD), "temporadas", String(Number(T) + 1), "equipos", "plantel-primera"), { divisionId: "plantel", nombre: "Primera", orden: 1 }));
+    await assertFails(setDoc(doc(db(STAFF), "temporadas", String(Number(T) + 1), "equipos", "plantel-primera"), { divisionId: "plantel", nombre: "Primera", orden: 1 }));
   });
 
   test("equipo inexistente → rechazado", async () => {
@@ -283,14 +304,14 @@ describe("equipos por división", () => {
 
   test("staff de M19 arma equipos de M19", async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
-      await setDoc(doc(ctx.firestore(), "temporadas", "2026", "equipos", "m19-a"), { divisionId: "m19", nombre: "M19 A" });
+      await setDoc(doc(ctx.firestore(), "temporadas", T, "equipos", "m19-a"), { divisionId: "m19", nombre: "M19 A" });
     });
     await assertSucceeds(updateDoc(doc(db(STAFF_M21), "jugadores", "22222222"), { equipoActual: "m19-a" }));
     await assertFails(updateDoc(doc(db(STAFF_M21), "jugadores", "22222222"), { equipoActual: "plantel-primera" }));
   });
 
   test("equipos: los crean admin y coordinación, no el staff", async () => {
-    const ref = (u) => doc(db(u), "temporadas", "2026", "equipos", "m17-a");
+    const ref = (u) => doc(db(u), "temporadas", T, "equipos", "m17-a");
     await assertFails(setDoc(ref(STAFF), { divisionId: "m17", nombre: "M17 A", orden: 1 }));
     await assertSucceeds(setDoc(ref(COORD), { divisionId: "m17", nombre: "M17 A", orden: 1 }));
     await assertSucceeds(setDoc(ref(ADMIN), { divisionId: "m17", nombre: "M17 A", orden: 1 }));
@@ -427,11 +448,11 @@ describe("importación completa", () => {
     const d = db(ADMIN);
     const b = writeBatch(d);
     b.set(doc(d, "divisiones", "m22"), { nombre: "M22", orden: 2 }, { merge: true });
-    b.set(doc(d, "temporadas", "2026"), { anio: 2026, activa: true }, { merge: true });
-    b.set(doc(d, "temporadas", "2026", "equipos", "plantel-primera"), { divisionId: "plantel", nombre: "Primera" }, { merge: true });
+    b.set(doc(d, "temporadas", T), { anio: Number(T), activa: true }, { merge: true });
+    b.set(doc(d, "temporadas", T, "equipos", "plantel-primera"), { divisionId: "plantel", nombre: "Primera" }, { merge: true });
     b.set(doc(d, "jugadores", "55555555"), { apellido: "Cinco", nombre: "Test", divisionActual: "plantel", activo: true }, { merge: true });
     b.set(doc(d, "jugadores", "55555555", "privado", "datos"), { email: "cinco@ejemplo.com" }, { merge: true });
-    b.set(doc(d, "jugadores", "55555555", "temporadas", "2026"), { divisionId: "plantel" }, { merge: true });
+    b.set(doc(d, "jugadores", "55555555", "temporadas", T), { divisionId: "plantel" }, { merge: true });
     b.set(doc(d, "jugadores", "55555555", "mediciones", "bduar-2026"), { pesoKg: 90, fecha: serverTimestamp() }, { merge: true });
     b.set(doc(d, "invitaciones", "cinco@ejemplo.com"), { jugadorId: "55555555", creada: serverTimestamp() }, { merge: true });
     b.set(doc(collection(d, "importaciones")), { archivo: "x.xls", fecha: serverTimestamp() });
@@ -589,7 +610,7 @@ describe("asistencia por jugador", () => {
 });
 
 describe("lesiones", () => {
-  const base = { temporada: "2026", fecha: "2026-11-20", contexto: "partido", zona: "Rodilla", lado: "izq" };
+  const base = { temporada: T, fecha: "2026-11-20", contexto: "partido", zona: "Rodilla", lado: "izq" };
   const deStaff = (extra = {}) => ({
     ...base, jugadorId: "11111111", divisionId: "plantel", tipo: "ligamentaria", estado: "activa",
     fechaAlta: null, diasBaja: null, comentario: null, origen: "staff", creadaPor: STAFF.uid, ...extra,
@@ -761,7 +782,7 @@ describe("tests físicos", () => {
     await env.withSecurityRulesDisabled(async (c) => {
       await setDoc(doc(c.firestore(), "lesiones", "l1"), { jugadorId: "22222222", divisionId: "m19", estado: "activa", zona: "Rodilla" });
       await setDoc(doc(c.firestore(), "lesiones", "l1", "privado", "notas"), { divisionId: "m19", texto: "RM" });
-      await setDoc(doc(c.firestore(), "jugadores", "22222222", "temporadas", "2026"), { divisionId: "m19" });
+      await setDoc(doc(c.firestore(), "jugadores", "22222222", "temporadas", T), { divisionId: "m19" });
     });
     await assertFails(getDocs(query(collection(d, "lesiones"), where("divisionId", "in", ["m19"]))));
     await assertFails(getDoc(doc(d, "lesiones", "l1")));
@@ -888,8 +909,8 @@ describe("partidos", () => {
 
   test("el equipo debe existir y ser de la división", async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
-      await setDoc(doc(ctx.firestore(), "temporadas", "2026", "equipos", "primera"), { divisionId: "plantel", nombre: "Primera", orden: 1 });
-      await setDoc(doc(ctx.firestore(), "temporadas", "2026", "equipos", "m19-a"), { divisionId: "m19", nombre: "M19 A", orden: 1 });
+      await setDoc(doc(ctx.firestore(), "temporadas", T, "equipos", "primera"), { divisionId: "plantel", nombre: "Primera", orden: 1 });
+      await setDoc(doc(ctx.firestore(), "temporadas", T, "equipos", "m19-a"), { divisionId: "m19", nombre: "M19 A", orden: 1 });
     });
     const s = db(STAFF);
     await assertSucceeds(setDoc(doc(s, "partidos", "p1"), partido({ equipoId: "primera" })));
@@ -1130,7 +1151,7 @@ describe("disponibilidad y aptitud", () => {
   });
 
   test("etapa de la lesión: baja o recuperación", async () => {
-    const lesion = { jugadorId: "11111111", divisionId: "plantel", temporada: "2026", fecha: "2026-11-20", contexto: "partido",
+    const lesion = { jugadorId: "11111111", divisionId: "plantel", temporada: T, fecha: "2026-11-20", contexto: "partido",
       zona: "Rodilla", estado: "activa", origen: "staff", creadaPor: STAFF.uid };
     await assertSucceeds(setDoc(doc(db(STAFF), "lesiones", "l1"), { ...lesion, etapa: "baja" }));
     await assertSucceeds(updateDoc(doc(db(MED), "lesiones", "l1"), { etapa: "recuperacion" }));
@@ -1222,7 +1243,7 @@ describe("partido en vivo", () => {
 
 describe("gimnasio", () => {
   const rutina = (extra = {}) => ({
-    divisionId: "plantel", temporada: "2026", nombre: "Fuerza A", grupo: "forwards", dias: [1, 4],
+    divisionId: "plantel", temporada: T, nombre: "Fuerza A", grupo: "forwards", dias: [1, 4],
     ejercicios: [{ ejercicioId: "sentadilla", series: 4, reps: 6, pct: 80 }],
     actualizada: serverTimestamp(), actualizadaPor: PF.uid, ...extra,
   });
@@ -1328,7 +1349,7 @@ describe("gimnasio", () => {
 
   test("sesiones: el PF las crea y registra; el staff de la división las lee; el jugador no", async () => {
     const ses = {
-      divisionId: "plantel", fecha: "2026-11-20", rutinaId: "r1", rutinaNombre: "Fuerza A", temporada: "2026", duracion: 60,
+      divisionId: "plantel", fecha: "2026-11-20", rutinaId: "r1", rutinaNombre: "Fuerza A", temporada: T, duracion: 60,
       registros: {}, creada: serverTimestamp(), creadaPor: PF.uid, actualizada: serverTimestamp(),
     };
     await assertSucceeds(setDoc(doc(db(PF), "gimnasioSesiones", "plantel_2026-11-20_r1"), ses));
@@ -1372,7 +1393,7 @@ describe("gimnasio", () => {
 
   test("sesiones: semana = lunes (no posterior a la fecha)", async () => {
     const ses = {
-      divisionId: "plantel", fecha: "2026-11-20", semana: "2026-11-16", rutinaId: "r1", rutinaNombre: "Fuerza A", temporada: "2026",
+      divisionId: "plantel", fecha: "2026-11-20", semana: "2026-11-16", rutinaId: "r1", rutinaNombre: "Fuerza A", temporada: T,
       duracion: null, registros: {}, creada: serverTimestamp(), creadaPor: PF.uid, actualizada: serverTimestamp(),
     };
     await assertFails(setDoc(doc(db(PF), "gimnasioSesiones", "plantel_2026-11-20_r1"), { ...ses, semana: "2026-11-23" }));
@@ -1398,7 +1419,7 @@ describe("peso y altura (unificado con Nutrición)", () => {
 
 describe("manager y asistente táctico", () => {
   const sembrar = (ruta, data) => env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), ...ruta), data));
-  const lesion = { jugadorId: "11111111", divisionId: "plantel", temporada: "2026", fecha: "2026-11-20", contexto: "partido",
+  const lesion = { jugadorId: "11111111", divisionId: "plantel", temporada: T, fecha: "2026-11-20", contexto: "partido",
     zona: "Rodilla", lado: "izq", tipo: null, estado: "activa", fechaAlta: null, diasBaja: null, comentario: null,
     origen: "staff", creadaPor: MAN.uid };
 
@@ -1606,7 +1627,7 @@ describe("plantillas de plan", () => {
 
 describe("rutinas individuales", () => {
   const ind = (uid, extra = {}) => ({
-    jugadorId: "11111111", divisionId: "plantel", temporada: "2026", nombre: "Readaptación rodilla", grupo: "todos", dias: [2, 4],
+    jugadorId: "11111111", divisionId: "plantel", temporada: T, nombre: "Readaptación rodilla", grupo: "todos", dias: [2, 4],
     ejercicios: [{ ejercicioId: "sentadilla", series: 3, reps: 10, kg: null, pct: 50 }], hasta: "2026-12-31",
     actualizada: serverTimestamp(), actualizadaPor: uid, ...extra,
   });
@@ -1797,6 +1818,9 @@ describe("entrenamientos: planes por sesión", () => {
     await assertFails(a("plantel_2026-12-08_19-00", { mes: "2026-11" }));
     await assertFails(a("plantel_2026-12-08_19-00", { bloques: [] }));
     await assertFails(a("plantel_2026-12-08_19-00", { temporada: "2025" }));
+    // se planifica a futuro: la temporada es el año de la fecha
+    await assertSucceeds(setDoc(doc(db(AT), "entrenamientoPlanes", "plantel_2030-03-10_19-00"), plan(AT.uid, { fecha: "2030-03-10", mes: "2030-03", temporada: "2030" })));
+    await assertFails(setDoc(doc(db(AT), "entrenamientoPlanes", "plantel_2030-03-11_19-00"), plan(AT.uid, { fecha: "2030-03-11", mes: "2030-03", temporada: "2026" })));
     await assertFails(setDoc(doc(db(AT), "entrenamientoMes", "plantel_2026-11"), resumen));
   });
 });
@@ -2012,7 +2036,7 @@ describe("confirmación de partido (familias sin login)", () => {
 
 describe("ranking de gimnasio", () => {
   const fila = (extra = {}) => ({
-    divisionId: "plantel", temporada: "2026", nombre: "Jug Uno", puesto: null,
+    divisionId: "plantel", temporada: T, nombre: "Jug Uno", puesto: null,
     ejercicios: { sentadilla: { rm: 116.5, kg: 100, reps: 5, fecha: "2026-12-10" } },
     actualizado: serverTimestamp(), ...extra,
   });
@@ -2080,7 +2104,7 @@ describe("registro de ingresos", () => {
 
 describe("ranking de tests", () => {
   const fila = (extra = {}) => ({
-    divisionId: "plantel", temporada: "2026", nombre: "Jug Uno", puesto: null,
+    divisionId: "plantel", temporada: T, nombre: "Jug Uno", puesto: null,
     tests: { bronco: { valor: 295, fecha: "2026-11-10" } },
     actualizado: serverTimestamp(), ...extra,
   });

@@ -45,7 +45,7 @@ Plantel y M22 se muestran juntas como "Plantel" en filtros y tableros; los permi
 | Historial: divisiones por temporada, último fichaje UAR | — | Su div. | Su div. | Su div. (sin fichaje UAR) | Ve | — | Ve | Ve |  |
 | Cuenta en la app (vinculada o no) | — | Su div. | Su div. | Su div. | Ve | — | Ve | Ve |  |
 | Foto de perfil (selfie o imagen, en Mis datos y en Mi cuenta) | Propio: sube, cambia y borra | Su div.: ve | Su div.: ve | Su div.: ve | Ve | Ve | Ve | Ve |  |
-| Equipos de la división (armar M22-A, M22-B…) | — | Su div.: asigna jugadores | Su div.: asigna jugadores | — | — | — | Carga | Carga |  |
+| Equipos de la división (armar M22-A, M22-B…) | — | Su div.: asigna jugadores (si falta la ficha de la temporada del jugador, la crea con división y equipo) | Su div.: asigna jugadores (ídem) | — | — | — | Carga; copia o rehace los equipos del año próximo | Carga; copia o rehace los equipos del año próximo | Temporada automática (12/2026): la temporada es el año calendario y los equipos pasan solos el 1/1 (los copia el primer admin o coordinador que entra) |
 
 ## 3. Rendimiento
 
