@@ -7,7 +7,8 @@ import { leerCitasDeTipos } from "@/components/citas/datos";
 import { FormCita } from "@/components/citas/FormCita";
 import { ListaCitas } from "@/components/citas/ListaCitas";
 import { BarraApp } from "@/components/navegacion/BarraApp";
-import { gestionaCitas, proximas, tiposDe, type Cita } from "@/lib/citas";
+import { DIAS_PASADAS, gestionaCitas, pasadasIndividuales, proximas, tiposDe, type Cita } from "@/lib/citas";
+import { sumarDias } from "@/lib/gimnasio";
 import { fechaLocal } from "@/lib/presentismo";
 
 // Citas (ampliación 12/2026): el médico / kine, la nutricionista y el PF citan a un jugador o a una división.
@@ -17,13 +18,17 @@ export default function CitasPage() {
   const perfil = sesion.estado === "conSesion" && sesion.perfil !== "cargando" ? sesion.perfil : null;
   const uid = sesion.estado === "conSesion" ? sesion.user.uid : "";
   const [citas, setCitas] = useState<Cita[] | null>(null);
+  const [pasadas, setPasadas] = useState<Cita[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [nueva, setNueva] = useState(false);
 
   const cargar = useCallback(async () => {
     if (!perfil || !gestionaCitas(perfil)) return;
     try {
-      setCitas(proximas(await leerCitasDeTipos(tiposDe(perfil.rol), perfil.rol === "admin"), fechaLocal()));
+      const cs = await leerCitasDeTipos(tiposDe(perfil.rol), perfil.rol === "admin", perfil.rol === "at" ? (perfil.divisiones ?? []) : undefined);
+      const hoy = fechaLocal();
+      setCitas(proximas(cs, hoy));
+      setPasadas(pasadasIndividuales(cs, hoy, sumarDias(hoy, -DIAS_PASADAS)));
     } catch (e) {
       setError((e as Error).message);
     }
@@ -62,7 +67,11 @@ export default function CitasPage() {
             ) : citas === null ? (
               <p className="mt-3 text-tenue">Cargando…</p>
             ) : (
-              <ListaCitas citas={citas} perfil={perfil} uid={uid} onCambio={cargar} />
+              <>
+                <ListaCitas citas={citas} perfil={perfil} uid={uid} onCambio={cargar} />
+                <h2 className="etiqueta mt-8 text-tenue">Ya pasaron · devolución (últimos {DIAS_PASADAS} días)</h2>
+                <ListaCitas citas={pasadas} perfil={perfil} uid={uid} onCambio={cargar} pasadas />
+              </>
             )}
           </>
         )}

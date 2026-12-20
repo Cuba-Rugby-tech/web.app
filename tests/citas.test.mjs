@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
 import { proximasActividades } from "../src/lib/agenda.ts";
-import { gestionaCitas, proximas, tiposDe, validarCita } from "../src/lib/citas.ts";
+import { gestionaCitas, pasadasIndividuales, proximas, tiposDe, validarCita, validarDevolucion, validarNotaPrivada } from "../src/lib/citas.ts";
 
 const cita = (x = {}) => ({
   tipo: "test", divisionId: "m19", jugadorId: null, jugadorNombre: null, fecha: "2026-12-20", hora: "18:00", lugar: "Gimnasio", nota: "", ...x,
@@ -14,7 +14,8 @@ describe("citas", () => {
     assert.deepEqual(tiposDe("preparador"), ["test"]);
     assert.deepEqual(tiposDe("medico"), ["medica"]);
     assert.deepEqual(tiposDe("nutricionista"), ["nutricion"]);
-    assert.deepEqual(tiposDe("admin"), ["test", "medica", "nutricion"]);
+    assert.deepEqual(tiposDe("at"), ["video"]);
+    assert.deepEqual(tiposDe("admin"), ["test", "medica", "nutricion", "video"]);
     assert.equal(gestionaCitas({ rol: "staff" }), false);
     assert.equal(gestionaCitas({ rol: "jugador" }), false);
   });
@@ -43,4 +44,26 @@ describe("citas", () => {
     assert.equal(a[0].texto, "Control médico / análisis");
     assert.equal(a[0].nota, "Venir en ayunas");
   });
+});
+
+describe("devolución", () => {
+  test("pasadas individuales de los últimos días, la más reciente primero", () => {
+    const cs = [
+      { fecha: "2026-12-17", hora: "09:00", jugadorId: "1" },
+      { fecha: "2026-12-16", hora: "09:00", jugadorId: null },
+      { fecha: "2026-12-15", hora: "09:00", jugadorId: "2" },
+      { fecha: "2026-12-01", hora: "09:00", jugadorId: "3" },
+      { fecha: "2026-12-18", hora: "09:00", jugadorId: "4" },
+    ];
+    assert.deepEqual(pasadasIndividuales(cs, "2026-12-18", "2026-12-04").map((c) => c.jugadorId), ["1", "2"]);
+  });
+  test("hasta 300 caracteres", () => {
+    assert.equal(validarDevolucion("x".repeat(300)), null);
+    assert.match(validarDevolucion("x".repeat(301)), /300/);
+  });
+});
+
+test("comentario privado: hasta 1000 caracteres", () => {
+  assert.equal(validarNotaPrivada("x".repeat(1000)), null);
+  assert.match(validarNotaPrivada("x".repeat(1001)), /1000/);
 });

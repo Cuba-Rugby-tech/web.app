@@ -4,7 +4,7 @@
 // escribe el staff al guardar un partido (el jugador no lee el partido entero).
 
 import { deFecha, entrenamientosDeFecha, type DiasLibres, type TemporadasDivision } from "./calendario.ts";
-import { iconoTipo, textoTipo, type Cita } from "./citas.ts";
+import { DIAS_DEVOLUCION, iconoTipo, textoTipo, type Cita } from "./citas.ts";
 import { semanaDelPlan, type Rutina } from "./gimnasio.ts";
 import { diaISO, type Horario } from "./horarios.ts";
 import { tituloPartido, type Condicion, type EstadoPartido } from "./partidos.ts";
@@ -35,8 +35,10 @@ export interface Actividad {
   icono?: string;
   nota?: string;
   lugar: string | null;
-  href?: string; // a dónde lleva al tocarla (ej.: la rutina en Mi gimnasio)
+  cita?: CitaAgenda; // las citas abren su detalle (nota completa, quién citó y la devolución)
 }
+
+export type CitaAgenda = Pick<Cita, "tipo" | "fecha" | "hora" | "lugar" | "nota"> & Partial<Pick<Cita, "jugadorId" | "creadaPorNombre" | "devolucion">>;
 
 const sumarDias = (fecha: string, n: number) => {
   const d = deFecha(fecha);
@@ -67,7 +69,8 @@ export function proximasActividades(p: {
   temporadas?: TemporadasDivision;
   partidos: PartidoAgenda[];
   equipoId?: string | null;
-  citas?: Pick<Cita, "tipo" | "fecha" | "hora" | "lugar" | "nota">[];
+  // Citas: las próximas y, si tienen devolución, las de los últimos DIAS_DEVOLUCION días
+  citas?: CitaAgenda[];
   // Rutinas de gimnasio que le tocan (de su grupo y las individuales): van los días de la rutina, sin hora.
   // No salen después del vencimiento (individuales) ni con el plan en semanas terminado. Sin receso: el gimnasio sigue.
   porTipo?: number;
@@ -99,9 +102,10 @@ export function proximasActividades(p: {
       lugar: x.lugar,
     });
   }
+  const desde = sumarDias(p.hoy, -DIAS_DEVOLUCION);
   for (const c of p.citas ?? []) {
-    if (c.fecha < p.hoy || c.fecha > hasta) continue;
-    out.push({ fecha: c.fecha, hora: c.hora, tipo: "cita", texto: textoTipo(c.tipo), icono: iconoTipo(c.tipo), lugar: c.lugar, nota: c.nota || undefined });
+    if (c.fecha > hasta || c.fecha < desde || (c.fecha < p.hoy && !c.devolucion)) continue;
+    out.push({ fecha: c.fecha, hora: c.hora, tipo: "cita", texto: textoTipo(c.tipo), icono: iconoTipo(c.tipo), lugar: c.lugar, nota: c.nota || undefined, cita: c });
   }
   // Las primeras `porTipo` de cada cosa (entrenamientos, gimnasio, partidos y citas), para que el Inicio no se alargue
   const cuenta: Record<string, number> = {};

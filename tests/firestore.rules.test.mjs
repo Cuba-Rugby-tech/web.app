@@ -959,7 +959,7 @@ describe("agenda de partidos (jugador)", () => {
   });
 });
 
-describe("citas (médico, nutricionista y PF)", () => {
+describe("citas (médico, nutricionista, PF y AT)", () => {
   const cita = (u, extra = {}) => ({
     tipo: "test", divisionId: "plantel", jugadorId: null, jugadorNombre: null, fecha: "2027-03-10", hora: "18:00",
     lugar: "Gimnasio Núñez", nota: "", creadaPor: u.uid, ...extra,
@@ -973,6 +973,26 @@ describe("citas (médico, nutricionista y PF)", () => {
     await assertSucceeds(setDoc(doc(db(NUT), "citas", "c5"), cita(NUT, { tipo: "nutricion" })));
     await assertSucceeds(setDoc(doc(db(ADMIN), "citas", "c6"), cita(ADMIN, { tipo: "medica" })));
     for (const u of [STAFF, MAN, AT, COORD, JUG]) await assertFails(setDoc(doc(db(u), "citas", "x"), cita(u)));
+  });
+
+  test("el AT cita para análisis de video solo en sus divisiones", async () => {
+    const v = (extra = {}) => cita(AT, { tipo: "video", ...extra });
+    await assertSucceeds(setDoc(doc(db(AT), "citas", "v1"), v({ jugadorId: "11111111", jugadorNombre: "Uno, Jug" })));
+    await assertSucceeds(setDoc(doc(db(AT), "citas", "v2"), v()));
+    await assertFails(setDoc(doc(db(AT), "citas", "v3"), v({ divisionId: "m19" })));
+    await assertFails(setDoc(doc(db(AT), "citas", "v4"), cita(AT, { tipo: "test" })));
+    await assertFails(setDoc(doc(db(PF), "citas", "v5"), cita(PF, { tipo: "video" })));
+    await assertSucceeds(updateDoc(doc(db(AT), "citas", "v2"), { hora: "20:00" }));
+    await assertFails(updateDoc(doc(db(AT), "citas", "v2"), { divisionId: "m19" }));
+    await assertSucceeds(getDocs(query(collection(db(AT), "citas"), where("tipo", "==", "video"), where("divisionId", "==", "plantel"))));
+    await assertFails(getDocs(query(collection(db(AT), "citas"), where("tipo", "==", "video"))));
+    await assertSucceeds(getDocs(query(collection(db(AT), "citas"), where("jugadorId", "==", "11111111"), where("divisionId", "==", "plantel"), where("tipo", "==", "video"))));
+    await assertSucceeds(getDoc(doc(db(JUG), "citas", "v1"))); // el jugador la ve
+    await assertSucceeds(setDoc(doc(db(AT), "citas", "v1", "privado", "nota"), { texto: "Mirar el ruck", actualizado: serverTimestamp() }));
+    await assertSucceeds(deleteDoc(doc(db(AT), "citas", "v2")));
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "citas", "v6"), cita({ uid: "otro" }, { tipo: "video", divisionId: "m19" })));
+    await assertFails(getDoc(doc(db(AT), "citas", "v6")));
+    await assertFails(deleteDoc(doc(db(AT), "citas", "v6")));
   });
 
   test("valida campos: jugador de la división, fecha, hora, lugar, nota y creador", async () => {
@@ -1018,6 +1038,41 @@ describe("citas (médico, nutricionista y PF)", () => {
     await assertSucceeds(getDocs(query(collection(j, "citas"), where("divisionId", "==", "plantel"), where("jugadorId", "==", null))));
     await assertFails(getDocs(query(collection(j, "citas"), where("divisionId", "==", "plantel"))));
     await assertFails(updateDoc(doc(j, "citas", "suya"), { hora: "10:00" }));
+  });
+
+  test("quién citó y devolución: solo en individuales, el nombre no cambia, el jugador no la escribe", async () => {
+    await assertSucceeds(setDoc(doc(db(MED), "citas", "i1"), cita(MED, { tipo: "medica", jugadorId: "11111111", creadaPorNombre: "Dr. Prueba" })));
+    await assertFails(setDoc(doc(db(MED), "citas", "i2"), cita(MED, { tipo: "medica", creadaPorNombre: "x".repeat(81) })));
+    await assertSucceeds(updateDoc(doc(db(MED), "citas", "i1"), { devolucion: "Todo en orden." }));
+    await assertFails(updateDoc(doc(db(MED), "citas", "i1"), { devolucion: "x".repeat(301) }));
+    await assertFails(updateDoc(doc(db(MED), "citas", "i1"), { creadaPorNombre: "Otro" }));
+    await assertFails(updateDoc(doc(db(MED), "citas", "i1"), { jugadorId: null }));
+    await assertSucceeds(updateDoc(doc(db(MED), "citas", "i1"), { jugadorId: null, devolucion: null }));
+    await assertSucceeds(updateDoc(doc(db(MED), "citas", "i1"), { jugadorId: "11111111", devolucion: null }));
+    await assertFails(updateDoc(doc(db(PF), "citas", "i1"), { devolucion: "Hola" }));
+    await assertFails(updateDoc(doc(db(JUG), "citas", "i1"), { devolucion: "Hola" }));
+    await assertSucceeds(getDoc(doc(db(JUG), "citas", "i1")));
+    // A toda la división, sin devolución
+    await assertFails(setDoc(doc(db(PF), "citas", "d1"), cita(PF, { devolucion: "Para todos" })));
+  });
+
+  test("comentario privado: solo el rol de ese tipo y el admin; el jugador nunca", async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), "citas", "m1"), cita(MED, { tipo: "medica", jugadorId: "11111111" })));
+    const nota = (u) => doc(db(u), "citas", "m1", "privado", "nota");
+    await assertSucceeds(setDoc(nota(MED), { texto: "Revisar rodilla", actualizado: serverTimestamp() }));
+    await assertSucceeds(getDoc(nota(MED)));
+    await assertSucceeds(getDoc(nota(ADMIN)));
+    for (const u of [JUG, PF, NUT, STAFF, MAN, AT, COORD]) {
+      await assertFails(getDoc(nota(u)));
+      await assertFails(setDoc(nota(u), { texto: "x", actualizado: serverTimestamp() }));
+    }
+    await assertFails(setDoc(nota(MED), { texto: "x".repeat(1001), actualizado: serverTimestamp() }));
+    await assertFails(setDoc(nota(MED), { texto: "", actualizado: serverTimestamp() }));
+    await assertFails(setDoc(nota(MED), { texto: "x", actualizado: serverTimestamp(), extra: 1 }));
+    await assertFails(setDoc(doc(db(MED), "citas", "m1", "privado", "otro"), { texto: "x", actualizado: serverTimestamp() }));
+    await assertFails(setDoc(doc(db(MED), "citas", "noexiste", "privado", "nota"), { texto: "x", actualizado: serverTimestamp() }));
+    await assertSucceeds(deleteDoc(nota(MED)));
   });
 });
 

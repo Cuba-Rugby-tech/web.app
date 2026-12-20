@@ -17,7 +17,7 @@ export function CitasDelJugador({ perfil, uid, jugador }: { perfil: Perfil; uid:
 
   const cargar = useCallback(async () => {
     try {
-      const cs = await leerCitasDelJugador(jugador.id, jugador.divisionActual, tiposDe(perfil.rol), perfil.rol === "admin");
+      const cs = await leerCitasDelJugador(jugador.id, jugador.divisionActual, tiposDe(perfil.rol), perfil.rol === "admin", perfil.rol === "at");
       setCitas(proximas(cs, fechaLocal()));
     } catch {
       setError(true);

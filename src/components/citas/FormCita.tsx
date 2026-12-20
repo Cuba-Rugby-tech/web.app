@@ -27,13 +27,15 @@ export function FormCita({
   onCancelar: () => void;
 }) {
   const tipos = tiposDe(perfil.rol);
+  // El AT cita solo en sus divisiones
+  const divisiones = perfil.rol === "at" ? DIVISIONES.filter((x) => (perfil.divisiones ?? []).includes(x.id)) : DIVISIONES;
   const hoy = fechaLocal();
   const [d, setD] = useState<DatosCita>(() =>
     cita
       ? { tipo: cita.tipo, divisionId: cita.divisionId, jugadorId: cita.jugadorId, jugadorNombre: cita.jugadorNombre, fecha: cita.fecha, hora: cita.hora, lugar: cita.lugar, nota: cita.nota }
       : {
           tipo: tipos[0],
-          divisionId: jugador?.divisionActual ?? DIVISIONES[0].id,
+          divisionId: jugador?.divisionActual ?? divisiones[0]?.id ?? "",
           jugadorId: jugador?.id ?? null,
           jugadorNombre: jugador ? `${jugador.apellido}, ${jugador.nombre}` : null,
           fecha: hoy,
@@ -66,7 +68,7 @@ export function FormCita({
     setGuardando(true);
     setError(null);
     try {
-      await guardarCita(cita?.id ?? null, d, uid);
+      await guardarCita(cita?.id ?? null, d, uid, perfil.nombre);
       onGuardada();
     } catch (x) {
       setError(`No se pudo guardar (${(x as Error).message}).`);
@@ -106,7 +108,7 @@ export function FormCita({
               className={input}
               disabled={!!cita}
             >
-              {DIVISIONES.map((x) => (
+              {divisiones.map((x) => (
                 <option key={x.id} value={x.id}>
                   {x.nombre}
                 </option>

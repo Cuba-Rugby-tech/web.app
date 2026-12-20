@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useState } from "react";
 
+import { AgendaAT } from "@/components/inicio/AgendaAT";
 import { Detalle, leerNombres, type FilaDetalle } from "@/components/inicio/Detalle";
 import { useResumen } from "@/components/inicio/useResumen";
 import { PanelDisponibilidad } from "@/components/disponibilidad/PanelDisponibilidad";
@@ -144,6 +145,14 @@ export function Tablero({ perfil, divisiones }: { perfil: Perfil; divisiones: st
         Hola, {perfil.nombre.split(" ")[0]}
         {resumen && ` · ${MESES[mesNum - 1]} ${anio}`} · {alcance}
       </p>
+
+      {/* AT: su agenda primero (entrenamientos con estado del plan, partidos y citas de video) */}
+      {esAT && (
+        <>
+          <h2 className="etiqueta mt-6 text-tenue">Agenda</h2>
+          <AgendaAT divisiones={divisiones} />
+        </>
+      )}
 
       {error && <p className="mt-6 rounded-xl bg-red-500/15 p-4 text-sm text-red-300">No se pudo cargar el resumen ({error}).</p>}
       {!resumen && !error && <p className="mt-6 text-tenue">Calculando el resumen…</p>}
