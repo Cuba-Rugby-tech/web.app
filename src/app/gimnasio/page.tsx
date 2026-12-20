@@ -57,7 +57,7 @@ import { fechaLocal } from "@/lib/presentismo";
 import type { FilaRanking } from "@/lib/ranking";
 import { DIAS } from "@/lib/horarios";
 import { resumenTest, testPorId, veTests } from "@/lib/tests";
-import { esStaff, type Jugador } from "@/lib/types";
+import { porDivision, type Jugador } from "@/lib/types";
 
 // Gimnasio · PR A: ejercicios y rutinas por división. PR B: sesiones (registro por jugador en /gimnasio/sesion/). Las arma el preparador físico (y coordinación / admin);
 // el staff de la división las consulta. Los jugadores no ven nada. Regla de oro: no se envía nada.
@@ -82,7 +82,7 @@ export default function GimnasioPage() {
   const ve = veTests(perfil);
   const misDivisiones = useMemo(
     () =>
-      esStaff(perfil?.rol)
+      porDivision(perfil?.rol)
         ? DIVISIONES.filter((d) => perfil.divisiones?.includes(d.id))
         : DIVISIONES,
     [perfil],

@@ -261,3 +261,53 @@ export function sesionesDelMes(
 // Planes por sesión: cargan el AT (sus divisiones), Capitanía y admin; consultan staff y manager de la división
 export const cargaPlanes = (p: { rol: string; divisiones?: string[] } | null | undefined, divisionId: string) =>
   !!p && (["admin", "coordinacion"].includes(p.rol) || (p.rol === "at" && (p.divisiones ?? []).includes(divisionId)));
+
+// ---------- Plantillas de plan ----------
+// Un plan sin fecha que se asigna a sesiones de una o varias divisiones (se copia: editar la plantilla no cambia lo
+// asignado). Las ve todo el club que ve Entrenamientos; las arman AT, Capitanía y admin; cada uno edita las suyas.
+
+export const MAX_NOMBRE_PLANTILLA = 60;
+export const DIAS_ASIGNAR = 28; // sesiones que se ofrecen al asignar (desde hoy)
+
+// Documento entrenamientoPlantillas/{id}
+export interface PlantillaPlan {
+  id: string;
+  nombre: string;
+  bloques: BloquePlan[];
+  creadoPor: string;
+}
+
+export function validarPlantilla(nombre: string, bloques: BloquePlan[]): string | null {
+  if (!nombre.trim()) return "Poné un nombre.";
+  if (nombre.trim().length > MAX_NOMBRE_PLANTILLA) return `El nombre puede tener hasta ${MAX_NOMBRE_PLANTILLA} caracteres.`;
+  return validarPlan(bloques);
+}
+
+export const editaPlantilla = (p: ConRol, uid: string, t: { creadoPor: string }) =>
+  !!p && (p.rol === "admin" || p.rol === "coordinacion" || (p.rol === "at" && t.creadoPor === uid));
+
+export interface SesionDivision {
+  id: string;
+  divisionId: string;
+  fecha: string;
+  hora: string;
+  lugar: string;
+}
+
+// Próximas sesiones (desde hoy, `dias` días) de varias divisiones, por fecha y hora
+export function sesionesProximas(
+  divisiones: { id: string; horarios: Horario[]; libres?: DiasLibres; temporadas?: TemporadasDivision }[],
+  hoy: string,
+  dias = DIAS_ASIGNAR,
+): SesionDivision[] {
+  const out: SesionDivision[] = [];
+  const [a, m, d] = hoy.split("-").map(Number);
+  for (let i = 0; i < dias; i++) {
+    const x = new Date(a, m - 1, d + i);
+    const fecha = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+    for (const div of divisiones)
+      for (const h of entrenamientosDeFecha(div.horarios, div.libres, fecha, div.temporadas))
+        out.push({ id: idPlan(div.id, fecha, h.hora), divisionId: div.id, fecha, hora: h.hora, lugar: h.lugar });
+  }
+  return out.sort((x, y) => x.fecha.localeCompare(y.fecha) || x.hora.localeCompare(y.hora) || x.divisionId.localeCompare(y.divisionId));
+}

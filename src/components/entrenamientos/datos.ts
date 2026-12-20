@@ -20,6 +20,8 @@ import {
   type DatosEjercicioCampo,
   type EjercicioCampo,
   type PlanSesion,
+  type PlantillaPlan,
+  type SesionDivision,
   type ResumenPlan,
 } from "@/lib/entrenamientos";
 import { TEMPORADA_ACTUAL } from "@/lib/estructura";
@@ -121,4 +123,40 @@ export async function borrarPlan(divisionId: string, fecha: string, hora: string
     tx.delete(refPlan(id));
     tx.set(refMes(divisionId, mes), { divisionId, mes, planes });
   });
+}
+
+// ---------- Plantillas de plan ----------
+
+const colPlantillas = () => collection(getDb(), "entrenamientoPlantillas");
+
+const limpiar = (bloques: BloquePlan[]) =>
+  bloques.map((b) => ({ ejercicioId: b.ejercicioId, nombre: b.nombre.trim(), categoria: b.categoria, minutos: b.minutos, nota: b.nota.trim() }));
+
+export async function leerPlantillas(): Promise<PlantillaPlan[]> {
+  const s = await getDocs(colPlantillas());
+  return s.docs
+    .map((d) => {
+      const x = d.data();
+      const bloques = ((x.bloques ?? []) as BloquePlan[]).map((b) => ({ ...b, categoria: normalizarCategoria(String(b.categoria)) }));
+      return { id: d.id, nombre: String(x.nombre ?? ""), bloques, creadoPor: String(x.creadoPor ?? "") };
+    })
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+}
+
+export async function guardarPlantilla(id: string | null, nombre: string, bloques: BloquePlan[], uid: string) {
+  const datos = { nombre: nombre.trim(), bloques: limpiar(bloques), actualizado: serverTimestamp(), actualizadoPor: uid };
+  if (id) await updateDoc(doc(colPlantillas(), id), datos);
+  else await addDoc(colPlantillas(), { ...datos, creadoPor: uid });
+}
+
+export const borrarPlantilla = (id: string) => deleteDoc(doc(colPlantillas(), id));
+
+// Copia los bloques a cada sesión (plan + resumen del mes, como al guardar a mano). Devuelve cuántas se guardaron.
+export async function asignarPlantilla(bloques: BloquePlan[], sesiones: SesionDivision[], uid: string): Promise<number> {
+  let n = 0;
+  for (const s of sesiones) {
+    await guardarPlan(s.divisionId, s.fecha, s.hora, bloques, uid);
+    n++;
+  }
+  return n;
 }

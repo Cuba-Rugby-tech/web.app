@@ -35,6 +35,7 @@ export interface Actividad {
   icono?: string;
   nota?: string;
   lugar: string | null;
+  href?: string; // a dónde lleva al tocarla (ej.: la rutina en Mi gimnasio)
 }
 
 const sumarDias = (fecha: string, n: number) => {
@@ -70,7 +71,7 @@ export function proximasActividades(p: {
   // Rutinas de gimnasio que le tocan (de su grupo y las individuales): van los días de la rutina, sin hora.
   // No salen después del vencimiento (individuales) ni con el plan en semanas terminado. Sin receso: el gimnasio sigue.
   porTipo?: number;
-  rutinas?: (Pick<Rutina, "nombre" | "dias"> & Partial<Pick<Rutina, "semanas" | "inicio">> & { hasta?: string | null })[];
+  rutinas?: (Pick<Rutina, "nombre" | "dias"> & { id?: string } & Partial<Pick<Rutina, "semanas" | "inicio">> & { hasta?: string | null })[];
 }): Actividad[] {
   const dias = p.dias ?? DIAS_AGENDA;
   const hasta = sumarDias(p.hoy, dias - 1);
@@ -84,7 +85,8 @@ export function proximasActividades(p: {
       if (!r.dias.includes(diaISO(deFecha(f)))) continue;
       if (r.hasta && f > r.hasta) continue;
       if (semanaDelPlan(r, f)?.estado === "terminado") continue;
-      out.push({ fecha: f, hora: "", tipo: "gimnasio", texto: `Gimnasio · ${r.nombre}`, icono: "🏋️", lugar: null });
+      out.push({ fecha: f, hora: "", tipo: "gimnasio", texto: `Gimnasio · ${r.nombre}`, icono: "🏋️", lugar: null,
+        ...(r.id ? { href: `/gimnasio/mio/?rutina=${encodeURIComponent(r.id)}` } : {}) });
     }
   }
   for (const x of p.partidos) {

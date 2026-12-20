@@ -44,7 +44,7 @@ import {
   type GrupoPuesto,
   type TestId,
 } from "@/lib/tests";
-import { esStaff, type Jugador } from "@/lib/types";
+import { porDivision, type Jugador } from "@/lib/types";
 
 // Tests físicos: carga el preparador físico (y coordinación / admin); el staff consulta su división.
 
@@ -102,7 +102,7 @@ export default function TestsPage() {
   const carga = cargaTests(perfil);
   const puedeVer = veTests(perfil);
   const misDivisiones = useMemo(
-    () => (esStaff(perfil?.rol) ? DIVISIONES.filter((d) => perfil.divisiones?.includes(d.id)) : DIVISIONES),
+    () => (porDivision(perfil?.rol) ? DIVISIONES.filter((d) => perfil.divisiones?.includes(d.id)) : DIVISIONES),
     [perfil],
   );
   const confirmar = useConfirmar();

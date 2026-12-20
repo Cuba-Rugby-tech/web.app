@@ -171,10 +171,17 @@ export function InicioJugador({ perfil }: { perfil: Perfil }) {
                       <li key={i} className="flex items-baseline gap-3 text-sm">
                         {a.hora && <span className="w-12 shrink-0 tabular-nums text-suave">{a.hora}</span>}
                         <span className="min-w-0">
-                          <span className={a.tipo === "entrenamiento" ? "text-texto" : "font-semibold text-texto"}>
-                            {a.tipo === "partido" ? "🏉 " : a.icono ? `${a.icono} ` : ""}
-                            {a.texto}
-                          </span>
+                          {a.href ? (
+                            <Link href={a.href} className="font-semibold text-acento hover:underline">
+                              {a.icono ? `${a.icono} ` : ""}
+                              {a.texto} →
+                            </Link>
+                          ) : (
+                            <span className={a.tipo === "entrenamiento" ? "text-texto" : "font-semibold text-texto"}>
+                              {a.tipo === "partido" ? "🏉 " : a.icono ? `${a.icono} ` : ""}
+                              {a.texto}
+                            </span>
+                          )}
                           {a.lugar && <span className="text-tenue"> · {a.lugar}</span>}
                           {a.nota && <span className="block text-xs text-suave">{a.nota}</span>}
                         </span>
