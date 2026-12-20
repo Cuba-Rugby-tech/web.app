@@ -5,18 +5,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useAuth } from "@/components/auth/AuthProvider";
 import { useDivisiones } from "@/components/divisiones/useDivisiones";
-import { borrarPlan, guardarPlan, leerEjerciciosCampo, leerPlan, leerResumenMes } from "@/components/entrenamientos/datos";
+import { borrarPlan, guardarPlan, leerEjerciciosCampo, leerPlan, leerPlantillas, leerResumenMes } from "@/components/entrenamientos/datos";
+import { bloqueNuevo, EditorBloques, ListaBloques } from "@/components/entrenamientos/EditorBloques";
+import { Plantillas } from "@/components/entrenamientos/Plantillas";
 import { KpisDivision } from "@/components/entrenamientos/PanelEntrenamientos";
 import { Opcion } from "@/components/lesiones/FormLesion";
 import { BarraApp } from "@/components/navegacion/BarraApp";
 import { useConfirmar } from "@/components/ui/Confirmacion";
 import { deFecha } from "@/lib/calendario";
 import {
-  CATEGORIAS_ENTRENAMIENTO,
   cargaPlanes,
   kpisEntrenamiento,
-  MAX_BLOQUES,
-  MAX_NOTA,
   nombreCategoria,
   planAnterior,
   resumenPlan,
@@ -25,8 +24,8 @@ import {
   validarPlan,
   veEntrenamientos,
   type BloquePlan,
-  type CategoriaEntrenamiento,
   type EjercicioCampo,
+  type PlantillaPlan,
   type ResumenPlan,
 } from "@/lib/entrenamientos";
 import { DIVISIONES, nombreDivision } from "@/lib/estructura";
@@ -69,8 +68,18 @@ export default function PlanesPage() {
   const [biblioteca, setBiblioteca] = useState<EjercicioCampo[]>([]);
   const [abierta, setAbierta] = useState<Sesion | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [vista, setVista] = useState<"sesiones" | "plantillas">("sesiones");
+  const [plantillas, setPlantillas] = useState<PlantillaPlan[] | null>(null);
   const div = division || misDivisiones[0]?.id || "";
   const carga = cargaPlanes(perfil, div);
+  const asignables = useMemo(() => misDivisiones.filter((d) => cargaPlanes(perfil, d.id)).map((d) => d.id), [misDivisiones, perfil]);
+
+  const cargarPlantillas = useCallback(() => {
+    leerPlantillas().then(setPlantillas, () => setPlantillas([]));
+  }, []);
+  useEffect(() => {
+    if (ve) cargarPlantillas();
+  }, [ve, cargarPlantillas]);
 
   // ?division=X&sesion=ID (desde el Calendario)
   const pedido = useRef<{ division: string; sesion: string } | null>(null);
@@ -162,66 +171,104 @@ export default function PlanesPage() {
           <p className="mt-6 rounded-xl bg-red-500/15 p-4 text-sm text-red-300">{error}</p>
         ) : (
           <>
-            {misDivisiones.length > 1 && (
-              <div className="mt-6 flex flex-wrap gap-2">
-                {misDivisiones.map((d) => (
-                  <Opcion key={d.id} activo={div === d.id} onClick={() => setDivision(d.id)}>
-                    {d.nombre}
-                  </Opcion>
-                ))}
-              </div>
-            )}
-
-            <div className="mt-4 flex items-center gap-2">
-              <button onClick={() => mover(-1)} aria-label="Mes anterior" className="rounded-lg border border-borde px-3 py-1.5 text-suave hover:bg-superficie-alta">
-                ‹
-              </button>
-              <p className="min-w-40 text-center font-semibold text-texto">
-                {MESES[nMes - 1]} {anio}
-              </p>
-              <button onClick={() => mover(1)} aria-label="Mes siguiente" className="rounded-lg border border-borde px-3 py-1.5 text-suave hover:bg-superficie-alta">
-                ›
-              </button>
+            <div className="mt-6 flex gap-2 border-b border-borde">
+              {(
+                [
+                  ["sesiones", "Por entrenamiento"],
+                  ["plantillas", "Plantillas"],
+                ] as const
+              ).map(([v, t]) => (
+                <button
+                  key={v}
+                  onClick={() => setVista(v)}
+                  className={`-mb-px border-b-2 px-3 py-2 text-sm ${vista === v ? "border-acento font-semibold text-acento" : "border-transparent text-suave hover:text-texto"}`}
+                >
+                  {t}
+                </button>
+              ))}
             </div>
 
-            {!resumen || !divisiones || !kpis ? (
-              <p className="mt-6 text-tenue">Cargando…</p>
+            {vista === "plantillas" ? (
+              perfil && divisiones ? (
+                <Plantillas
+                  perfil={perfil}
+                  uid={uid}
+                  plantillas={plantillas}
+                  biblioteca={biblioteca}
+                  divisiones={divisiones}
+                  asignables={asignables}
+                  onCambio={() => {
+                    cargarPlantillas();
+                    cargar();
+                  }}
+                />
+              ) : (
+                <p className="mt-6 text-tenue">Cargando…</p>
+              )
             ) : (
               <>
-                <div className="mt-4">
-                  <KpisDivision k={kpis} nombres={nombres} />
+                {misDivisiones.length > 1 && (
+                  <div className="mt-6 flex flex-wrap gap-2">
+                    {misDivisiones.map((d) => (
+                      <Opcion key={d.id} activo={div === d.id} onClick={() => setDivision(d.id)}>
+                        {d.nombre}
+                      </Opcion>
+                    ))}
+                  </div>
+                )}
+
+                <div className="mt-4 flex items-center gap-2">
+                  <button onClick={() => mover(-1)} aria-label="Mes anterior" className="rounded-lg border border-borde px-3 py-1.5 text-suave hover:bg-superficie-alta">
+                    ‹
+                  </button>
+                  <p className="min-w-40 text-center font-semibold text-texto">
+                    {MESES[nMes - 1]} {anio}
+                  </p>
+                  <button onClick={() => mover(1)} aria-label="Mes siguiente" className="rounded-lg border border-borde px-3 py-1.5 text-suave hover:bg-superficie-alta">
+                    ›
+                  </button>
                 </div>
 
-                <h2 className="etiqueta mt-8 text-tenue">Entrenamientos del mes</h2>
-                {sesiones.length === 0 ? (
-                  <p className="mt-2 text-sm text-suave">
-                    No hay entrenamientos este mes. Los horarios se cargan en Administración → Divisiones.
-                  </p>
+                {!resumen || !divisiones || !kpis ? (
+                  <p className="mt-6 text-tenue">Cargando…</p>
                 ) : (
-                  <ul className="mt-2 divide-y divide-borde rounded-2xl border border-borde bg-superficie">
-                    {sesiones.map((s) => {
-                      const r = resumen[s.id];
-                      return (
-                        <li key={s.id}>
-                          <button
-                            onClick={() => (r || carga ? setAbierta(s) : undefined)}
-                            className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm hover:bg-superficie-alta"
-                          >
-                            <span className={s.fecha === hoy ? "font-semibold text-acento" : "text-texto"}>
-                              {textoFecha(s.fecha)} · {s.hora} · {s.lugar}
-                            </span>
-                            {r ? (
-                              <span className="shrink-0 text-xs text-green-300">📋 {totalMinutos(r)}′</span>
-                            ) : (
-                              <span className={`shrink-0 text-xs ${s.fecha < hoy ? "text-amber-300" : "text-tenue"}`}>
-                                {carga ? "Planificar →" : "Sin plan"}
-                              </span>
-                            )}
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
+                  <>
+                    <div className="mt-4">
+                      <KpisDivision k={kpis} nombres={nombres} />
+                    </div>
+
+                    <h2 className="etiqueta mt-8 text-tenue">Entrenamientos del mes</h2>
+                    {sesiones.length === 0 ? (
+                      <p className="mt-2 text-sm text-suave">
+                        No hay entrenamientos este mes. Los horarios se cargan en Administración → Divisiones.
+                      </p>
+                    ) : (
+                      <ul className="mt-2 divide-y divide-borde rounded-2xl border border-borde bg-superficie">
+                        {sesiones.map((s) => {
+                          const r = resumen[s.id];
+                          return (
+                            <li key={s.id}>
+                              <button
+                                onClick={() => (r || carga ? setAbierta(s) : undefined)}
+                                className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm hover:bg-superficie-alta"
+                              >
+                                <span className={s.fecha === hoy ? "font-semibold text-acento" : "text-texto"}>
+                                  {textoFecha(s.fecha)} · {s.hora} · {s.lugar}
+                                </span>
+                                {r ? (
+                                  <span className="shrink-0 text-xs text-green-300">📋 {totalMinutos(r)}′</span>
+                                ) : (
+                                  <span className={`shrink-0 text-xs ${s.fecha < hoy ? "text-amber-300" : "text-tenue"}`}>
+                                    {carga ? "Planificar →" : "Sin plan"}
+                                  </span>
+                                )}
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </>
                 )}
               </>
             )}
@@ -237,6 +284,7 @@ export default function PlanesPage() {
           biblioteca={biblioteca}
           carga={carga}
           anteriores={Object.keys(resumen ?? {})}
+          plantillas={plantillas ?? []}
           mes={mes}
           uid={uid}
           onCerrar={() => setAbierta(null)}
@@ -250,14 +298,13 @@ export default function PlanesPage() {
   );
 }
 
-const bloqueNuevo = (): BloquePlan => ({ ejercicioId: null, nombre: "", categoria: "fisica", minutos: 10, nota: "" });
-
 function EditorPlan({
   divisionId,
   sesion,
   biblioteca,
   carga,
   anteriores,
+  plantillas,
   mes,
   uid,
   onCerrar,
@@ -268,6 +315,7 @@ function EditorPlan({
   biblioteca: EjercicioCampo[];
   carga: boolean;
   anteriores: string[]; // ids con plan en el mes que se está viendo
+  plantillas: PlantillaPlan[];
   mes: string;
   uid: string;
   onCerrar: () => void;
@@ -294,21 +342,6 @@ function EditorPlan({
     window.addEventListener("keydown", cerrar);
     return () => window.removeEventListener("keydown", cerrar);
   }, [onCerrar]);
-
-  const cambiar = (i: number, c: Partial<BloquePlan>) => setBloques((bs) => bs && bs.map((b, j) => (j === i ? { ...b, ...c } : b)));
-  const mover = (i: number, d: -1 | 1) =>
-    setBloques((bs) => {
-      if (!bs) return bs;
-      const n = [...bs];
-      [n[i], n[i + d]] = [n[i + d], n[i]];
-      return n;
-    });
-
-  function elegir(i: number, valor: string) {
-    if (!valor) return cambiar(i, { ejercicioId: null, nombre: "" });
-    const e = biblioteca.find((x) => x.id === valor);
-    if (e) cambiar(i, { ejercicioId: e.id, nombre: e.nombre, categoria: e.categoria, minutos: e.minutos ?? 10 });
-  }
 
   // Copia el plan más reciente anterior a esta sesión (de este mes o, si no hay, del anterior)
   async function copiarAnterior() {
@@ -362,7 +395,6 @@ function EditorPlan({
   }
 
   const resumen = bloques ? resumenPlan(bloques.filter((b) => b.minutos > 0)) : null;
-  const campo = "rounded-lg border border-borde bg-superficie px-2 py-1.5 text-sm text-texto";
 
   return (
     <div className="fixed inset-0 z-40 flex justify-end">
@@ -384,135 +416,39 @@ function EditorPlan({
           <p className="mt-6 text-tenue">{error ?? "Cargando…"}</p>
         ) : !carga ? (
           // Solo lectura (staff y manager)
-          <ol className="mt-4 space-y-2">
-            {bloques.map((b, i) => {
-              const e = biblioteca.find((x) => x.id === b.ejercicioId);
-              return (
-                <li key={i} className="rounded-xl border border-borde bg-superficie p-3 text-sm">
-                  <div className="flex justify-between gap-3">
-                    <span className="font-semibold text-texto">
-                      {i + 1}. {b.nombre}
-                    </span>
-                    <span className="shrink-0 text-suave">{b.minutos}′</span>
-                  </div>
-                  <p className="text-xs text-tenue">{nombreCategoria(b.categoria)}</p>
-                  {b.nota && <p className="mt-1 text-suave">{b.nota}</p>}
-                  {e?.video && (
-                    <a href={e.video} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-xs text-acento hover:underline">
-                      ▶ Ver video
-                    </a>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
+          <ListaBloques bloques={bloques} biblioteca={biblioteca} />
         ) : (
           <>
-            {!existe && (
-              <button onClick={copiarAnterior} className="mt-4 text-sm text-acento hover:underline">
-                ⧉ Copiar plan anterior
-              </button>
-            )}
+            <div className="mt-4 flex flex-wrap items-center gap-4">
+              {!existe && (
+                <button onClick={copiarAnterior} className="text-sm text-acento hover:underline">
+                  ⧉ Copiar plan anterior
+                </button>
+              )}
+              {plantillas.length > 0 && (
+                <select
+                  value=""
+                  onChange={(e) => {
+                    const t = plantillas.find((x) => x.id === e.target.value);
+                    if (!t) return;
+                    setBloques(t.bloques.map((b) => ({ ...b })));
+                    setAviso(`Plantilla "${t.nombre}" cargada. Revisala y guardá.`);
+                  }}
+                  aria-label="Usar plantilla"
+                  className="rounded-lg border border-borde bg-superficie px-2 py-1.5 text-sm text-acento [color-scheme:dark]"
+                >
+                  <option value="">📋 Usar plantilla…</option>
+                  {plantillas.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.nombre}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
             {aviso && <p className="mt-2 rounded-xl bg-acento/10 p-2 text-sm text-suave">{aviso}</p>}
 
-            <ol className="mt-4 space-y-3">
-              {bloques.map((b, i) => (
-                <li key={i} className="rounded-xl border border-borde bg-superficie p-3">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm text-tenue">{i + 1}.</span>
-                    <select
-                      value={b.ejercicioId ?? ""}
-                      onChange={(e) => elegir(i, e.target.value)}
-                      aria-label={`Ejercicio del bloque ${i + 1}`}
-                      className={`min-w-0 flex-1 ${campo} [color-scheme:dark]`}
-                    >
-                      <option value="">Texto libre</option>
-                      {CATEGORIAS_ENTRENAMIENTO.map((c) => {
-                        const es = biblioteca.filter((e) => e.categoria === c.id);
-                        return es.length ? (
-                          <optgroup key={c.id} label={c.texto}>
-                            {es.map((e) => (
-                              <option key={e.id} value={e.id}>
-                                {e.nombre}
-                              </option>
-                            ))}
-                          </optgroup>
-                        ) : null;
-                      })}
-                    </select>
-                    <button onClick={() => mover(i, -1)} disabled={i === 0} aria-label="Subir" className="px-1 text-tenue disabled:opacity-30">
-                      ↑
-                    </button>
-                    <button
-                      onClick={() => mover(i, 1)}
-                      disabled={i === bloques.length - 1}
-                      aria-label="Bajar"
-                      className="px-1 text-tenue disabled:opacity-30"
-                    >
-                      ↓
-                    </button>
-                    <button
-                      onClick={() => setBloques(bloques.filter((_, j) => j !== i))}
-                      aria-label="Quitar bloque"
-                      className="px-1 text-red-300"
-                    >
-                      ×
-                    </button>
-                  </div>
-                  {!b.ejercicioId && (
-                    <input
-                      value={b.nombre}
-                      onChange={(e) => cambiar(i, { nombre: e.target.value })}
-                      placeholder="Qué se hace (ej.: charla, movilidad)"
-                      aria-label={`Descripción del bloque ${i + 1}`}
-                      maxLength={60}
-                      className={`mt-2 w-full ${campo}`}
-                    />
-                  )}
-                  <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <select
-                      value={b.categoria}
-                      onChange={(e) => cambiar(i, { categoria: e.target.value as CategoriaEntrenamiento })}
-                      aria-label={`Categoría del bloque ${i + 1}`}
-                      disabled={!!b.ejercicioId}
-                      className={`${campo} [color-scheme:dark] disabled:opacity-60`}
-                    >
-                      {CATEGORIAS_ENTRENAMIENTO.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.texto}
-                        </option>
-                      ))}
-                    </select>
-                    <label className="flex items-center gap-1 text-sm text-suave">
-                      <input
-                        type="number"
-                        inputMode="numeric"
-                        min={1}
-                        max={120}
-                        value={b.minutos || ""}
-                        onChange={(e) => cambiar(i, { minutos: Number(e.target.value) })}
-                        aria-label={`Minutos del bloque ${i + 1}`}
-                        className={`w-16 ${campo}`}
-                      />
-                      min
-                    </label>
-                  </div>
-                  <input
-                    value={b.nota}
-                    onChange={(e) => cambiar(i, { nota: e.target.value })}
-                    placeholder="Nota (opcional): variante, foco, grupos…"
-                    aria-label={`Nota del bloque ${i + 1}`}
-                    maxLength={MAX_NOTA}
-                    className={`mt-2 w-full ${campo}`}
-                  />
-                </li>
-              ))}
-            </ol>
-            {bloques.length < MAX_BLOQUES && (
-              <button onClick={() => setBloques([...bloques, bloqueNuevo()])} className="mt-3 text-sm text-acento hover:underline">
-                + Agregar bloque
-              </button>
-            )}
+            <EditorBloques bloques={bloques} setBloques={setBloques} biblioteca={biblioteca} />
           </>
         )}
 

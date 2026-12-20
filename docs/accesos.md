@@ -102,6 +102,7 @@ Ampliación 12/2026. El médico / kine, la nutricionista y el PF citan a un juga
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Biblioteca de ejercicios y Videoteca (común a todo el club) | — | Carga (edita y borra solo los suyos) | Carga (edita y borra solo los suyos) | Carga (edita y borra solo los suyos) | — | — | Carga (todos) | Carga (todos) |  |
 | Plan de entrenamiento por sesión (bloques, minutos, copiar el anterior) | — | Su div.: ve | Su div.: ve | Su div.: carga | — | — | Carga | Carga |  |
+| Plantillas de plan (sin fecha; "Asignar" las copia a entrenamientos de una o varias divisiones en los próximos 28 días; "Usar plantilla" en una sesión). Ampliación 12/2026 | — | Ve | Ve | Carga (edita y borra solo las suyas); asigna en su div. | — | — | Carga (todas) | Carga (todas) |  |
 | KPIs: % planificados, minutos por categoría, ejercicios más usados (Planes e Inicio) | — | Su div. | Su div. | Su div. | — | — | Ve | Ve |  |
 
 ## 5. Estadística
