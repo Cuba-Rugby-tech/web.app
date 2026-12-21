@@ -130,7 +130,7 @@ export function AgendaAT({ divisiones }: { divisiones: string[] }) {
           Citar a análisis de video →
         </Link>
         <Link href="/videoteca/" className="text-acento hover:underline">
-          Videoteca →
+          Videos de cancha →
         </Link>
       </div>
     </div>

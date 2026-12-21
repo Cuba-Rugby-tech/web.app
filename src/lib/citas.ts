@@ -72,6 +72,10 @@ export function pasadasIndividuales<T extends Pick<Cita, "fecha" | "hora" | "jug
     .sort((a, b) => b.fecha.localeCompare(a.fecha) || b.hora.localeCompare(a.hora));
 }
 
+// Agenda del Inicio del profesional: las individuales de los últimos `DIAS_PASADAS` días que todavía no tienen devolución
+export const sinDevolucion = <T extends Pick<Cita, "fecha" | "hora" | "jugadorId" | "devolucion">>(cs: T[], hoy: string, desde: string): T[] =>
+  pasadasIndividuales(cs, hoy, desde).filter((c) => !c.devolucion?.trim());
+
 export function validarDevolucion(texto: string): string | null {
   return texto.trim().length > MAX_DEVOLUCION ? `La devolución puede tener hasta ${MAX_DEVOLUCION} caracteres.` : null;
 }

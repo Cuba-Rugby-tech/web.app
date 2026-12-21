@@ -84,7 +84,7 @@ En el menú la sección se llama **Nutrición** (ya no hay "Composición corpora
 | Peso y estatura en casa | Propio: carga (últimos 7 días; estatura: ampliación 12/2026) | Su div.: ve | Su div.: ve | — | Ve | Ve | Ve (y borra) | Ve | Carga |  |
 | Agua del día (qué tomó, cuándo) y color de orina | Propio: carga (últimos 7 días) | Su div.: ve | Su div.: ve | — | Ve | Ve | Ve | Ve | Ve |  |
 | Peso objetivo (en la ficha clínica) | Propio: ve | Su div.: ve | Su div.: ve | — | Ve | Ve | Carga | Ve | Carga |  |
-| Inicio de la nutricionista: objetivo de mediciones (meta, desde, hasta), medidos vs plan semana a semana, se pesan en casa, peso de medición vs objetivo, próximas mediciones y alertas de pesos en casa (`nutricionKpi/{año}`) | — | — | — | — | Ve (datos) | — | Ve y define el objetivo | Ve (datos) | Ve y define el objetivo |  |
+| Inicio de la nutricionista: objetivo de mediciones (meta, desde, hasta), medidos vs plan semana a semana, se pesan en casa, peso de medición vs objetivo, próximas mediciones y alertas de pesos en casa (`nutricionKpi/{año}`) y agenda (sus citas nutricionales de los próximos 14 días y las individuales de los últimos 14 sin devolución; 12/2026) | — | — | — | — | Ve (datos) | — | Ve y define el objetivo | Ve (datos) | Ve y define el objetivo |  |
 | Plan de comidas, recetas, fotos de comidas | Pronto | Pronto | Pronto | — | Pronto | Pronto | Pronto | Pronto | Pronto |  |
 
 ## 3 ter. Citas
@@ -106,7 +106,7 @@ Ampliación 12/2026. El médico / kine, la nutricionista, el PF y el AT (anális
 
 | Funcionalidad / dato | Jugador | Staff | Manager | AT | Médico | PF | Capitanía | Admin | OK |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Biblioteca de ejercicios y Videoteca (común a todo el club) | — | Carga (edita y borra solo los suyos) | Carga (edita y borra solo los suyos) | Carga (edita y borra solo los suyos) | — | — | Carga (todos) | Carga (todos) |  |
+| Ejercicios de cancha y Videos de cancha (`/videoteca/`, común a todo el club) | — | Carga (edita y borra solo los suyos) | Carga (edita y borra solo los suyos) | Carga (edita y borra solo los suyos) | — | — | Carga (todos) | Carga (todos) |  |
 | Plan de entrenamiento por sesión (bloques, minutos, copiar el anterior) | — | Su div.: ve | Su div.: ve | Su div.: carga | — | — | Carga | Carga |  |
 | Plantillas de plan (sin fecha; "Asignar" las copia a entrenamientos de una o varias divisiones en los próximos 28 días; "Usar plantilla" en una sesión). Ampliación 12/2026 | — | Ve | Ve | Carga (edita y borra solo las suyas); asigna en su div. | — | — | Carga (todas) | Carga (todas) |  |
 | KPIs: % planificados, minutos por categoría, ejercicios más usados (Planes e Inicio) | — | Su div. | Su div. | Su div. | — | — | Ve | Ve |  |
@@ -118,7 +118,7 @@ Ampliación 12/2026. El médico / kine, la nutricionista, el PF y el AT (anális
 | Partidos: fixture y resultados | — | Su div.: carga | Su div.: carga | Su div.: ve | — | — | Carga | Carga |  |
 | Agenda de partidos (`agendaPartidos`: fecha, hora, rival, condición, lugar y estado; sin planilla, formación ni resultado). Se escribe al guardar o borrar el partido; el admin copia los cargados antes con "Sincronizar agenda de jugadores" (Partidos) | Su div.: ve sus próximos partidos en el Inicio | Su div.: carga | Su div.: carga | Su div.: ve | — | — | Carga | Carga |  |
 | Partidos: planilla (formación precargada, tries, tarjetas) | — | Su div.: carga | Su div.: carga | — | — | — | Carga | Carga |  |
-| Día de partido: convocatoria y en vivo (reloj, eventos, minutos) | — | Su div.: carga | Su div.: carga | — | — | — | Carga | Carga |  |
+| Día de partido: formación y en vivo (reloj, eventos, minutos). Sin ítem en el menú: se entra desde el partido ("Formación y en vivo →") o con el botón "En vivo" de los partidos de hoy | — | Su div.: carga | Su div.: carga | — | — | — | Carga | Carga |  |
 | Convocatorias y confirmación de las familias (Partidos → Convocatorias: citación, generar el link, ver y corregir respuestas, cerrar el link) | — | Su div.: carga | Su div.: carga | Su div.: ve | — | — | Carga | Carga |  |
 | Quién vino y KPIs de confirmación (infantiles: columna "¿Vino?", cerrar asistencia, KPIs en Partidos → Convocatorias, por convocatoria) | — | Su div.: carga | Su div.: carga | Su div.: ve | — | — | Carga | Carga |  |
 | Partidos y minutos jugados en la ficha | — | Su div. | Su div. | Su div. | — | — | Ve | Ve |  |

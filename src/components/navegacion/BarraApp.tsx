@@ -90,16 +90,15 @@ const SECCIONES: Seccion[] = [
   {
     titulo: "Entrenamientos",
     items: [
-      { href: "/entrenamientos/ejercicios/", texto: "Ejercicios", icono: "conos", visible: veEntrenamientos },
+      { href: "/entrenamientos/ejercicios/", texto: "Ejercicios de cancha", icono: "conos", visible: veEntrenamientos },
       { href: "/entrenamientos/", texto: "Planes", icono: "plan", visible: veEntrenamientos },
-      { href: "/videoteca/", texto: "Videoteca", icono: "video", visible: veEntrenamientos },
+      { href: "/videoteca/", texto: "Videos de cancha", icono: "video", visible: veEntrenamientos },
     ],
   },
   {
     titulo: "Estadística",
     items: [
       { href: "/partidos/", texto: "Partidos", icono: "partidos", visible: staffOAT },
-      { href: "/partidos/vivo/", texto: "Día de partido", icono: "cronometro", visible: esStaffOMas },
       { texto: "GPS", icono: "gps", visible: esStaffOMas },
     ],
   },
