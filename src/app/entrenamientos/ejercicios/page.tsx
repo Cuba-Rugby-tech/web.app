@@ -67,8 +67,8 @@ export default function EjerciciosCampoPage() {
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="titulo text-4xl text-texto">Ejercicios</h1>
-            <p className="etiqueta mt-1 text-acento">Entrenamientos · biblioteca</p>
+            <h1 className="titulo text-4xl text-texto">Ejercicios de cancha</h1>
+            <p className="etiqueta mt-1 text-acento">Entrenamientos · biblioteca de cancha</p>
           </div>
           {carga && (
             <button

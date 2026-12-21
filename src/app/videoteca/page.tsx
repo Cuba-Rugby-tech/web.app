@@ -64,7 +64,7 @@ function Videoteca() {
   async function borrar(e: EjercicioCampo) {
     const ok = await confirmar({
       titulo: "Borrar ejercicio",
-      mensaje: `Se borra "${e.nombre}" de la biblioteca y de la Videoteca.`,
+      mensaje: `Se borra "${e.nombre}" de los ejercicios y de los videos de cancha.`,
       confirmar: "Borrar",
       peligro: true,
     });
@@ -81,8 +81,8 @@ function Videoteca() {
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="titulo text-4xl text-texto">Videoteca</h1>
-            <p className="etiqueta mt-1 text-acento">Entrenamientos · ejercicios en video</p>
+            <h1 className="titulo text-4xl text-texto">Videos de cancha</h1>
+            <p className="etiqueta mt-1 text-acento">Entrenamientos · ejercicios de cancha en video</p>
           </div>
           {carga && (
             <button
