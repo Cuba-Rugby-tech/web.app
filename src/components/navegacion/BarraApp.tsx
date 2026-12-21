@@ -111,7 +111,6 @@ const SECCIONES: Seccion[] = [
       { href: "/admin/importar/", texto: "Importar", icono: "importar", visible: esAdmin },
       { href: "/admin/mails/", texto: "Mails", icono: "mail", visible: esAdmin },
       { href: "/admin/ingresos/", texto: "Ingresos", icono: "ingresos", visible: esAdmin },
-      { href: "/admin/demo/", texto: "Demo", icono: "demo", visible: esAdmin },
     ],
   },
 ];
@@ -135,7 +134,6 @@ const ICONOS = {
   plan: "M9 3h6v3H9zM9 5H6v16h12V5h-3M9 12l1.5 1.5L13 11m-4 6l1.5 1.5L13 16",
   cronometro: "M10 2h4m-2 0v3m0 4v4l2.5 2.5M12 21a8 8 0 100-16 8 8 0 000 16z",
   ojo: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zm10 3a3 3 0 100-6 3 3 0 000 6z",
-  demo: "M9 3h6M10 3v6l-5 9a2 2 0 001.7 3h10.6a2 2 0 001.7-3l-5-9V3M7.5 15h9",
   gps: "M12 21s-7-6.5-7-12a7 7 0 0114 0c0 5.5-7 12-7 12zm0-9a3 3 0 100-6 3 3 0 000 6z",
   organigrama: "M9 3h6v4H9zM4 17h6v4H4zm10 0h6v4h-6zM12 7v5m-5 5v-5h10v5",
   divisiones: "M4 5h16M4 12h16M4 19h16M8 3v4m8 3v4m-4 3v4",
