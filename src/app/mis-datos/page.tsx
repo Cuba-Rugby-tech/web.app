@@ -240,9 +240,12 @@ export default function MisDatosPage() {
 
             <section className="mt-4 rounded-2xl border border-borde bg-superficie p-4">
               <h2 className="etiqueta text-tenue">Peso y altura</h2>
-              <PesoDelJugador mediciones={conControles(mediciones.map(aMedicionMes), controles)} />
+              <PesoDelJugador mediciones={conControles(mediciones.map(aMedicionMes), controles)} soloUltimo />
               <p className="mt-2 text-xs text-tenue">
-                Los cargás vos en <Link href="/nutricion/registro/" className="underline">Mi nutrición</Link> o la nutricionista en el consultorio.
+                Los cargás vos o la nutricionista en el consultorio.{" "}
+                <Link href="/nutricion/" className="text-acento underline">
+                  Ver en Mi nutrición
+                </Link>
               </p>
             </section>
           </>

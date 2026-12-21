@@ -34,8 +34,11 @@ const fmt = (n: number) =>
 
 export function PesoDelJugador({
   mediciones,
+  soloUltimo = false,
 }: {
   mediciones: (MedicionMes & { fuente?: string })[];
+  // Mis datos: solo el último peso y estatura; la curva queda en Mi nutrición.
+  soloUltimo?: boolean;
 }) {
   if (mediciones.length === 0)
     return (
@@ -93,7 +96,7 @@ export function PesoDelJugador({
           </dd>
         </div>
       </dl>
-      {pesos.length > 1 && (
+      {!soloUltimo && pesos.length > 1 && (
         <>
           <div
             className="mt-2 flex h-20 items-end gap-1"
