@@ -68,7 +68,7 @@ export function FormLesion({
   modo: "jugador" | "staff";
   lesion?: Lesion;
   notasIniciales?: string;
-  sinNotas?: boolean; // el manager no ve las notas médicas
+  sinNotas?: boolean; // solo médico / kine y admin ven las notas médicas
   zonaInicial?: string;
   contextoInicial?: Contexto;
   onGuardar: (datos: DatosLesion, notas: string) => Promise<void>;
