@@ -130,17 +130,16 @@ Ampliación 12/2026. El médico / kine, la nutricionista, el PF y el AT (anális
 
 | Funcionalidad | Jugador | Staff | Manager | AT | Médico | PF | Capitanía | Admin | OK |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Divisiones: equipos (los horarios, los días libres y el inicio/fin de temporada se cargan solo en el Calendario; link desde Divisiones) | — | — | — | — | — | — | Carga (no crea divisiones) | Carga |  |
-| Divisiones: qué ve el jugador (Gimnasio, Nutrición, Tests físicos; apagar solo lo oculta en su menú, Inicio y barra, sin tocar las reglas). Sin configurar: prendidos, salvo Infantiles (M14 a M6). El presente sigue el ajuste de QR (solo admin) | Ve lo prendido en su división | — | — | — | — | — | Carga | Carga |  |
-| Divisiones: presente por QR sí / no | — | — | — | — | — | — | — | Carga |  |
-| Usuarios: autorizar staff, manager, AT, médico, PF y Capitanía | — | — | — | — | — | — | — | Carga |  |
-| Invitaciones de jugadores (habilitar desde la ficha) | — | — | — | — | — | — | — | Carga |  |
-| Importar BD.UAR | — | — | — | — | — | — | — | Carga |  |
-| Mails de jugadores: totales por dominio y división (Gmail / Google Workspace / otros, sin mostrar ningún mail) | — | — | — | — | — | — | — | Ve |  |
-| Ingresos: cuántas veces inició sesión cada usuario (total, este mes, último ingreso; activos 7/30 días). Cada uno solo suma 1 a su propio contador al ingresar | — | — | — | — | — | — | — | Ve |  |
-| Crear o borrar jugadores | — | — | — | — | — | — | — | Carga |  |
-| Editar la ficha completa del jugador (datos básicos, división, contacto, obra social, contacto de emergencia, fichaje UAR; no el DNI) | — | — | — | — | — | — | — | Carga |  |
-| Demo: cargar o borrar los 2 jugadores demo de Plantel | — | — | — | — | — | — | — | Carga |  |
+| Divisiones: equipos (los horarios, los días libres y el inicio/fin de temporada se cargan solo en el Calendario; link desde Divisiones) | — | — | — | — | — | — | Carga (no crea divisiones) | Carga || ✅ |
+| Divisiones: qué ve el jugador (Gimnasio, Nutrición, Tests físicos; apagar solo lo oculta en su menú, Inicio y barra, sin tocar las reglas). Sin configurar: prendidos, salvo Infantiles (M14 a M6). El presente sigue el ajuste de QR (solo admin) | Ve lo prendido en su división | — | — | — | — | — | Carga | Carga || ✅ |
+| Divisiones: presente por QR sí / no | — | — | — | — | — | — | — | Carga || ✅ |
+| Usuarios: autorizar staff, manager, AT, médico, PF y Capitanía | — | — | — | — | — | — | — | Carga || ✅ |
+| Invitaciones de jugadores (habilitar desde la ficha) | — | — | — | — | — | — | — | Carga || ✅ |
+| Importar BD.UAR | — | — | — | — | — | — | — | Carga || ✅ |
+| Mails de jugadores: totales por dominio y división (Gmail / Google Workspace / otros, sin mostrar ningún mail) | — | — | — | — | — | — | — | Ve || ✅ |
+| Ingresos: cuántas veces inició sesión cada usuario (total, este mes, último ingreso; activos 7/30 días). Cada uno solo suma 1 a su propio contador al ingresar | — | — | — | — | — | — | — | Ve || ✅ |
+| Crear o borrar jugadores | — | — | — | — | — | — | — | Carga || ✅ |
+| Editar la ficha completa del jugador (datos básicos, división, contacto, obra social, contacto de emergencia, fichaje UAR; no el DNI) | — | — | — | — | — | — | — | Carga || ✅ |
 
 ## Notas para revisar
 
