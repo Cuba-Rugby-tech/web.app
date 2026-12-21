@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useAuth } from "@/components/auth/AuthProvider";
+import { BotonLinkResultados } from "@/components/resultados/BotonLinkResultados";
+import { actualizarResultadosSiHay } from "@/components/resultados/datos";
 import { KpisConfirmacion } from "@/components/confirmaciones/KpisConfirmacion";
 import { PanelConvocatoria } from "@/components/confirmaciones/PanelConvocatoria";
 import { useEquipos } from "@/components/equipos/useEquipos";
@@ -388,6 +390,14 @@ export default function PartidosPage() {
                         Cómo llegar 📍
                       </a>
                     )}
+                    <BotonLinkResultados
+                      divisionId={div}
+                      fecha={abierto.fecha}
+                      division={nombreDivision(div)}
+                      partidosDelDia={datos.partidos.filter((p) => p.fecha === abierto.fecha)}
+                      nombreEquipo={nombreEquipo}
+                      uid={uid}
+                    />
                     <button
                       onClick={() => {
                         setSolapa("convocatorias");
@@ -418,6 +428,17 @@ export default function PartidosPage() {
                 await guardarPartido({ id: abierto === "nuevo" ? null : abierto.id, divisionId: div, equipoId, datos: d, planilla, uid, formacionDe });
                 setAbierto(null);
                 cargar();
+                // Resultados en vivo: si el día (o el día anterior del partido) tiene link para las familias, se actualiza
+                const fechas = new Set([d.fecha, ...(abierto === "nuevo" ? [] : [abierto.fecha])]);
+                leerPartidos([div])
+                  .then((ps) =>
+                    Promise.all(
+                      [...fechas].map((f) =>
+                        actualizarResultadosSiHay(div, f, nombreDivision(div), ps.filter((p) => p.fecha === f), nombreEquipo),
+                      ),
+                    ),
+                  )
+                  .catch(() => {}); // no frena el guardado; se actualiza con el botón "Link resultados"
               }}
               onBorrar={
                 abierto === "nuevo"
@@ -433,6 +454,11 @@ export default function PartidosPage() {
                       await borrarPartido(abierto.id);
                       setAbierto(null);
                       cargar();
+                      leerPartidos([div])
+                        .then((ps) =>
+                          actualizarResultadosSiHay(div, abierto.fecha, nombreDivision(div), ps.filter((p) => p.fecha === abierto.fecha), nombreEquipo),
+                        )
+                        .catch(() => {});
                     }
               }
             />

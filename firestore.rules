@@ -1086,6 +1086,34 @@ service cloud.firestore {
       }
     }
 
+    // ---------- Resultados en vivo para las familias (12/2026) ----------
+    // resultados/{token}: copia reducida de los partidos de una división en un día (marcador, reloj y anotaciones,
+    // SIN nombres de jugadores, documentos ni planilla). El staff genera el link y lo pasa A MANO (la app no envía
+    // nada). Sin login: quien tiene el link lee ese documento (no se puede listar). Para darlo de baja, se borra.
+    function resultadosValidos(d) {
+      return d.keys().hasOnly(['resultadosId', 'divisionId', 'temporada', 'fecha', 'division', 'partidos',
+             'creadoPor', 'creado', 'actualizado'])
+        && divisionValida(d.divisionId)
+        && d.temporada == temporadaActual()
+        && d.fecha is string && d.fecha.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.resultadosId == d.divisionId + '_' + d.fecha
+        && d.division is string && d.division.size() <= 40
+        && d.partidos is map && d.partidos.size() <= 12;
+    }
+
+    match /resultados/{token} {
+      allow get: if token.size() >= 24;
+      allow list: if veTodo() || esStaffDe(resource.data.divisionId) || esATDe(resource.data.divisionId);
+      allow create: if token.size() >= 24
+        && tomaLista(request.resource.data.divisionId)
+        && resultadosValidos(request.resource.data)
+        && request.resource.data.creadoPor == request.auth.uid;
+      allow update: if tomaLista(resource.data.divisionId)
+        && soloCambia(['division', 'partidos', 'actualizado'])
+        && resultadosValidos(request.resource.data);
+      allow delete: if tomaLista(resource.data.divisionId);
+    }
+
     match /partidos/{partidoId} {
       allow read: if veTodo() || esStaffDe(resource.data.divisionId) || esATDe(resource.data.divisionId);
       allow create: if tomaLista(request.resource.data.divisionId)
