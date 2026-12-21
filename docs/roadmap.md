@@ -152,7 +152,7 @@ Próximos (cada paso se apoya en el anterior):
 
 ## Presentismo (definiciones)
 
-- **Etapa 1 (actual):** el staff toma lista. Horarios de entrenamiento por división (día, hora y lugar: Núñez, 202 o VDM) en `/admin/divisiones/`, editables por admin y coordinación.
+- **Etapa 1 (actual):** el staff toma lista. Horarios de entrenamiento por división (día, hora y lugar: Núñez, 202 o VDM) en `/calendario/` (panel "Horarios y temporada"), editables por admin y coordinación.
 - **Estados:** Presente · Ausente · Ausente justificado. La justificada es solo informativa y **cuenta como falta**, salvo la **justificada por lesión** (`lesion: true`), que **no cuenta** (ni presente ni falta) en el % ni en jugadores en riesgo.
 - **% de asistencia = presentes ÷ sesiones.** Sin tipos de sesión.
 - En el **Plantel** se toma una sola lista para todos los equipos.
