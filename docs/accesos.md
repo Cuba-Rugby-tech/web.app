@@ -140,7 +140,6 @@ Ampliación 12/2026. El médico / kine, la nutricionista, el PF y el AT (anális
 | Ingresos: cuántas veces inició sesión cada usuario (total, este mes, último ingreso; activos 7/30 días). Cada uno solo suma 1 a su propio contador al ingresar | — | — | — | — | — | — | — | Ve || ✅ |
 | Crear o borrar jugadores | — | — | — | — | — | — | — | Carga || ✅ |
 | Editar la ficha completa del jugador (datos básicos, división, contacto, obra social, contacto de emergencia, fichaje UAR; no el DNI) | — | — | — | — | — | — | — | Carga || ✅ |
-| Demo: cargar o borrar los 2 jugadores demo de Plantel | — | — | — | — | — | — | — | Carga || ✅ |
 
 ## Notas para revisar
 
