@@ -2044,6 +2044,52 @@ describe("confirmación de partido (familias sin login)", () => {
   });
 });
 
+describe("resultados en vivo (familias sin login)", () => {
+  const TOKEN = "ReSuLtAdOsEnViVo12345678"; // 24
+  const anon = () => env.unauthenticatedContext().firestore();
+  const partido = { equipo: "Primera", hora: "15:30", rival: "CASI", rivalId: "casi", condicion: "local", torneo: null,
+    estado: "programado", reloj: null, favor: null, contra: null, anotaciones: [] };
+  const link = (extra = {}) => ({
+    resultadosId: "plantel_2026-12-20", divisionId: "plantel", temporada: "2026", fecha: "2026-12-20", division: "Plantel",
+    partidos: { p1: partido }, creadoPor: STAFF.uid, creado: serverTimestamp(), ...extra,
+  });
+  const sembrar = () => env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "resultados", TOKEN), link()));
+
+  test("el staff de la división crea el link; otros no; el token es largo", async () => {
+    await assertSucceeds(setDoc(doc(db(STAFF), "resultados", TOKEN), link()));
+    await assertFails(setDoc(doc(db(STAFF), "resultados", "corto"), link()));
+    await assertFails(setDoc(doc(db(STAFF), "resultados", TOKEN + "x"), link({ divisionId: "m19", resultadosId: "m19_2026-12-20" })));
+    await assertFails(setDoc(doc(db(STAFF), "resultados", TOKEN + "w"), link({ resultadosId: "plantel_2026-12-21" })));
+    await assertFails(setDoc(doc(db(STAFF), "resultados", TOKEN + "v"), link({ chicos: { a: "Nombre" } }))); // campos de más
+    await assertFails(setDoc(doc(db(AT), "resultados", TOKEN + "u"), link({ creadoPor: AT.uid })));
+    await assertFails(setDoc(doc(db(JUG), "resultados", TOKEN + "y"), link({ creadoPor: JUG.uid })));
+    await assertFails(setDoc(doc(anon(), "resultados", TOKEN + "z"), link({ creadoPor: "x" })));
+  });
+
+  test("sin login: lee el link por su token pero no puede listar ni escribir", async () => {
+    await sembrar();
+    await assertSucceeds(getDoc(doc(anon(), "resultados", TOKEN)));
+    await assertFails(getDocs(collection(anon(), "resultados")));
+    await assertFails(getDoc(doc(anon(), "resultados", "corto")));
+    await assertFails(updateDoc(doc(anon(), "resultados", TOKEN), { "partidos.p1.favor": 50 }));
+    await assertFails(deleteDoc(doc(anon(), "resultados", TOKEN)));
+    await assertSucceeds(getDocs(query(collection(db(STAFF), "resultados"), where("divisionId", "==", "plantel"))));
+    await assertSucceeds(getDocs(query(collection(db(AT), "resultados"), where("divisionId", "==", "plantel"))));
+    await assertFails(getDocs(query(collection(db(JUG), "resultados"), where("divisionId", "==", "plantel"))));
+  });
+
+  test("el staff publica el marcador de un partido; no cambia la división ni la fecha; lo borra", async () => {
+    await sembrar();
+    await assertSucceeds(updateDoc(doc(db(STAFF), "resultados", TOKEN), { "partidos.p1": { ...partido, favor: 7, contra: 0 }, actualizado: serverTimestamp() }));
+    await assertSucceeds(updateDoc(doc(db(COORD), "resultados", TOKEN), { "partidos.p2": partido }));
+    await assertFails(updateDoc(doc(db(STAFF), "resultados", TOKEN), { fecha: "2026-12-21", resultadosId: "plantel_2026-12-21" }));
+    await assertFails(updateDoc(doc(db(STAFF), "resultados", TOKEN), { divisionId: "m19" }));
+    await assertFails(updateDoc(doc(db(AT), "resultados", TOKEN), { "partidos.p1.favor": 5 }));
+    await assertFails(deleteDoc(doc(db(AT), "resultados", TOKEN)));
+    await assertSucceeds(deleteDoc(doc(db(STAFF), "resultados", TOKEN)));
+  });
+});
+
 describe("ranking de gimnasio", () => {
   const fila = (extra = {}) => ({
     divisionId: "plantel", temporada: T, nombre: "Jug Uno", puesto: null,

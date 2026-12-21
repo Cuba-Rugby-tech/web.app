@@ -20,6 +20,8 @@ Plantel y M22 se muestran juntas como "Plantel" en filtros y tableros; los permi
 
 **Familias (sin login, autorizado 12/2026):** cualquiera con el link de una convocatoria (división + día; `/confirmar/?t=…`, lo pasa el staff a mano) ve la citación, los partidos del día y la lista de chicos activos de toda la división (nombre y apellido completos) y responde Sí / No / En duda por un chico hasta 24 h antes. No ve el DNI ni ningún otro dato de la app. La pantalla muestra solo la respuesta del chico elegido (con el link, técnicamente se pueden leer las de los demás chicos de ese partido).
 
+**Resultados en vivo (sin login; pedido 12/2026, requiere el ok de los admins):** cualquiera con el link de resultados de una división y un día (`/resultados/?t=…`, lo pasa el staff a mano) ve los partidos de ese día: equipo, rival con escudo, hora, torneo, estado, reloj, marcador y anotaciones minuto a minuto (try, conversión, penal o drop, de CUBA o del rival). **No ve nombres de jugadores**, documentos, planilla, tarjetas, cambios ni lesiones, ni ningún otro dato de la app. El link se puede cambiar (el anterior deja de funcionar).
+
 ## 1. General
 
 | Funcionalidad | Jugador | Staff | Manager | AT | Médico | PF | Capitanía | Admin | OK |
