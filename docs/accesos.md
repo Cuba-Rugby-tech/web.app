@@ -26,7 +26,7 @@ Plantel y M22 se muestran juntas como "Plantel" en filtros y tableros; los permi
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Entrar con Google | Sí, con invitación habilitada | Sí, autorizado por un admin | Sí, autorizado (por división) | Sí, autorizado (por división) | Sí, autorizado | Sí, autorizado | Sí, autorizado | Sí (lista fija: Sebastián y Diego) |  |
 | Inicio: tablero de KPIs | Propio: próximas actividades (entrenamientos de su división, partidos de su equipo y sus citas, 14 días), gimnasio de la semana, último test, agua de hoy y lesiones; no muestra su asistencia (oculta 12/2026) | Su div.: asistencia, disponibilidad, lesiones, partidos, tests, gimnasio | Su div.: asistencia, disponibilidad, lesiones, partidos, tests, gimnasio | Su div.: asistencia, disponibilidad, lesiones, entrenamientos, partidos, tests, gimnasio | Todas: disponibilidad, lesiones, tests, gimnasio | Todas: agenda (citas de test de los próximos 14 días y rutinas de la semana), alertas (sin tests en la temporada, gimnasio 2 semanas sin cumplir, rutinas individuales que vencen esta semana), disponibilidad, tests, gimnasio (12/2026) | Todas: todo el tablero | Todas: todo el tablero |  |
-| Calendario (entrenamientos, días libres, receso) | — | Su div.: ve y marca días libres | Su div.: ve y marca días libres | Su div.: ve | — | — | Carga horarios, días libres e inicio/fin de temporada | Carga |  |
+| Calendario (entrenamientos, días libres, receso) | — | Su div.: ve y marca días libres | Su div.: ve y marca días libres | Su div.: ve | — | — | Carga horarios, días libres e inicio/fin de temporada | Carga | Único lugar donde se cargan los horarios y el inicio/fin de temporada (12/2026) |
 | Inicio del AT: agenda de 14 días (entrenamientos de sus divisiones con plan ✅ o sin plan, partidos y sus citas de video) | — | — | — | Su div. | — | — | — | — |  |
 | Organigrama R-360 (`/organigrama/`, público: cualquiera con el link lo ve sin login) | Ve | Ve | Ve | Ve | Ve | Ve | Ve | Ve; editan solo los admins iniciales (Sebastián y Diego) |  |
 
@@ -128,7 +128,7 @@ Ampliación 12/2026. El médico / kine, la nutricionista, el PF y el AT (anális
 
 | Funcionalidad | Jugador | Staff | Manager | AT | Médico | PF | Capitanía | Admin | OK |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Divisiones: equipos, horarios, días libres e inicio/fin de temporada | — | — | — | — | — | — | Carga (no crea divisiones) | Carga |  |
+| Divisiones: equipos (los horarios, los días libres y el inicio/fin de temporada se cargan solo en el Calendario; link desde Divisiones) | — | — | — | — | — | — | Carga (no crea divisiones) | Carga |  |
 | Divisiones: qué ve el jugador (Gimnasio, Nutrición, Tests físicos; apagar solo lo oculta en su menú, Inicio y barra, sin tocar las reglas). Sin configurar: prendidos, salvo Infantiles (M14 a M6). El presente sigue el ajuste de QR (solo admin) | Ve lo prendido en su división | — | — | — | — | — | Carga | Carga |  |
 | Divisiones: presente por QR sí / no | — | — | — | — | — | — | — | Carga |  |
 | Usuarios: autorizar staff, manager, AT, médico, PF y Capitanía | — | — | — | — | — | — | — | Carga |  |

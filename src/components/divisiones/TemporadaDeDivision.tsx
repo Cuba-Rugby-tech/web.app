@@ -8,11 +8,20 @@ import { TEMPORADA_ACTUAL } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 
 // Inicio y fin de temporada (actual y siguiente) de una división. Fuera del rango es receso: no hay entrenamientos
-// esperados (calendario, presentismo y KPIs). Los partidos no se limitan. Lo usan admin y coordinación.
+// esperados (calendario, presentismo y KPIs). Los partidos no se limitan. Lo usan admin y coordinación desde el
+// Calendario.
 const ANIOS = [String(TEMPORADA_ACTUAL), String(TEMPORADA_ACTUAL + 1)];
 const VACIO: RangoTemporada = { inicio: "", fin: "" };
 
-export function TemporadaDeDivision({ divisionId, temporadas }: { divisionId: string; temporadas: TemporadasDivision }) {
+export function TemporadaDeDivision({
+  divisionId,
+  temporadas,
+  onGuardado,
+}: {
+  divisionId: string;
+  temporadas: TemporadasDivision;
+  onGuardado?: () => void | Promise<void>; // para refrescar el calendario
+}) {
   const [valores, setValores] = useState<TemporadasDivision>(temporadas);
   const [estado, setEstado] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
   const [guardando, setGuardando] = useState(false);
@@ -36,6 +45,7 @@ export function TemporadaDeDivision({ divisionId, temporadas }: { divisionId: st
       await updateDoc(doc(getDb(), "divisiones", divisionId), { temporadas: limpio });
       setValores(limpio);
       setEstado({ tipo: "ok", texto: "✓ Temporada guardada" });
+      await onGuardado?.();
     } catch (e) {
       setEstado({ tipo: "error", texto: (e as Error).message });
     } finally {

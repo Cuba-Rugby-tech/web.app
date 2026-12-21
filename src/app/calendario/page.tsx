@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useAuth } from "@/components/auth/AuthProvider";
 import { marcarLibre, quitarLibre } from "@/components/calendario/datos";
+import { HorariosDeDivision } from "@/components/divisiones/HorariosDeDivision";
+import { TemporadaDeDivision } from "@/components/divisiones/TemporadaDeDivision";
 import { useDivisiones } from "@/components/divisiones/useDivisiones";
 import { useEquipos } from "@/components/equipos/useEquipos";
 import { Opcion } from "@/components/lesiones/FormLesion";
@@ -22,9 +24,13 @@ import { porDivision } from "@/lib/types";
 
 // Calendario por división: entrenamientos (de los horarios), partidos y días libres.
 // Marcan días libres el staff (sus divisiones), coordinación y admin (varias divisiones a la vez).
+// Coordinación y admin cargan acá los horarios y el inicio y fin de temporada (único lugar).
 // Regla de oro: no se envía nada a los jugadores.
 
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+// Constantes para no crear un objeto nuevo en cada render (el editor se reinicia si cambia)
+const SIN_HORARIOS: never[] = [];
+const SIN_TEMPORADAS = {};
 const DIAS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 
 const textoFecha = (f: string) => {
@@ -243,6 +249,15 @@ export default function CalendarioPage() {
                   ))}
                 </ul>
                 {carga && <p className="mt-2 text-xs text-tenue sm:hidden">Tocá un día para marcarlo como día libre.</p>}
+                {todas && doc && (
+                  <details key={div} className="mt-6 rounded-2xl border border-borde bg-superficie p-5">
+                    <summary className="etiqueta cursor-pointer text-suave">Horarios y temporada de {nombreDivision(div)}</summary>
+                    <p className="etiqueta mt-4 mb-3 text-tenue">Entrenamientos</p>
+                    <HorariosDeDivision divisionId={div} horarios={doc.horarios ?? SIN_HORARIOS} onGuardado={recargar} />
+                    <p className="etiqueta mt-6 mb-2 text-tenue">Inicio y fin de temporada</p>
+                    <TemporadaDeDivision divisionId={div} temporadas={doc.temporadas ?? SIN_TEMPORADAS} onGuardado={recargar} />
+                  </details>
+                )}
               </>
             )}
           </>
