@@ -285,9 +285,9 @@ test("plan en varias semanas: semana actual, rutina de la semana, texto y valida
 
 describe("catálogo y buscador de ejercicios", async () => {
   const { buscarEjercicios, catalogo, EJERCICIOS_BASE, idEjercicio } = await import("../src/lib/gimnasio.ts");
-  test("56 ejercicios base, sin ids repetidos; los nuevos usan idEjercicio(nombre)", () => {
-    assert.equal(EJERCICIOS_BASE.length, 56);
-    assert.equal(new Set(EJERCICIOS_BASE.map((e) => e.id)).size, 56);
+  test("57 ejercicios base, sin ids repetidos; los nuevos usan idEjercicio(nombre)", () => {
+    assert.equal(EJERCICIOS_BASE.length, 57);
+    assert.equal(new Set(EJERCICIOS_BASE.map((e) => e.id)).size, 57);
     for (const e of EJERCICIOS_BASE.slice(10)) assert.equal(e.id, idEjercicio(e.nombre));
   });
   test("un propio con el mismo id que uno base no se duplica", () => {
@@ -301,4 +301,80 @@ describe("catálogo y buscador de ejercicios", async () => {
     assert.equal(buscarEjercicios(c, "sent")[0].nombre.startsWith("Sentadilla"), true);
     assert.equal(buscarEjercicios(c, "").length, c.length);
   });
+});
+
+// ---------- Pasadas / acondicionamiento y pausa (12/2026) ----------
+import { maxReps, pausaDeSerie, textoSegundos, lineaDeSemana } from "../src/lib/gimnasio.ts";
+
+describe("pasadas", () => {
+  const base = { nombre: "Día 1", grupo: "todos", dias: [1] };
+  const pTiempo = { ejercicioId: "pasadas", series: 4, reps: 150, seg: true, int: 60, pausa: 60 };
+  const pMetros = { ejercicioId: "pasadas", series: 6, reps: 100, m: true, int: 75, pausaDoble: true };
+
+  test("el catálogo trae Pasadas", () => {
+    assert.ok(EJERCICIOS_BASE.some((e) => e.id === "pasadas"));
+  });
+
+  test("textoSegundos", () => {
+    assert.equal(textoSegundos(15), "15″");
+    assert.equal(textoSegundos(60), "1′");
+    assert.equal(textoSegundos(150), "2′30″");
+    assert.equal(textoSegundos(65), "1′05″");
+  });
+
+  test("textoLinea de pasadas y pausa", () => {
+    assert.equal(textoLinea(pTiempo), "4 × 2′30″ · al 60% · pausa 1′");
+    assert.equal(textoLinea(pMetros), "6 × 100 m · al 75% · pausa: el doble");
+    assert.equal(textoLinea({ ejercicioId: "x", series: 3, reps: 8, kg: 40, pausa: 90 }), "3 × 8 · 40 kg · pausa 1′30″");
+    assert.equal(textoLinea({ ejercicioId: "x", series: 2, reps: 15, seg: true }), "2 × 15″");
+  });
+
+  test("validarRutina acepta pasadas por tiempo y por metros", () => {
+    assert.equal(validarRutina({ ...base, ejercicios: [pTiempo, pMetros] }), null);
+    assert.equal(maxReps({ m: true }), 5000);
+    assert.match(validarRutina({ ...base, ejercicios: [{ ...pMetros, reps: 6000 }] }), /Metros/);
+    assert.match(validarRutina({ ...base, ejercicios: [{ ...pTiempo, int: 120 }] }), /Intensidad/);
+    assert.match(validarRutina({ ...base, ejercicios: [{ ...pTiempo, kg: 10 }] }), /uno solo/);
+    assert.match(validarRutina({ ...base, ejercicios: [{ ...pMetros, int: null, kg: 10 }] }), /sin kg/);
+    assert.match(validarRutina({ ...base, ejercicios: [{ ...pTiempo, pausa: 2 }] }), /Pausa/);
+    assert.match(validarRutina({ ...base, ejercicios: [{ ...pTiempo, pausaDoble: true }] }), /no los dos/);
+    assert.match(validarRutina({ ...base, ejercicios: [{ ejercicioId: "remo", series: 3, reps: 8, pausaDoble: true }] }), /doble/);
+    assert.match(validarRutina({ ...base, ejercicios: [{ ...pTiempo, m: true }] }), /segundos o en metros/);
+  });
+
+  test("progresión de series por semana (4/5/6) con la intensidad", () => {
+    const l = { ...pTiempo, prog: [4, 5, 6].map((series) => ({ series, reps: 150, carga: 60 })) };
+    assert.equal(validarPlan({ semanas: 3, inicio: "2026-12-28", ejercicios: [l] }), null);
+    assert.equal(lineaDeSemana(l, 3).series, 6);
+    assert.equal(lineaDeSemana(l, 3).int, 60);
+    assert.equal(textoProgresion(l), "4×2′30″ 60% → 5×2′30″ 60% → 6×2′30″ 60%");
+    const mal = { ...l, prog: l.prog.map((w) => ({ ...w, carga: 20 })) };
+    assert.match(validarPlan({ semanas: 3, inicio: "2026-12-28", ejercicios: [mal] }), /Intensidad/);
+  });
+
+  test("pausaDeSerie: fija, el doble de la pasada por tiempo o nada", () => {
+    assert.equal(pausaDeSerie(pTiempo, 150), 60);
+    assert.equal(pausaDeSerie({ ...pTiempo, pausa: null, pausaDoble: true }, 150), 300);
+    assert.equal(pausaDeSerie(pMetros, 100), null); // por metros no se sabe el tiempo: queda el descanso elegido
+    assert.equal(pausaDeSerie({ ejercicioId: "x", series: 3, reps: 8 }, 8), null);
+  });
+
+  test("planificado y aviso de pasadas: sin kg ni tonelaje ni máximos", () => {
+    assert.equal(planificado({ ejercicios: [pMetros] }, EJERCICIOS_BASE, () => 100)[0].kg, null);
+    const hecho = { ejercicioId: "pasadas", m: true, series: [{ reps: 100, kg: null }, { reps: 100, kg: null }] };
+    assert.equal(validarEjerciciosHechos([hecho]), null);
+    assert.match(validarEjerciciosHechos([{ ...hecho, series: [{ reps: 100, kg: 10 }] }]), /sin kg/);
+    assert.match(validarEjerciciosHechos([{ ...hecho, series: [{ reps: 9000, kg: null }] }]), /Metros/);
+    assert.equal(validarEjerciciosHechos([{ ejercicioId: "pasadas", seg: true, series: [{ reps: 150, kg: null }] }]), null);
+    assert.deepEqual(lineasDeAviso({ ejercicios: [hecho] }).map((l) => l.kg), [null, null]);
+    assert.deepEqual(maximosDelJugador([{ fecha: "2026-12-28", ejercicios: [hecho] }]), []);
+    // La planilla del PF acepta los metros (sin kg)
+    assert.equal(validarRegistro({ rpe: 6, ejercicios: [{ ejercicioId: "pasadas", series: 6, reps: 100, kg: null }] }), null);
+  });
+});
+
+test("con plan, el rango de reps queda si esa semana no cambian las reps", () => {
+  const l = { ejercicioId: "remo", series: 3, reps: 8, repsMax: 10, prog: [{ series: 3, reps: 8, carga: null }, { series: 4, reps: 8, carga: null }, { series: 3, reps: 6, carga: null }] };
+  assert.equal(textoLinea(lineaDeSemana(l, 2)), "4 × 8-10");
+  assert.equal(textoLinea(lineaDeSemana(l, 3)), "3 × 6");
 });

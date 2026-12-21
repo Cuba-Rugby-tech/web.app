@@ -16,6 +16,11 @@ import {
   textoLinea,
   idAviso,
   lineasDeAviso,
+  maxReps,
+  pausaDeSerie,
+  sinKg,
+  textoCantidad,
+  textoSegundos,
   validarEjerciciosHechos,
   type Ejercicio,
   type EjercicioHecho,
@@ -136,7 +141,9 @@ export function Entrenar({
   function tildar(i: number, k: number) {
     const hecha = !b.series[i][k].hecha;
     cambiar(i, k, { hecha });
-    if (hecha) setFinDescanso(Date.now() + descanso * 1000);
+    // La pausa de la línea (si el PF la puso) manda sobre la elegida arriba
+    const l = rutina.ejercicios[i];
+    if (hecha) setFinDescanso(Date.now() + (pausaDeSerie(l, Number(b.series[i][k].reps)) ?? descanso) * 1000);
   }
 
   function sumarSerie(i: number) {
@@ -157,9 +164,10 @@ export function Entrenar({
       .map((l, i) => ({
         ejercicioId: l.ejercicioId,
         ...(l.seg ? { seg: true } : {}),
+        ...(l.m ? { m: true } : {}),
         series: b.series[i]
           .filter((s) => s.hecha)
-          .map((s) => ({ reps: Number(s.reps), kg: l.seg ? null : numero(s.kg), rir: s.rir })),
+          .map((s) => ({ reps: Number(s.reps), kg: sinKg(l) ? null : numero(s.kg), rir: s.rir })),
       }))
       .filter((x) => x.series.length > 0);
     return xs.length ? xs : null;
@@ -324,19 +332,19 @@ export function Entrenar({
                   </div>
                   <ul className="mt-2 space-y-1.5">
                     {b.series[i].map((s, k) => {
-                      const pct = l.seg ? null : pctDe1RM(numero(s.kg), base);
+                      const pct = sinKg(l) ? null : pctDe1RM(numero(s.kg), base);
                       return (
                         <li key={k} className={`flex items-center gap-2 rounded-xl px-2 py-1.5 ${s.hecha ? "bg-acento/10" : ""}`}>
                           <span className="w-6 text-xs text-tenue">S{k + 1}</span>
                           <button
                             onClick={() => setTeclado({ i, k, campo: "reps" })}
-                            aria-label={`Serie ${k + 1}: ${l.seg ? "segundos" : "repeticiones"}`}
+                            aria-label={`Serie ${k + 1}: ${l.m ? "metros" : l.seg ? "segundos" : "repeticiones"}`}
                             className="min-w-12 rounded-lg border border-borde bg-panel px-2 py-1.5 text-texto"
                           >
-                            {s.reps || "—"}
-                            <span className="ml-0.5 text-xs text-tenue">{l.seg ? "″" : ""}</span>
+                            {l.seg && s.reps ? textoSegundos(Number(s.reps)) : s.reps || "—"}
+                            {l.m && <span className="ml-0.5 text-xs text-tenue">m</span>}
                           </button>
-                          {!l.seg && (
+                          {!sinKg(l) && (
                             <>
                               <span className="text-tenue">×</span>
                               <button
@@ -349,19 +357,23 @@ export function Entrenar({
                             </>
                           )}
                           {pct != null && <span className="text-xs text-acento">{pct}%</span>}
-                          <select
-                            value={s.rir ?? ""}
-                            onChange={(e) => cambiar(i, k, { rir: e.target.value === "" ? null : Number(e.target.value) })}
-                            aria-label={`Serie ${k + 1}: repeticiones en reserva`}
-                            className="ml-auto rounded-lg border border-borde bg-panel px-1 py-1.5 text-xs text-suave [color-scheme:dark]"
-                          >
-                            <option value="">RIR</option>
-                            {RIRS.map((r) => (
-                              <option key={r} value={r}>
-                                RIR {r}
-                              </option>
-                            ))}
-                          </select>
+                          {l.m || l.int != null ? (
+                            <span className="ml-auto" />
+                          ) : (
+                            <select
+                              value={s.rir ?? ""}
+                              onChange={(e) => cambiar(i, k, { rir: e.target.value === "" ? null : Number(e.target.value) })}
+                              aria-label={`Serie ${k + 1}: repeticiones en reserva`}
+                              className="ml-auto rounded-lg border border-borde bg-panel px-1 py-1.5 text-xs text-suave [color-scheme:dark]"
+                            >
+                              <option value="">RIR</option>
+                              {RIRS.map((r) => (
+                                <option key={r} value={r}>
+                                  RIR {r}
+                                </option>
+                              ))}
+                            </select>
+                          )}
                           <button
                             onClick={() => tildar(i, k)}
                             aria-label={`Serie ${k + 1} hecha`}
@@ -416,16 +428,17 @@ export function Entrenar({
       {teclado && sTeclado && lTeclado && (
         <Teclado
           titulo={`${ejercicios.find((e) => e.id === lTeclado.ejercicioId)?.nombre ?? "Ejercicio"} · S${teclado.k + 1} · ${
-            teclado.campo === "kg" ? "kg" : lTeclado.seg ? "segundos" : "repeticiones"
+            teclado.campo === "kg" ? "kg" : lTeclado.m ? "metros" : lTeclado.seg ? "segundos" : "repeticiones"
           }`}
           valor={teclado.campo === "kg" ? sTeclado.kg : sTeclado.reps}
           decimal={teclado.campo === "kg"}
+          max={teclado.campo === "kg" ? 500 : maxReps(lTeclado)}
           plan={
             teclado.campo === "kg"
               ? plan[teclado.i]?.kg != null
                 ? `${String(plan[teclado.i].kg).replace(".", ",")} kg`
                 : null
-              : `${lTeclado.reps}${lTeclado.repsMax ? `-${lTeclado.repsMax}` : ""}${lTeclado.seg ? "″" : ""}`
+              : textoCantidad(lTeclado)
           }
           hayMas={teclado.k < b.series[teclado.i].length - 1}
           onCerrar={() => setTeclado(null)}
@@ -450,6 +463,7 @@ function Teclado({
   titulo,
   valor,
   decimal,
+  max,
   plan,
   hayMas,
   onCerrar,
@@ -458,6 +472,7 @@ function Teclado({
   titulo: string;
   valor: string;
   decimal: boolean;
+  max: number;
   plan: string | null;
   hayMas: boolean;
   onCerrar: () => void;
@@ -474,7 +489,7 @@ function Teclado({
     if (t === ",") return decimal && !base.includes(".") && setV((base || "0") + ".");
     const s = base + t;
     const n = Number(s);
-    if (s.replace(".", "").length > 5 || n > (decimal ? 500 : 300)) return;
+    if (s.replace(".", "").length > 5 || n > max) return;
     if (decimal && s.includes(".") && s.split(".")[1].length > 2) return;
     setV(s.replace(/^0+(?=\d)/, ""));
   }

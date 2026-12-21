@@ -135,6 +135,11 @@ const limpiar = (d: DatosRutina) => ({
     repsMax: l.repsMax ?? null,
     seg: !!l.seg,
     lado: !!l.lado,
+    // Pasadas / acondicionamiento y pausa (12/2026)
+    m: !!l.m,
+    int: l.int ?? null,
+    pausa: l.pausa ?? null,
+    pausaDoble: !!l.pausaDoble,
     prog: l.prog?.length ? l.prog.map((w) => ({ series: w.series, reps: w.reps, carga: w.carga ?? null })) : null,
   })),
 });
