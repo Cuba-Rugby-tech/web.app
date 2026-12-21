@@ -37,6 +37,7 @@ export interface Jugador {
   puestoNombre: string;
   divisionActual: string; // división del club (plantel, m22, m19…m15, m14…m6)
   categoriaUAR?: string; // categoría en BD.UAR, solo referencia
+  categoriaAnio?: number; // año de esa categoría (la sube el pase de año, src/lib/pase.ts)
   esReferee: boolean;
   activo: boolean;
   uid?: string;

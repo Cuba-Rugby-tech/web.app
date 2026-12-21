@@ -7,6 +7,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { BarraApp } from "@/components/navegacion/BarraApp";
 import { leerJugador } from "@/components/nutricion/datos";
 import { FichaNutricional } from "@/components/nutricion/FichaNutricional";
+import { PestanasJugador } from "@/components/nutricion/PestanasJugador";
 import { ResumenNutricion } from "@/components/nutricion/ResumenNutricion";
 import { SelectorJugador } from "@/components/nutricion/SelectorJugador";
 import { Opcion } from "@/components/lesiones/FormLesion";
@@ -44,20 +45,15 @@ export default function NutricionPage() {
     <div className="flex min-h-screen flex-col">
       <BarraApp />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="titulo text-4xl text-texto">Nutrición</h1>
-            <p className="etiqueta mt-1 text-acento">
-              {jugador && !esJugador ? `${jugador.apellido}, ${jugador.nombre} · ` : ""}
-              {vista === "ficha" ? "Ficha clínica" : "Resumen"}
-            </p>
-          </div>
-          {esJugador && (
-            <Link href="/nutricion/registro/" className="etiqueta corte-angulo bg-acento px-5 py-2.5 text-fondo hover:bg-acento/90">
-              Cargar agua y peso
-            </Link>
-          )}
-        </div>
+        <h1 className="titulo text-4xl text-texto">{esJugador ? "Mi nutrición" : "Nutrición"}</h1>
+        {esJugador ? (
+          <PestanasJugador activa="resumen" />
+        ) : (
+          <p className="etiqueta mt-1 text-acento">
+            {jugador ? `${jugador.apellido}, ${jugador.nombre} · ` : ""}
+            {vista === "ficha" ? "Ficha clínica" : "Resumen"}
+          </p>
+        )}
 
         {cargando ? (
           <p className="mt-6 text-tenue">Cargando…</p>

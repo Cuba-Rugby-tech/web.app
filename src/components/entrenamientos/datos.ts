@@ -24,7 +24,7 @@ import {
   type SesionDivision,
   type ResumenPlan,
 } from "@/lib/entrenamientos";
-import { TEMPORADA_ACTUAL } from "@/lib/estructura";
+import { temporadaDe } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 
 const col = () => collection(getDb(), "entrenamientoEjercicios");
@@ -104,7 +104,7 @@ export async function guardarPlan(divisionId: string, fecha: string, hora: strin
       fecha,
       hora,
       mes,
-      temporada: String(TEMPORADA_ACTUAL),
+      temporada: String(temporadaDe(fecha)),
       bloques: limpios,
       actualizado: serverTimestamp(),
       actualizadoPor: uid,

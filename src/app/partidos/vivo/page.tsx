@@ -25,7 +25,6 @@ import {
   repetirFormacion,
   vaciarFormacion,
 } from "@/components/partidos/datos";
-import { PanelConvocatoria } from "@/components/confirmaciones/PanelConvocatoria";
 import { EnVivo } from "@/components/partidos/EnVivo";
 import { BotonLinkResultados } from "@/components/resultados/BotonLinkResultados";
 import { TituloConEscudos } from "@/components/partidos/EscudoRival";
@@ -87,7 +86,7 @@ export default function DiaDePartidoPage() {
   );
   const [error, setError] = useState<string | null>(null);
   const [eligiendo, setEligiendo] = useState<number | null>(null);
-  const [pestana, setPestana] = useState<"formacion" | "vivo" | "familias">("formacion");
+  const [pestana, setPestana] = useState<"formacion" | "vivo">("formacion");
   const [partidosDiv, setPartidosDiv] = useState<Partido[] | null>(null);
   const precargaIntentada = useRef(false);
   const [avisoFormacion, setAvisoFormacion] = useState<string | null>(null);
@@ -309,30 +308,25 @@ export default function DiaDePartidoPage() {
             </p>
 
             <div className="mt-4 flex gap-2 text-sm">
-              {(["formacion", "vivo", "familias"] as const).map((t) => (
+              {(["formacion", "vivo"] as const).map((t) => (
                 <button
                   key={t}
                   onClick={() => setPestana(t)}
                   className={`rounded-full px-3 py-1.5 ${pestana === t ? "bg-acento text-fondo" : "border border-borde text-suave hover:bg-superficie-alta"}`}
                 >
-                  {t === "formacion" ? "Formación" : t === "vivo" ? "En vivo" : "Convocatoria"}
+                  {t === "formacion" ? "Formación" : "En vivo"}
                 </button>
               ))}
+              {/* La convocatoria se gestiona en un solo lugar: Partidos → Convocatorias */}
+              <Link
+                href={`/partidos/?division=${partido.divisionId}&vista=convocatorias&fecha=${partido.fecha}`}
+                className="rounded-full border border-borde px-3 py-1.5 text-suave hover:bg-superficie-alta"
+              >
+                Convocatoria →
+              </Link>
             </div>
 
-            {pestana === "familias" ? (
-              <PanelConvocatoria
-                divisionId={partido.divisionId}
-                division={nombreDivision(partido.divisionId)}
-                fecha={partido.fecha}
-                partidosDelDia={(partidosDiv ?? [partido]).filter(
-                  (p) => p.fecha === partido.fecha && p.estado !== "suspendido",
-                )}
-                jugadores={jugadores}
-                nombreEquipo={nombreEquipo}
-                uid={uid}
-              />
-            ) : pestana === "vivo" ? (
+            {pestana === "vivo" ? (
               <>
                 <BotonLinkResultados
                   divisionId={partido.divisionId}

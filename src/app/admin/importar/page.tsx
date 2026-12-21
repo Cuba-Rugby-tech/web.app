@@ -7,6 +7,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { BarraApp } from "@/components/navegacion/BarraApp";
 import { useConfirmar } from "@/components/ui/Confirmacion";
 import { buscarExistentes } from "@/components/importacion/compararConFirestore";
+import { pasarJugadores } from "@/components/plantel/pase";
 import { guardarImportacion, type ResumenGuardado } from "@/components/importacion/guardarEnFirestore";
 import {
   comparar,
@@ -57,6 +58,9 @@ export default function ImportarPage() {
     try {
       setProcesando("Leyendo archivo…");
       const filas = normalizarFilas(await leerArchivo(archivo));
+      // Si todavía no se hizo el pase de año, va antes: así no sube la categoría que trae BD.UAR
+      setProcesando("Revisando el pase de año…");
+      await pasarJugadores(TEMPORADA_ACTUAL);
       setProcesando("Comparando con la base…");
       const existentes = await buscarExistentes(filas);
       setResultados(

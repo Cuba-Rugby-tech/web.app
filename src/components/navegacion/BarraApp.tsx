@@ -56,7 +56,6 @@ const SECCIONES: Seccion[] = [
       { href: "/", texto: "Inicio", icono: "inicio", visible: esJugador },
       { href: "/presentismo/qr/", texto: "Dar el presente", icono: "presentismo", visible: esJugador, modulo: "presente" },
       { href: "/gimnasio/mio/", texto: "Mi gimnasio", icono: "gimnasio", visible: esJugador, modulo: "gimnasio" },
-      { href: "/nutricion/registro/", texto: "Agua y peso", icono: "agua", visible: esJugador, modulo: "nutricion" },
       { href: "/tests/mios/", texto: "Mis tests", icono: "tests", visible: esJugador, modulo: "tests" },
       { href: "/nutricion/", texto: "Mi nutrición", icono: "nutricion", visible: esJugador, modulo: "nutricion" },
       { href: "/lesiones/mias/", texto: "Mis lesiones", icono: "lesiones", visible: esJugador },
@@ -100,7 +99,6 @@ const SECCIONES: Seccion[] = [
     titulo: "Estadística",
     items: [
       { href: "/partidos/", texto: "Partidos", icono: "partidos", visible: staffOAT },
-      { href: "/partidos/vivo/", texto: "Día de partido", icono: "cronometro", visible: esStaffOMas },
       { texto: "GPS", icono: "gps", visible: esStaffOMas },
     ],
   },
@@ -179,7 +177,8 @@ function Contenido({ perfil, vis, ruta, expandida, onNavegar }: { perfil: Perfil
               <p className={`etiqueta mb-1 whitespace-nowrap px-2 text-tenue transition-opacity ${txt}`}>{s.titulo}</p>
               <ul className="space-y-0.5">
                 {items.map((i) => {
-                  const activo = i.href && ruta === i.href;
+                  // "Registrar hoy" es una pestaña de Mi nutrición: marca la misma entrada
+                  const activo = i.href && (ruta === i.href || (i.href === "/nutricion/" && ruta === "/nutricion/registro/"));
                   const base = "flex items-center gap-3 rounded-xl px-2.5 py-2 text-sm whitespace-nowrap";
                   return (
                     <li key={i.texto}>

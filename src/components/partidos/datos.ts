@@ -2,7 +2,7 @@
 
 import { addDoc, collection, deleteDoc, deleteField, doc, FieldPath, getDocs, onSnapshot, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch } from "firebase/firestore";
 
-import { DIVISIONES, TEMPORADA_ACTUAL } from "@/lib/estructura";
+import { DIVISIONES, TEMPORADA_ACTUAL, temporadaDe } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { bonus, marcador, planillaFinal, type Evento, type Reloj } from "@/lib/partidoVivo";
 import type { DatosPartido, Partido, Planilla } from "@/lib/partidos";
@@ -95,7 +95,7 @@ export async function guardarPartido(p: {
     lote.set(ref, {
       ...campos,
       divisionId: p.divisionId,
-      temporada: String(TEMPORADA_ACTUAL),
+      temporada: String(temporadaDe(p.datos.fecha)),
       creadoPor: p.uid,
       creado: serverTimestamp(),
     });
