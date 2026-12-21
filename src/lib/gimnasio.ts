@@ -120,6 +120,8 @@ export const EJERCICIOS_BASE: Ejercicio[] = [
   { id: "cuello-isometricos", nombre: "Cuello (isométricos)", grupo: "otro" },
   { id: "rotadores-de-hombro-con-banda", nombre: "Rotadores de hombro con banda", grupo: "otro" },
   { id: "bicicleta-remo-ergometro", nombre: "Bicicleta / remo ergómetro", grupo: "otro" },
+  // Acondicionamiento (12/2026): pasadas por tiempo o por metros, al % de intensidad, con pausa
+  { id: "pasadas", nombre: "Pasadas", grupo: "otro" },
 ].map((e) => ({
   ...e,
   grupo: e.grupo as Grupo,
@@ -202,8 +204,14 @@ export interface LineaRutina {
   repsMax?: number | null; // rango: reps–repsMax
   seg?: boolean;
   lado?: boolean;
+  // Pasadas / acondicionamiento (12/2026): metros en vez de repeticiones, % de intensidad (no es del 1RM)
+  // y pausa entre series en segundos o "el doble del tiempo de la pasada". La pausa sirve para cualquier línea.
+  m?: boolean; // reps = metros
+  int?: number | null; // % de intensidad
+  pausa?: number | null; // segundos
+  pausaDoble?: boolean;
   // Planificación en varias semanas (12/2026, idea de Spectrum Coach): series, reps y carga de cada semana
-  // (la semana 1 es la misma que la línea). La carga va en la unidad de la línea (kg o %); sin carga, null.
+  // (la semana 1 es la misma que la línea). La carga va en la unidad de la línea (kg, % o % de intensidad); sin carga, null.
   prog?: SemanaLinea[] | null;
 }
 
@@ -215,7 +223,31 @@ export interface SemanaLinea {
 
 export const MAX_BLOQUE = 24;
 export const BLOQUES_SUGERIDOS = ["Entrada en calor", "Movilidad", "Potencia", "Fuerza", "Accesorios", "Core"];
-export const MAX_SEGUNDOS = 300;
+export const MAX_SEGUNDOS = 600;
+export const MAX_METROS = 5000;
+export const MAX_PAUSA = 600;
+
+// Tope de las repeticiones según la unidad de la línea (reps, segundos o metros)
+export const maxReps = (l: { seg?: boolean; m?: boolean }) => (l.m ? MAX_METROS : l.seg ? MAX_SEGUNDOS : 50);
+const nombreUnidad = (l: { seg?: boolean; m?: boolean }) => (l.m ? "Metros" : l.seg ? "Segundos" : "Repeticiones");
+// La línea no lleva kg (por tiempo o por metros)
+export const sinKg = (l: { seg?: boolean; m?: boolean }) => !!(l.seg || l.m);
+
+// 15 → 15″ · 150 → 2′30″ · 60 → 1′
+export function textoSegundos(s: number): string {
+  if (s < 60) return `${s}″`;
+  const r = s % 60;
+  return `${Math.floor(s / 60)}′${r ? `${String(r).padStart(2, "0")}″` : ""}`;
+}
+// "8" · "8-10" · "2′30″" · "100 m"
+export const textoCantidad = (l: Pick<LineaRutina, "reps" | "repsMax" | "seg" | "m">, reps = l.reps) =>
+  l.seg
+    ? l.repsMax
+      ? l.repsMax < 60
+        ? `${reps}-${l.repsMax}″`
+        : `${textoSegundos(reps)}-${textoSegundos(l.repsMax)}`
+      : textoSegundos(reps)
+    : `${reps}${l.repsMax ? `-${l.repsMax}` : ""}${l.m ? " m" : ""}`;
 
 // Bloques consecutivos con la etiqueta de cada línea: A, B1, B2, C… (las superseries comparten letra)
 export function estructura(
@@ -279,6 +311,7 @@ export function lineaDeSemana(l: LineaRutina, n: number): LineaRutina {
     repsMax: null,
     kg: l.kg != null ? w.carga : null,
     pct: l.pct != null ? w.carga : null,
+    int: l.int != null ? w.carga : null,
   };
 }
 
@@ -291,9 +324,9 @@ export function rutinaDeSemana<R extends Pick<Rutina, "semanas" | "inicio" | "ej
 // "4×8 70% → 4×6 75% → 3×5 80%"
 export function textoProgresion(l: LineaRutina): string | null {
   if (!l.prog?.length) return null;
-  const u = l.pct != null ? "%" : l.kg != null ? " kg" : "";
+  const u = l.pct != null || l.int != null ? "%" : l.kg != null ? " kg" : "";
   return l.prog
-    .map((w) => `${w.series}×${w.reps}${l.seg ? "″" : ""}${w.carga != null && u ? ` ${w.carga.toLocaleString("es-AR")}${u}` : ""}`)
+    .map((w) => `${w.series}×${textoCantidad({ ...l, repsMax: null }, w.reps)}${w.carga != null && u ? ` ${w.carga.toLocaleString("es-AR")}${u}` : ""}`)
     .join(" → ");
 }
 
@@ -309,9 +342,9 @@ export function validarPlan(r: Pick<Rutina, "semanas" | "inicio" | "ejercicios">
     if (l.prog.length !== r.semanas) return "Completá todas las semanas de cada ejercicio.";
     for (const w of l.prog) {
       if (!entero(w.series, 1, 10)) return "Series: de 1 a 10 (en cada semana).";
-      if (l.seg ? !entero(w.reps, 1, MAX_SEGUNDOS) : !entero(w.reps, 1, 50))
-        return l.seg ? `Segundos: de 1 a ${MAX_SEGUNDOS} (en cada semana).` : "Repeticiones: de 1 a 50 (en cada semana).";
+      if (!entero(w.reps, 1, maxReps(l))) return `${nombreUnidad(l)}: de 1 a ${maxReps(l)} (en cada semana).`;
       if (l.pct != null && !entero(w.carga, 30, 110)) return "Porcentaje del 1RM: de 30 a 110 (en cada semana).";
+      if (l.int != null && !entero(w.carga, 30, 100)) return "Intensidad: de 30 a 100 % (en cada semana).";
       if (l.kg != null && !(typeof w.carga === "number" && w.carga > 0 && w.carga <= 500))
         return "Carga: de 0,5 a 500 kg (en cada semana).";
     }
@@ -359,14 +392,19 @@ export function validarRutina(
   for (const l of r.ejercicios) {
     if (!l.ejercicioId) return "Elegí el ejercicio en cada fila.";
     if (!entero(l.series, 1, 10)) return "Series: de 1 a 10.";
-    if (l.seg ? !entero(l.reps, 1, MAX_SEGUNDOS) : !entero(l.reps, 1, 50))
-      return l.seg ? `Segundos: de 1 a ${MAX_SEGUNDOS}.` : "Repeticiones: de 1 a 50.";
-    if (l.repsMax != null && !entero(l.repsMax, l.reps + 1, l.seg ? MAX_SEGUNDOS : 50))
+    if (l.seg && l.m) return "Cada ejercicio va en segundos o en metros, no los dos.";
+    if (!entero(l.reps, 1, maxReps(l))) return `${nombreUnidad(l)}: de 1 a ${maxReps(l)}.`;
+    if (l.repsMax != null && !entero(l.repsMax, l.reps + 1, maxReps(l)))
       return "En el rango, el segundo número tiene que ser mayor (ej.: 8-10).";
+    if ([l.kg, l.pct, l.int].filter((x) => x != null).length > 1)
+      return "Cada ejercicio va en kg, en % del 1RM o en % de intensidad: uno solo (no los dos).";
+    if (l.int != null && !entero(l.int, 30, 100)) return "Intensidad: de 30 a 100 %.";
+    if (l.m && (l.kg != null || l.pct != null)) return "Por metros va sin kg (podés usar el % de intensidad).";
+    if (l.pausa != null && !entero(l.pausa, 5, MAX_PAUSA)) return `Pausa: de 5 a ${MAX_PAUSA} segundos.`;
+    if (l.pausa != null && l.pausaDoble) return "La pausa va en segundos o el doble de la pasada, no los dos.";
+    if (l.pausaDoble && !l.seg && !l.m) return "“El doble de la pasada” es para pasadas por tiempo o por metros.";
     if ((l.bloque ?? "").trim().length > MAX_BLOQUE)
       return `El nombre del bloque, hasta ${MAX_BLOQUE} caracteres.`;
-    if (l.kg != null && l.pct != null)
-      return "Cada ejercicio va en kg o en %, no los dos.";
     if (l.kg != null && !(typeof l.kg === "number" && l.kg > 0 && l.kg <= 500))
       return "Carga: de 0,5 a 500 kg.";
     if (l.pct != null && !entero(l.pct, 30, 110))
@@ -383,12 +421,22 @@ export const kgDesdePct = (pct: number, rm: number) =>
   Math.round((rm * pct) / 100 / 2.5) * 2.5;
 
 // "4 × 6 · 80%" / "3 × 10 · 40 kg" / "3 × 12" / "3 × 8-10" / "2 × 15″" / "2 × 4 por lado"
+// Pasadas: "5 × 2′30″ · al 60% · pausa 1′" / "6 × 100 m · al 75% · pausa: el doble"
 export function textoLinea(l: LineaRutina): string {
-  const base = `${l.series} × ${l.reps}${l.repsMax ? `-${l.repsMax}` : ""}${l.seg ? "″" : ""}${l.lado ? " por lado" : ""}`;
-  if (l.pct != null) return `${base} · ${l.pct}%`;
-  if (l.kg != null) return `${base} · ${l.kg.toLocaleString("es-AR")} kg`;
-  return base;
+  let t = `${l.series} × ${textoCantidad(l)}${l.lado ? " por lado" : ""}`;
+  if (l.pct != null) t += ` · ${l.pct}%`;
+  else if (l.kg != null) t += ` · ${l.kg.toLocaleString("es-AR")} kg`;
+  else if (l.int != null) t += ` · al ${l.int}%`;
+  const p = textoPausa(l);
+  return p ? `${t} · ${p}` : t;
 }
+
+export const textoPausa = (l: Pick<LineaRutina, "pausa" | "pausaDoble">) =>
+  l.pausaDoble ? "pausa: el doble" : l.pausa ? `pausa ${textoSegundos(l.pausa)}` : null;
+
+// Pausa después de una serie (segundos): la de la línea; "el doble" solo se sabe en las pasadas por tiempo
+export const pausaDeSerie = (l: Pick<LineaRutina, "pausa" | "pausaDoble" | "seg">, reps: number) =>
+  l.pausa ?? (l.pausaDoble && l.seg && reps > 0 ? Math.min(MAX_PAUSA, reps * 2) : null);
 
 // Rutinas para un jugador según su puesto (1–8 forwards, 9–15 backs; sin puesto: todas)
 export function rutinasPara(
@@ -450,8 +498,8 @@ export function planificado(
       ejercicioId: l.ejercicioId,
       series: l.series,
       reps: l.reps,
-      // Con segundos no hay tonelaje: queda sin kg
-      kg: l.seg ? null : (l.kg ?? (l.pct != null && base ? kgDesdePct(l.pct, base) : null)),
+      // Con segundos o metros no hay tonelaje: queda sin kg
+      kg: sinKg(l) ? null : (l.kg ?? (l.pct != null && base ? kgDesdePct(l.pct, base) : null)),
     };
   });
 }
@@ -470,7 +518,9 @@ export function validarRegistro(r: Registro): string | null {
     return "Revisá los ejercicios.";
   for (const l of r.ejercicios) {
     if (!entero(l.series, 0, 10)) return "Series: de 0 a 10.";
-    if (!entero(l.reps, 0, 50)) return "Repeticiones: de 0 a 50.";
+    // Sin kg puede ser tiempo o metros (pasadas)
+    if (!entero(l.reps, 0, l.kg === null ? MAX_METROS : 50))
+      return l.kg === null ? `Repeticiones: de 0 a ${MAX_METROS}.` : "Repeticiones: de 0 a 50.";
     if (l.kg !== null && !(typeof l.kg === "number" && l.kg > 0 && l.kg <= 500))
       return "Carga: de 0,5 a 500 kg (o vacío si es sin carga).";
   }
@@ -602,6 +652,7 @@ export interface SerieHecha {
 export interface EjercicioHecho {
   ejercicioId: string;
   seg?: boolean;
+  m?: boolean; // metros (pasadas)
   series: SerieHecha[];
 }
 
@@ -615,8 +666,8 @@ export function validarEjerciciosHechos(xs: EjercicioHecho[]): string | null {
     if (!x.ejercicioId || x.series.length === 0 || x.series.length > MAX_SERIES_HECHAS)
       return `Cada ejercicio, de 1 a ${MAX_SERIES_HECHAS} series.`;
     for (const s of x.series) {
-      if (x.seg ? !entero(s.reps, 1, MAX_SEGUNDOS) : !entero(s.reps, 1, 50))
-        return x.seg ? `Segundos: de 1 a ${MAX_SEGUNDOS}.` : "Repeticiones: de 1 a 50.";
+      if (!entero(s.reps, 1, maxReps(x))) return `${nombreUnidad(x)}: de 1 a ${maxReps(x)}.`;
+      if (sinKg(x) && s.kg !== null) return "Por tiempo o por metros va sin kg.";
       if (s.kg !== null && !(typeof s.kg === "number" && s.kg > 0 && s.kg <= 500))
         return "Carga: de 0,5 a 500 kg (o vacío si es sin carga).";
       if (s.rir != null && !entero(s.rir, 0, 5)) return "RIR: de 0 a 5.";
@@ -628,7 +679,7 @@ export function validarEjerciciosHechos(xs: EjercicioHecho[]): string | null {
 // Las series del aviso como líneas de sesión (una por serie) para el tonelaje y los máximos
 export const lineasDeAviso = (a: Pick<AvisoGimnasio, "ejercicios">): LineaHecha[] =>
   (a.ejercicios ?? []).flatMap((x) =>
-    x.series.map((s) => ({ ejercicioId: x.ejercicioId, series: 1, reps: s.reps, kg: x.seg ? null : s.kg })),
+    x.series.map((s) => ({ ejercicioId: x.ejercicioId, series: 1, reps: s.reps, kg: sinKg(x) ? null : s.kg })),
   );
 
 // % del 1RM de una serie (redondeado), si el ejercicio tiene test y el jugador tiene 1RM
@@ -650,7 +701,7 @@ export function maximosDelJugador(avisos: Pick<AvisoGimnasio, "fecha" | "ejercic
   const m = new Map<string, MaximoEjercicio>();
   for (const a of [...avisos].sort((x, y) => x.fecha.localeCompare(y.fecha))) {
     for (const x of a.ejercicios ?? []) {
-      if (x.seg) continue;
+      if (sinKg(x)) continue;
       const conKg = x.series.filter((s): s is SerieHecha & { kg: number } => s.kg !== null && s.reps >= 1);
       if (!conKg.length) continue;
       const mejor = conKg.reduce((b, s) => (s.kg > b.kg || (s.kg === b.kg && s.reps > b.reps) ? s : b));

@@ -28,7 +28,8 @@ import { fechaLocal } from "@/lib/presentismo";
 // (series × repeticiones con carga en kg, en % del 1RM o sin carga), agrupados en bloques y superseries.
 // Opcional (rutinas de división): plan de 2 a 8 semanas con series, reps y carga de cada semana.
 
-type Carga = "kg" | "pct" | "sin";
+type Carga = "kg" | "pct" | "int" | "sin";
+type Unidad = "reps" | "seg" | "m";
 interface Fila {
   ejercicioId: string;
   series: string;
@@ -37,8 +38,10 @@ interface Fila {
   valor: string;
   bloque: string;
   junto: boolean;
-  seg: boolean;
+  unidad: Unidad;
   lado: boolean;
+  pausa: string; // segundos
+  pausaDoble: boolean;
   prog: Semana[]; // semanas 2 a N del plan (la 1 son los campos de arriba)
 }
 interface Semana {
@@ -53,13 +56,17 @@ const aFila = (l: LineaRutina): Fila => ({
   reps: l.repsMax ? `${l.reps}-${l.repsMax}` : String(l.reps),
   bloque: l.bloque ?? "",
   junto: !!l.junto,
-  seg: !!l.seg,
+  unidad: l.m ? "m" : l.seg ? "seg" : "reps",
   lado: !!l.lado,
-  carga: l.pct != null ? "pct" : l.kg != null ? "kg" : "sin",
+  pausa: l.pausa ? String(l.pausa) : "",
+  pausaDoble: !!l.pausaDoble,
+  carga: l.pct != null ? "pct" : l.int != null ? "int" : l.kg != null ? "kg" : "sin",
   valor:
     l.pct != null
       ? String(l.pct)
-      : l.kg != null
+      : l.int != null
+        ? String(l.int)
+        : l.kg != null
         ? String(l.kg).replace(".", ",")
         : "",
   prog: (l.prog ?? []).slice(1).map((w) => ({
@@ -76,8 +83,10 @@ const filaNueva = (bloque = ""): Fila => ({
   valor: "",
   bloque,
   junto: false,
-  seg: false,
+  unidad: "reps",
   lado: false,
+  pausa: "",
+  pausaDoble: false,
   prog: [],
 });
 // Deja la fila con n semanas: las que faltan copian la última (o la semana 1)
@@ -106,10 +115,14 @@ function aLinea(f: Fila, i: number, semanas: number | null = null): LineaRutina 
     repsMax: hasta === undefined ? null : numero(hasta),
     kg: f.carga === "kg" ? v : null,
     pct: f.carga === "pct" ? v : null,
+    int: f.carga === "int" ? v : null,
     bloque: f.bloque.trim() || null,
     junto: i > 0 && f.junto,
-    seg: f.seg,
+    seg: f.unidad === "seg",
+    m: f.unidad === "m",
     lado: f.lado,
+    pausa: f.pausa.trim() && !f.pausaDoble ? numero(f.pausa) : null,
+    pausaDoble: f.pausaDoble && f.unidad !== "reps",
   };
 }
 
@@ -390,12 +403,21 @@ export function FormRutina({
               />
               <select
                 aria-label={`Unidad ${i + 1}`}
-                value={f.seg ? "seg" : "reps"}
-                onChange={(e) => cambiar(i, { seg: e.target.value === "seg" })}
+                value={f.unidad}
+                onChange={(e) => {
+                  const unidad = e.target.value as Unidad;
+                  // Por metros va sin kg: pasa a "sin carga" (o queda el % de intensidad)
+                  cambiar(i, {
+                    unidad,
+                    ...(unidad === "m" && (f.carga === "kg" || f.carga === "pct") ? { carga: "sin", valor: "" } : {}),
+                    ...(unidad === "reps" ? { pausaDoble: false } : {}),
+                  });
+                }}
                 className={campo}
               >
                 <option value="reps">reps</option>
                 <option value="seg">seg</option>
+                <option value="m">metros</option>
               </select>
               <label className="flex items-center gap-1 text-xs">
                 <input
@@ -414,11 +436,12 @@ export function FormRutina({
                 }
                 className={campo}
               >
-                <option value="kg">kg</option>
-                {(f.carga === "pct" ||
+                {f.unidad !== "m" && <option value="kg">kg</option>}
+                {f.unidad !== "m" && (f.carga === "pct" ||
                   ejercicios.find((e) => e.id === f.ejercicioId)?.test) && (
                   <option value="pct">% del 1RM</option>
                 )}
+                <option value="int">% intensidad</option>
                 <option value="sin">Sin carga</option>
               </select>
               {f.carga !== "sin" && (
@@ -427,9 +450,33 @@ export function FormRutina({
                   inputMode="decimal"
                   value={f.valor}
                   onChange={(e) => cambiar(i, { valor: e.target.value })}
-                  placeholder={f.carga === "pct" ? "80" : "40"}
+                  placeholder={f.carga === "pct" ? "80" : f.carga === "int" ? "60" : "40"}
                   className={`w-16 text-center ${campo}`}
                 />
+              )}
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-2 pl-7 text-xs text-suave">
+              Pausa
+              <input
+                aria-label={`Pausa ${i + 1}`}
+                inputMode="numeric"
+                value={f.pausaDoble ? "" : f.pausa}
+                disabled={f.pausaDoble}
+                onChange={(e) => cambiar(i, { pausa: e.target.value.replace(/\D/g, "") })}
+                placeholder="—"
+                className={`w-14 text-center ${campo} disabled:opacity-40`}
+              />
+              seg
+              {f.unidad !== "reps" && (
+                <label className="flex items-center gap-1">
+                  <input
+                    type="checkbox"
+                    checked={f.pausaDoble}
+                    onChange={(e) => cambiar(i, { pausaDoble: e.target.checked })}
+                    className="accent-acento"
+                  />
+                  el doble de la pasada
+                </label>
               )}
             </div>
             {semanas && !individual && (
@@ -452,7 +499,7 @@ export function FormRutina({
                       onChange={(e) => cambiarSemana(i, k, { reps: e.target.value.replace(/\D/g, "") })}
                       className={`w-12 text-center ${campo}`}
                     />
-                    {f.seg ? "seg" : ""}
+                    {f.unidad === "reps" ? "" : f.unidad === "m" ? "m" : "seg"}
                     {f.carga !== "sin" && (
                       <>
                         <input
@@ -462,7 +509,7 @@ export function FormRutina({
                           onChange={(e) => cambiarSemana(i, k, { valor: e.target.value })}
                           className={`w-14 text-center ${campo}`}
                         />
-                        {f.carga === "pct" ? "%" : "kg"}
+                        {f.carga === "kg" ? "kg" : "%"}
                       </>
                     )}
                   </div>
@@ -513,7 +560,8 @@ export function FormRutina({
         </div>
       )}
       <p className="mt-2 text-xs text-tenue">
-        Repeticiones: un número o un rango (8-10). Con “seg” es tiempo (15″). El % del 1RM se convierte en kg con el último test de Sentadilla o Press
+        Repeticiones: un número o un rango (8-10). Con “seg” es tiempo (150 = 2′30″) y con “metros”, distancia (pasadas: elegí el
+        ejercicio Pasadas, el % de intensidad y la pausa). La pausa es opcional. El % del 1RM se convierte en kg con el último test de Sentadilla o Press
         de banca de cada jugador.
       </p>
 
