@@ -19,7 +19,7 @@ import { BarraApp } from "@/components/navegacion/BarraApp";
 import { useConfirmar } from "@/components/ui/Confirmacion";
 import { nombreDivision, vistaDe, VISTAS } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
-import { CONTEXTOS, gestionaLesiones, ordenarLesiones, textoZona, ZONAS_CUERPO, type Contexto, type EstadoLesion, type Lesion } from "@/lib/lesiones";
+import { CONTEXTOS, gestionaLesiones, ordenarLesiones, textoZona, ZONAS_CUERPO, type Contexto, type EstadoLesion, type Lesion, veNotasMedicas } from "@/lib/lesiones";
 import { coincideJugador } from "@/lib/plantel";
 import { porDivision, type Jugador, type Perfil } from "@/lib/types";
 
@@ -84,7 +84,7 @@ export default function LesionesPage() {
   const sesion = useAuth();
   const perfil = sesion.estado === "conSesion" && sesion.perfil !== "cargando" ? sesion.perfil : null;
   const uid = sesion.estado === "conSesion" ? sesion.user.uid : "";
-  const sinNotas = perfil?.rol === "manager"; // el manager no ve las notas médicas
+  const sinNotas = !veNotasMedicas(perfil); // solo médico / kine y admin ven las notas médicas
   const edita = gestionaLesiones(perfil);
   const puede = edita || perfil?.rol === "at"; // el AT consulta las de su división, sin notas ni edición
   const confirmar = useConfirmar();
@@ -125,6 +125,8 @@ export default function LesionesPage() {
     const contexto = CONTEXTOS.find((c) => c.valor === p.get("contexto"))?.valor;
     if (l) abrir(l);
     else if (j) setPanel({ tipo: "nueva", jugador: j, zona, contexto });
+    // Corre una sola vez (deLaUrl); abrir solo depende de sinNotas, que no cambia
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jugadores, lesiones, edita]);
 
   // Filtro por vista (Plantel incluye M22)
@@ -147,7 +149,7 @@ export default function LesionesPage() {
 
   async function abrir(l: Lesion) {
     try {
-      setPanel({ tipo: "editar", lesion: l, notas: await leerNotas(l.id).catch(() => "") }); // el manager no tiene permiso: sin notas
+      setPanel({ tipo: "editar", lesion: l, notas: sinNotas ? "" : await leerNotas(l.id).catch(() => "") });
     } catch (e) {
       setError((e as Error).message);
     }

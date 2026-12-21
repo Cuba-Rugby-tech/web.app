@@ -9,6 +9,9 @@ export { ZONAS_CUERPO };
 export const gestionaLesiones = (p: { rol: string } | null | undefined) =>
   !!p && ["admin", "coordinacion", "medico", "staff", "manager"].includes(p.rol);
 
+// Notas médicas de las lesiones: solo médico / kine y admin (decisión 12/2026)
+export const veNotasMedicas = (p: { rol: string } | null | undefined) => !!p && ["admin", "medico"].includes(p.rol);
+
 // Ven la disponibilidad: quienes gestionan lesiones y el AT (desde las lesiones, sin notas) y el PF (desde el resumen)
 export const veDisponibilidad = (p: { rol: string } | null | undefined) =>
   gestionaLesiones(p) || p?.rol === "at" || p?.rol === "preparador";
