@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import { useAuth } from "@/components/auth/AuthProvider";
@@ -17,6 +16,7 @@ import {
   leerObjetivos,
   type DiaAgua,
 } from "@/components/nutricion/datos";
+import { PestanasJugador } from "@/components/nutricion/PestanasJugador";
 import { Chip, Tarjeta } from "@/components/nutricion/ResumenNutricion";
 import { useConfirmar } from "@/components/ui/Confirmacion";
 import { entrenamientosDelDia, type Horario } from "@/lib/horarios";
@@ -86,12 +86,8 @@ export default function RegistroNutricionPage() {
     <div className="flex min-h-screen flex-col">
       <BarraApp />
       <main className="mx-auto w-full max-w-xl flex-1 px-4 py-8">
-        <h1 className="titulo text-4xl text-texto">Agua y peso</h1>
-        <p className="etiqueta mt-1 text-acento">
-          <Link href="/nutricion/" className="hover:underline">
-            ← Mi resumen de nutrición
-          </Link>
-        </p>
+        <h1 className="titulo text-4xl text-texto">Mi nutrición</h1>
+        <PestanasJugador activa="registro" />
         {cargando ? (
           <p className="mt-6 text-tenue">Cargando…</p>
         ) : !jugadorId ? (
