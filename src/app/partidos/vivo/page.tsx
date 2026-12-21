@@ -26,6 +26,7 @@ import {
   vaciarFormacion,
 } from "@/components/partidos/datos";
 import { EnVivo } from "@/components/partidos/EnVivo";
+import { BotonLinkResultados } from "@/components/resultados/BotonLinkResultados";
 import { TituloConEscudos } from "@/components/partidos/EscudoRival";
 import { fechaPartido } from "@/components/partidos/ItemPartido";
 import {
@@ -326,15 +327,28 @@ export default function DiaDePartidoPage() {
             </div>
 
             {pestana === "vivo" ? (
-              <EnVivo
-                partido={partido}
-                nombre={nombre}
-                nombrePropio={
-                  nombreEquipo(partido.equipoId) ??
-                  nombreDivision(partido.divisionId)
-                }
-                uid={uid}
-              />
+              <>
+                <BotonLinkResultados
+                  divisionId={partido.divisionId}
+                  fecha={partido.fecha}
+                  division={nombreDivision(partido.divisionId)}
+                  partidosDelDia={(partidosDiv ?? [partido])
+                    .filter((p) => p.fecha === partido.fecha)
+                    .map((p) => (p.id === partido.id ? partido : p))}
+                  nombreEquipo={nombreEquipo}
+                  uid={uid}
+                />
+                <EnVivo
+                  partido={partido}
+                  nombre={nombre}
+                  nombrePropio={
+                    nombreEquipo(partido.equipoId) ??
+                    nombreDivision(partido.divisionId)
+                  }
+                  nombreEquipo={nombreEquipo}
+                  uid={uid}
+                />
+              </>
             ) : (
               <>
                 {precargadaDe && (

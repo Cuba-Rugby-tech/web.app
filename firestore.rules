@@ -430,11 +430,10 @@ service cloud.firestore {
       allow delete: if esAdmin();
     }
 
-    // Totales de cada jugador (id = {temporada}_{jugadorId}): los lee el propio jugador sin ver los de otros.
+    // Totales de cada jugador (id = {temporada}_{jugadorId}). El jugador no ve su asistencia (decisión 12/2026).
     // Los escribe quien toma lista, en la misma transacción que presentismoTotales.
     match /presentismoJugador/{totalesId} {
       allow read: if veTodo() || resource == null
-        || esElJugador(resource.data.jugadorId)
         || esStaffDe(resource.data.divisionId)
         || esATDe(resource.data.divisionId);
       allow create, update: if tomaLista(request.resource.data.divisionId)
@@ -452,9 +451,9 @@ service cloud.firestore {
       return veSalud() || esStaffDe(divisionId);
     }
 
-    // Notas médicas: como gestionaLesion, pero sin el manager
-    function veNotas(divisionId) {
-      return veSalud() || (rol() == 'staff' && esStaffDe(divisionId));
+    // Notas médicas: solo médico / kine y admin (decisión 12/2026: staff, manager y Capitanía no las ven)
+    function veNotas() {
+      return esAdmin() || esMedico();
     }
 
     function lesionValida(d) {
@@ -511,14 +510,15 @@ service cloud.firestore {
 
       // Notas médicas: nunca las ve el jugador
       match /privado/{docId} {
-        allow read: if resource == null || veNotas(resource.data.divisionId);
+        allow read: if resource == null || veNotas();
         allow create, update: if docId == 'notas'
-          && veNotas(request.resource.data.divisionId)
+          && veNotas()
           && request.resource.data.divisionId
                == getAfter(/databases/$(database)/documents/lesiones/$(lesionId)).data.divisionId
           && request.resource.data.keys().hasOnly(['divisionId', 'texto', 'actualizada', 'actualizadaPor'])
           && request.resource.data.texto is string && request.resource.data.texto.size() <= 2000;
-        allow delete: if veNotas(resource.data.divisionId);
+        // Quien gestiona la lesión puede borrar la nota (sin leerla) al borrar la lesión, para no dejarla huérfana
+        allow delete: if veNotas() || gestionaLesion(resource.data.divisionId);
       }
     }
 
@@ -1084,6 +1084,34 @@ service cloud.firestore {
               || (request.resource.data.por == 'staff' && tomaLista(linkDe(token).divisionId)));
         allow delete: if tomaLista(linkDe(token).divisionId);
       }
+    }
+
+    // ---------- Resultados en vivo para las familias (12/2026) ----------
+    // resultados/{token}: copia reducida de los partidos de una división en un día (marcador, reloj y anotaciones,
+    // SIN nombres de jugadores, documentos ni planilla). El staff genera el link y lo pasa A MANO (la app no envía
+    // nada). Sin login: quien tiene el link lee ese documento (no se puede listar). Para darlo de baja, se borra.
+    function resultadosValidos(d) {
+      return d.keys().hasOnly(['resultadosId', 'divisionId', 'temporada', 'fecha', 'division', 'partidos',
+             'creadoPor', 'creado', 'actualizado'])
+        && divisionValida(d.divisionId)
+        && d.temporada == temporadaActual()
+        && d.fecha is string && d.fecha.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.resultadosId == d.divisionId + '_' + d.fecha
+        && d.division is string && d.division.size() <= 40
+        && d.partidos is map && d.partidos.size() <= 12;
+    }
+
+    match /resultados/{token} {
+      allow get: if token.size() >= 24;
+      allow list: if veTodo() || esStaffDe(resource.data.divisionId) || esATDe(resource.data.divisionId);
+      allow create: if token.size() >= 24
+        && tomaLista(request.resource.data.divisionId)
+        && resultadosValidos(request.resource.data)
+        && request.resource.data.creadoPor == request.auth.uid;
+      allow update: if tomaLista(resource.data.divisionId)
+        && soloCambia(['division', 'partidos', 'actualizado'])
+        && resultadosValidos(request.resource.data);
+      allow delete: if tomaLista(resource.data.divisionId);
     }
 
     match /partidos/{partidoId} {
