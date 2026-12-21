@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useAuth } from "@/components/auth/AuthProvider";
-import { BotonLinkFamilias } from "@/components/confirmaciones/BotonLinkFamilias";
 import { KpisConfirmacion } from "@/components/confirmaciones/KpisConfirmacion";
 import { PanelConvocatoria } from "@/components/confirmaciones/PanelConvocatoria";
 import { useEquipos } from "@/components/equipos/useEquipos";
@@ -300,8 +299,16 @@ export default function PartidosPage() {
                 ) : (
                   <ul className="mt-2 rounded-2xl border border-borde bg-superficie px-4">
                     {proximos.map((p) => (
-                      <li key={p.id} className="border-t border-borde first:border-t-0">
-                        <ItemPartido p={p} equipo={!equipo && equipos.length ? (nombreEquipo(p.equipoId) ?? "Sin equipo") : undefined} onClick={carga ? () => setAbierto(p) : undefined} />
+                      <li key={p.id} className="flex items-center gap-3 border-t border-borde first:border-t-0">
+                        <span className="min-w-0 flex-1">
+                          <ItemPartido p={p} equipo={!equipo && equipos.length ? (nombreEquipo(p.equipoId) ?? "Sin equipo") : undefined} onClick={carga ? () => setAbierto(p) : undefined} />
+                        </span>
+                        {/* Partidos de hoy: acceso directo al Día de partido (ya no está en el menú) */}
+                        {carga && p.fecha === hoy && (
+                          <Link href={`/partidos/vivo/?id=${p.id}`} className="etiqueta corte-angulo shrink-0 bg-acento px-3 py-1.5 text-fondo hover:bg-acento/90">
+                            En vivo
+                          </Link>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -369,7 +376,7 @@ export default function PartidosPage() {
                 {abierto !== "nuevo" && Number(abierto.temporada) >= TEMPORADA_ACTUAL && (
                   <div className="flex flex-wrap items-start gap-x-3">
                     <Link href={`/partidos/vivo/?id=${abierto.id}`} className="etiqueta corte-angulo mt-3 inline-block bg-acento px-4 py-2 text-fondo hover:bg-acento/90">
-                      Día de partido →
+                      Formación y en vivo →
                     </Link>
                     {abierto.mapa && (
                       <a
@@ -380,16 +387,6 @@ export default function PartidosPage() {
                       >
                         Cómo llegar 📍
                       </a>
-                    )}
-                    {abierto.estado === "programado" && (
-                      <BotonLinkFamilias
-                        partido={abierto}
-                        partidosDelDia={delDia(abierto.fecha)}
-                        jugadores={datos.jugadores}
-                        nombreEquipo={nombreEquipo}
-                        division={nombreDivision(div)}
-                        uid={uid}
-                      />
                     )}
                     <button
                       onClick={() => {

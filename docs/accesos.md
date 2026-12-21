@@ -118,7 +118,7 @@ Ampliación 12/2026. El médico / kine, la nutricionista, el PF y el AT (anális
 | Partidos: fixture y resultados | — | Su div.: carga | Su div.: carga | Su div.: ve | — | — | Carga | Carga |  |
 | Agenda de partidos (`agendaPartidos`: fecha, hora, rival, condición, lugar y estado; sin planilla, formación ni resultado). Se escribe al guardar o borrar el partido; el admin copia los cargados antes con "Sincronizar agenda de jugadores" (Partidos) | Su div.: ve sus próximos partidos en el Inicio | Su div.: carga | Su div.: carga | Su div.: ve | — | — | Carga | Carga |  |
 | Partidos: planilla (formación precargada, tries, tarjetas) | — | Su div.: carga | Su div.: carga | — | — | — | Carga | Carga |  |
-| Día de partido: convocatoria y en vivo (reloj, eventos, minutos) | — | Su div.: carga | Su div.: carga | — | — | — | Carga | Carga |  |
+| Día de partido: formación y en vivo (reloj, eventos, minutos). Sin ítem en el menú: se entra desde el partido ("Formación y en vivo →") o con el botón "En vivo" de los partidos de hoy | — | Su div.: carga | Su div.: carga | — | — | — | Carga | Carga |  |
 | Convocatorias y confirmación de las familias (Partidos → Convocatorias: citación, generar el link, ver y corregir respuestas, cerrar el link) | — | Su div.: carga | Su div.: carga | Su div.: ve | — | — | Carga | Carga |  |
 | Quién vino y KPIs de confirmación (infantiles: columna "¿Vino?", cerrar asistencia, KPIs en Partidos → Convocatorias, por convocatoria) | — | Su div.: carga | Su div.: carga | Su div.: ve | — | — | Carga | Carga |  |
 | Partidos y minutos jugados en la ficha | — | Su div. | Su div. | Su div. | — | — | Ve | Ve |  |
