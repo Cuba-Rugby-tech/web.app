@@ -300,7 +300,7 @@ export function semanaDelPlan(
   };
 }
 
-// La línea con lo de la semana n (si tiene progresión; con progresión no hay rango de reps)
+// La línea con lo de la semana n (si tiene progresión; si cambian las reps, sin rango)
 export function lineaDeSemana(l: LineaRutina, n: number): LineaRutina {
   const w = l.prog?.[n - 1];
   if (!w) return l;
@@ -308,7 +308,8 @@ export function lineaDeSemana(l: LineaRutina, n: number): LineaRutina {
     ...l,
     series: w.series,
     reps: w.reps,
-    repsMax: null,
+    // El rango (8-10) queda si esa semana no cambian las reps
+    repsMax: w.reps === l.reps ? (l.repsMax ?? null) : null,
     kg: l.kg != null ? w.carga : null,
     pct: l.pct != null ? w.carga : null,
     int: l.int != null ? w.carga : null,

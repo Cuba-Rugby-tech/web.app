@@ -372,3 +372,9 @@ describe("pasadas", () => {
     assert.equal(validarRegistro({ rpe: 6, ejercicios: [{ ejercicioId: "pasadas", series: 6, reps: 100, kg: null }] }), null);
   });
 });
+
+test("con plan, el rango de reps queda si esa semana no cambian las reps", () => {
+  const l = { ejercicioId: "remo", series: 3, reps: 8, repsMax: 10, prog: [{ series: 3, reps: 8, carga: null }, { series: 4, reps: 8, carga: null }, { series: 3, reps: 6, carga: null }] };
+  assert.equal(textoLinea(lineaDeSemana(l, 2)), "4 × 8-10");
+  assert.equal(textoLinea(lineaDeSemana(l, 3)), "3 × 6");
+});
