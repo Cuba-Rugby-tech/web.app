@@ -133,7 +133,7 @@ Ampliación 12/2026. El médico / kine, la nutricionista, el PF y el AT (anális
 | Divisiones: equipos, horarios, días libres e inicio/fin de temporada | — | — | — | — | — | — | Carga (no crea divisiones) | Carga || ✅ |
 | Divisiones: qué ve el jugador (Gimnasio, Nutrición, Tests físicos; apagar solo lo oculta en su menú, Inicio y barra, sin tocar las reglas). Sin configurar: prendidos, salvo Infantiles (M14 a M6). El presente sigue el ajuste de QR (solo admin) | Ve lo prendido en su división | — | — | — | — | — | Carga | Carga || ✅ |
 | Divisiones: presente por QR sí / no | — | — | — | — | — | — | — | Carga || ✅ |
-| Usuarios: autorizar staff, manager, AT, médico, PF y Capitanía | — | — | — | — | — | — | — | Carga || ✅ |
+| Usuarios: autorizar staff, manager, AT, médico, PF y Capitanía (del directorio del club o, desde 12/2026, cualquier cuenta de Google escribiendo su email, ej. @gmail.com: el acceso queda atado a ese email exacto; no se le avisa nada) | — | — | — | — | — | — | — | Carga || ✅ |
 | Invitaciones de jugadores (habilitar desde la ficha) | — | — | — | — | — | — | — | Carga || ✅ |
 | Importar BD.UAR | — | — | — | — | — | — | — | Carga || ✅ |
 | Mails de jugadores: totales por dominio y división (Gmail / Google Workspace / otros, sin mostrar ningún mail) | — | — | — | — | — | — | — | Ve || ✅ |

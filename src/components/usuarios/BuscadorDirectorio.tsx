@@ -3,10 +3,17 @@
 import { useEffect, useState } from "react";
 
 import { buscarEnDirectorio, conectarDirectorio, directorioConectado } from "@/lib/google/directorio";
-import type { PersonaDirectorio } from "@/lib/usuarios";
+import { emailValido, normalizarEmail, type PersonaDirectorio } from "@/lib/usuarios";
 
-// Buscador de personas en el directorio de Google Workspace del club
-export function BuscadorDirectorio({ onSeleccionar }: { onSeleccionar: (p: PersonaDirectorio) => void }) {
+// Buscador de personas en el directorio de Google Workspace del club.
+// Si se escribe un email que no está en el directorio (ej.: @gmail.com), ofrece autorizarlo igual (onExterno).
+export function BuscadorDirectorio({
+  onSeleccionar,
+  onExterno,
+}: {
+  onSeleccionar: (p: PersonaDirectorio) => void;
+  onExterno?: (email: string) => void;
+}) {
   const [conectado, setConectado] = useState(directorioConectado());
   const [consulta, setConsulta] = useState("");
   const [resultados, setResultados] = useState<PersonaDirectorio[]>([]);
@@ -44,6 +51,10 @@ export function BuscadorDirectorio({ onSeleccionar }: { onSeleccionar: (p: Perso
     return () => clearTimeout(t);
   }, [consulta, conectado]);
 
+  const email = normalizarEmail(consulta);
+  const ofrecerExterno =
+    onExterno && !buscando && emailValido(email) && !resultados.some((p) => p.email === email);
+
   if (!conectado) {
     return (
       <div>
@@ -73,8 +84,19 @@ export function BuscadorDirectorio({ onSeleccionar }: { onSeleccionar: (p: Perso
       />
       {buscando && <p className="mt-2 text-sm text-tenue">Buscando…</p>}
       {error && <p className="mt-2 text-sm text-red-400">{error}</p>}
-      {!buscando && consulta.trim().length >= 2 && resultados.length === 0 && !error && (
+      {!buscando && consulta.trim().length >= 2 && resultados.length === 0 && !error && !ofrecerExterno && (
         <p className="mt-2 text-sm text-tenue">Sin resultados.</p>
+      )}
+      {ofrecerExterno && (
+        <div className="mt-2 rounded-xl border border-borde bg-superficie p-3">
+          <p className="text-sm text-tenue">No está en el directorio del club.</p>
+          <button
+            onClick={() => onExterno(email)}
+            className="mt-2 rounded-xl bg-acento px-4 py-2 text-sm font-semibold text-fondo hover:bg-acento/90"
+          >
+            Autorizar a {email}
+          </button>
+        </div>
       )}
       <ul className="mt-2 divide-y divide-borde rounded-xl border border-borde empty:hidden bg-superficie">
         {resultados.map((p) => (

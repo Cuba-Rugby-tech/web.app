@@ -55,6 +55,25 @@ export function mapearPersonas(respuesta: { people?: PersonaAPI[] }, dominio: st
   });
 }
 
+// Personas fuera del directorio del club (ej.: una cuenta @gmail.com): el acceso queda atado a ese email exacto
+export const normalizarEmail = (e: string) => e.trim().toLowerCase();
+export const emailValido = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizarEmail(e));
+
+export function personaExterna(
+  email: string,
+  nombre: string,
+  usuarios: Pick<UsuarioListado, "email">[],
+  autorizaciones: Pick<Autorizacion, "email">[],
+): PersonaDirectorio | { error: string } {
+  const e = normalizarEmail(email);
+  if (!emailValido(e)) return { error: "El email no es válido." };
+  const n = nombre.trim();
+  if (!n) return { error: "Escribí el nombre." };
+  if (usuarios.some((u) => normalizarEmail(u.email) === e)) return { error: "Ya tiene acceso. Cambiá su rol en la lista de abajo." };
+  if (autorizaciones.some((a) => normalizarEmail(a.email) === e)) return { error: "Ya está autorizado y todavía no entró." };
+  return { nombre: n, email: e };
+}
+
 // Arma la autorización validando las reglas de negocio (las Security Rules lo vuelven a validar)
 export function armarAutorizacion(
   persona: PersonaDirectorio,

@@ -213,6 +213,13 @@ describe("gestión de usuarios", () => {
     await assertSucceeds(setDoc(ref, { email: PERSONA.email, nombre: "P", rol: "staff", divisiones: ["m19"] }));
   });
 
+  test("admin autoriza una cuenta de Google fuera del club, que crea su perfil", async () => {
+    const EXT = { uid: "u-externo", email: "externo.ficticio@gmail.com" };
+    await assertSucceeds(setDoc(doc(db(ADMIN), "autorizaciones", EXT.email), { email: EXT.email, nombre: "Externo", rol: "staff", divisiones: ["m19"] }));
+    await assertFails(setDoc(doc(db(OTRO), "users", OTRO.uid), { email: OTRO.email, nombre: "O", rol: "staff", divisiones: ["m19"] }));
+    await assertSucceeds(setDoc(doc(db(EXT), "users", EXT.uid), { email: EXT.email, nombre: "Externo", rol: "staff", divisiones: ["m19"] }));
+  });
+
   test("autorizado lee su autorización; otros no", async () => {
     await setDoc(doc(db(ADMIN), "autorizaciones", PERSONA.email), { email: PERSONA.email, rol: "coordinacion" });
     await assertSucceeds(getDoc(doc(db(PERSONA), "autorizaciones", PERSONA.email)));
