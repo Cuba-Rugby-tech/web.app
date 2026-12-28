@@ -31,6 +31,6 @@ describe("ranking de tests", () => {
     assert.deepEqual(rankingTest(filas, bronco).map((x) => [x.jugadorId, x.pos]), [["b", 1], ["a", 2], ["c", 2], ["e", 4]]);
     assert.deepEqual(rankingTest(filas, bronco, { linea: "medios" }).map((x) => x.jugadorId), ["b", "a", "e"]);
     assert.deepEqual(rankingTest(filas, bronco, { puesto: 10 }).map((x) => [x.jugadorId, x.pos]), [["a", 1], ["e", 2]]);
-    assert.deepEqual(testsConMarcas(filas).map((t) => t.id), ["bronco", "yoyo"]);
+    assert.deepEqual(testsConMarcas(filas).map((t) => t.id), ["bronco"]); // yoyo está oculto
   });
 });

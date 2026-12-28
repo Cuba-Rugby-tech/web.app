@@ -13,11 +13,13 @@ import {
   guardarJornada,
   leerEstandares,
   leerJornadas,
+  leerPesos,
   leerRankingTests,
   leerTestsDivision,
   recalcularRankingTests,
   type EstandaresDivision,
   type Jornada,
+  type PesoFechado,
   type ResultadosJugador,
 } from "@/components/tests/datos";
 import { Planilla } from "@/components/tests/Planilla";
@@ -25,6 +27,7 @@ import { useConfirmar } from "@/components/ui/Confirmacion";
 import { DIVISIONES, nombreDivision } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { fechaLocal } from "@/lib/presentismo";
+import { colorSemaforo, esXPC, NOMBRE_COLOR, pesoCercano, tieneSemaforo, valorSemaforo, type Color } from "@/lib/semaforoTests";
 import {
   alDia,
   cargaTests,
@@ -41,6 +44,7 @@ import {
   MESES_AL_DIA,
   resumenTest,
   TESTS,
+  TESTS_VISIBLES,
   type GrupoPuesto,
   type TestId,
 } from "@/lib/tests";
@@ -56,6 +60,9 @@ interface Datos {
 }
 
 const fechaCorta = (f: string) => f.split("-").reverse().join("/");
+
+const PUNTO: Record<Color, string> = { verde: "bg-green-400", amarillo: "bg-amber-300", rojo: "bg-red-400" };
+const TEXTO: Record<Color, string> = { verde: "text-green-300", amarillo: "text-amber-300", rojo: "text-red-300" };
 
 function EditorEstandar({ valor, test, onGuardar }: { valor?: number; test: (typeof TESTS)[number]; onGuardar: (v: number | null) => Promise<void> }) {
   const [editando, setEditando] = useState(false);
@@ -113,6 +120,8 @@ export default function TestsPage() {
   const [datos, setDatos] = useState<Datos | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [planilla, setPlanilla] = useState<Jornada | "nueva" | null>(null);
+  // Peso corporal por jugador (para la fuerza en "X PC"); se lee una vez por división, solo si hace falta
+  const [pesos, setPesos] = useState<{ div: string; porJugador: Record<string, PesoFechado[]> } | null>(null);
   const test = TESTS.find((t) => t.id === testId)!;
   const div = division || misDivisiones[0]?.id || "";
 
@@ -150,6 +159,19 @@ export default function TestsPage() {
     if (puedeVer) cargar();
   }, [puedeVer, cargar]);
 
+  const semaforo = tieneSemaforo(div, testId);
+  const necesitaPesos = semaforo && esXPC(test) && !!datos && pesos?.div !== div;
+  useEffect(() => {
+    if (!necesitaPesos || !datos) return;
+    let vigente = true;
+    leerPesos(datos.jugadores.map((j) => j.id))
+      .then((porJugador) => vigente && setPesos({ div, porJugador }))
+      .catch(() => vigente && setPesos({ div, porJugador: {} }));
+    return () => {
+      vigente = false;
+    };
+  }, [necesitaPesos, datos, div]);
+
   const hoy = fechaLocal();
   // Filtro por puesto: afecta la tabla y las tarjetas (la planilla de carga tiene sus propias burbujas)
   const jugadores = useMemo(() => (datos?.jugadores ?? []).filter((j) => enGrupoPuesto(j, puesto)), [datos, puesto]);
@@ -174,6 +196,16 @@ export default function TestsPage() {
   const promedio = conTest.length ? conTest.reduce((s, f) => s + f.r!.ultimo.valor, 0) / conTest.length : null;
   const conEstandar = filas.some((f) => estandarJ(f.j) !== null);
   const debajo = conTest.filter((f) => cumpleEstandar(test, f.r!.ultimo.valor, estandarJ(f.j)) === false).length;
+  // Semáforo por perfil (parámetros del PF): el peso más cercano a la fecha del test para la fuerza
+  const pesoDe = (j: Jugador, fecha: string) => (pesos?.div === div ? pesoCercano(pesos.porJugador[j.id] ?? [], fecha) : null);
+  const colorDe = (j: Jugador, u: { fecha: string; valor: number }) => colorSemaforo(test, div, j.puestoNumero ?? null, u.valor, pesoDe(j, u.fecha));
+  const cuentaColores = { verde: 0, amarillo: 0, rojo: 0, sinDato: 0 };
+  if (semaforo)
+    for (const f of conTest) {
+      const c = colorDe(f.j, f.r!.ultimo);
+      if (c) cuentaColores[c]++;
+      else cuentaColores.sinDato++;
+    }
   const jornadas = (datos?.jornadas ?? []).filter((j) => j.testId === test.id).sort((a, b) => b.fecha.localeCompare(a.fecha));
 
   return (
@@ -217,7 +249,7 @@ export default function TestsPage() {
               </div>
             )}
             <div className="mt-3 flex flex-wrap gap-2">
-              {TESTS.map((t) => (
+              {TESTS_VISIBLES.map((t) => (
                 <Opcion key={t.id} activo={testId === t.id} onClick={() => setTestId(t.id)}>
                   {t.nombre}
                 </Opcion>
@@ -289,6 +321,29 @@ export default function TestsPage() {
                   </div>
                 </div>
 
+                {/* Semáforo por perfil (KPI: cuántos en cada nivel, de los tests al día) */}
+                {semaforo && (
+                  <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl border border-borde bg-superficie px-4 py-3 text-sm">
+                    <span className="etiqueta text-tenue">Semáforo</span>
+                    {(["verde", "amarillo", "rojo"] as const).map((c) => (
+                      <span key={c} className="flex items-center gap-1.5 text-texto">
+                        <span className={`inline-block h-2.5 w-2.5 rounded-full ${PUNTO[c]}`} />
+                        {NOMBRE_COLOR[c]}: <strong>{cuentaColores[c]}</strong>
+                        {conTest.length > 0 && <span className="text-suave">({Math.round((cuentaColores[c] / conTest.length) * 100)}%)</span>}
+                      </span>
+                    ))}
+                    {cuentaColores.sinDato > 0 && (
+                      <span className="text-suave" title={esXPC(test) ? "Sin puesto o sin peso cargado" : "Sin puesto cargado"}>
+                        Sin semáforo: {cuentaColores.sinDato}
+                      </span>
+                    )}
+                    {esXPC(test) && necesitaPesos && <span className="text-tenue">Leyendo pesos…</span>}
+                    <span className="w-full text-xs text-tenue">
+                      Tests al día, según los parámetros del PF por división y puesto{esXPC(test) ? " (veces el peso corporal, con el peso más cercano a la fecha del test)" : ""}.
+                    </span>
+                  </div>
+                )}
+
                 {/* Resultados por jugador */}
                 <section className="mt-6 overflow-x-auto rounded-2xl border border-borde bg-superficie p-4">
                   <table className="w-full text-sm">
@@ -311,15 +366,22 @@ export default function TestsPage() {
                       )}
                       {filas.map(({ j, r }) => {
                         const m = r ? mejora(test, r) : null;
-                        const cumple = r ? cumpleEstandar(test, r.ultimo.valor, estandarJ(j)) : null;
+                        const color = r && semaforo ? colorDe(j, r.ultimo) : null;
+                        const cumple = r && !color ? cumpleEstandar(test, r.ultimo.valor, estandarJ(j)) : null;
+                        const xpc = r && color && esXPC(test) ? valorSemaforo(test, r.ultimo.valor, pesoDe(j, r.ultimo.fecha)) : null;
                         const viejo = r && !alDia(r.ultimo.fecha, hoy);
                         return (
                           <tr key={j.id} className="border-t border-borde">
                             <td className="py-2 text-texto">
                               {j.apellido}, {j.nombre}
                             </td>
-                            <td className={`py-2 text-right ${cumple === false ? "text-amber-300" : cumple ? "text-green-300" : "text-texto"}`}>
+                            <td
+                              className={`py-2 text-right ${color ? TEXTO[color] : cumple === false ? "text-amber-300" : cumple ? "text-green-300" : "text-texto"}`}
+                              title={color ? NOMBRE_COLOR[color] : undefined}
+                            >
+                              {color && <span className={`mr-1.5 inline-block h-2.5 w-2.5 rounded-full ${PUNTO[color]}`} aria-label={NOMBRE_COLOR[color]} />}
                               {r ? conUnidad(test, r.ultimo.valor) : <span className="text-tenue">—</span>}
+                              {xpc !== null && <span className="ml-1 text-xs text-suave">({xpc.toLocaleString("es-AR", { maximumFractionDigits: 2 })} X PC)</span>}
                               {cumple === false && " ⚠"}
                             </td>
                             <td className="py-2 text-right">

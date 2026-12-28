@@ -680,7 +680,7 @@ service cloud.firestore {
 
     // Catálogo (igual que TESTS en src/lib/tests.ts)
     function testValido(testId) {
-      return testId in ['bronco', 'yoyo', 'sprint10', 'sprint40', 'cmj', 'sentadilla', 'banca'];
+      return testId in ['bronco', 'yoyo', 'sprint10', 'sprint40', 'cmj', 'sentadilla', 'banca', 'pesoMuerto', 'dominadas'];
     }
 
     // Jornada de un test: id = {division}_{fecha}_{test}; resultados = { jugadorId: valor }

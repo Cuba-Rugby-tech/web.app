@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 import { leerEstandares, leerTestsJugador, type EstandaresDivision, type ResultadosJugador } from "@/components/tests/datos";
 import { nombreDivision } from "@/lib/estructura";
-import { conUnidad, cumpleEstandar, formatoValor, GRUPOS_PUESTO, grupoLinea, mejora, resumenTest, TESTS, type TestFisico } from "@/lib/tests";
+import { conUnidad, cumpleEstandar, formatoValor, GRUPOS_PUESTO, grupoLinea, mejora, resumenTest, TESTS_VISIBLES, type TestFisico } from "@/lib/tests";
 
 const fechaCorta = (f: string) => f.split("-").reverse().join("/");
 
@@ -30,7 +30,7 @@ export function TestsDelJugador({ jugadorId, divisionId, puestoNumero }: { jugad
 
   const grupo = grupoLinea(puestoNumero);
   const nombreGrupo = GRUPOS_PUESTO.find((g) => g.id === grupo)?.nombre ?? "";
-  const filas = TESTS.map((t) => ({ t, r: resumenTest(t, datos.r[t.id]) })).filter((x) => x.r);
+  const filas = TESTS_VISIBLES.map((t) => ({ t, r: resumenTest(t, datos.r[t.id]) })).filter((x) => x.r);
   if (filas.length === 0) return <p className="mt-2 text-sm text-suave">Todavía no hay tests cargados.</p>;
 
   return (

@@ -6,7 +6,7 @@ export const cargaTests = (p: { rol: string } | null | undefined) => !!p && ["pr
 export const veTests = (p: { rol: string } | null | undefined) =>
   cargaTests(p) || ["staff", "manager", "at", "medico"].includes(p?.rol ?? "");
 
-export type TestId = "bronco" | "yoyo" | "sprint10" | "sprint40" | "cmj" | "sentadilla" | "banca";
+export type TestId = "bronco" | "yoyo" | "sprint10" | "sprint40" | "cmj" | "sentadilla" | "banca" | "pesoMuerto" | "dominadas";
 
 export interface TestFisico {
   id: TestId;
@@ -16,18 +16,25 @@ export interface TestFisico {
   tiempo?: boolean; // se carga y muestra como m:ss (se guarda en segundos)
   decimales: number;
   ayuda: string; // ejemplo para el campo
+  oculto?: boolean; // no se mide por ahora: no se muestra (los datos cargados se conservan)
 }
 
-// Catálogo (igual que testValido() en firestore.rules)
+// Catálogo (igual que testValido() en firestore.rules). Se miden los del Excel de parámetros del PF (12/2026);
+// el resto queda oculto. Dominadas: peso total (corporal + lastre).
 export const TESTS: TestFisico[] = [
   { id: "bronco", nombre: "Bronco", unidad: "min:seg", mejor: "menos", tiempo: true, decimales: 0, ayuda: "4:55" },
-  { id: "yoyo", nombre: "Yo-Yo IR1", unidad: "m", mejor: "mas", decimales: 0, ayuda: "1640" },
-  { id: "sprint10", nombre: "Sprint 10 m", unidad: "s", mejor: "menos", decimales: 2, ayuda: "1,78" },
-  { id: "sprint40", nombre: "Sprint 40 m", unidad: "s", mejor: "menos", decimales: 2, ayuda: "5,32" },
-  { id: "cmj", nombre: "Salto CMJ", unidad: "cm", mejor: "mas", decimales: 1, ayuda: "42,5" },
+  { id: "banca", nombre: "Press plano 1RM", unidad: "kg", mejor: "mas", decimales: 1, ayuda: "100" },
   { id: "sentadilla", nombre: "Sentadilla 1RM", unidad: "kg", mejor: "mas", decimales: 1, ayuda: "140" },
-  { id: "banca", nombre: "Press de banca 1RM", unidad: "kg", mejor: "mas", decimales: 1, ayuda: "100" },
+  { id: "pesoMuerto", nombre: "Peso muerto 1RM", unidad: "kg", mejor: "mas", decimales: 1, ayuda: "180" },
+  { id: "dominadas", nombre: "Dominadas 1RM (peso total)", unidad: "kg", mejor: "mas", decimales: 1, ayuda: "120" },
+  { id: "yoyo", nombre: "Yo-Yo IR1", unidad: "m", mejor: "mas", decimales: 0, ayuda: "1640", oculto: true },
+  { id: "sprint10", nombre: "Sprint 10 m", unidad: "s", mejor: "menos", decimales: 2, ayuda: "1,78", oculto: true },
+  { id: "sprint40", nombre: "Sprint 40 m", unidad: "s", mejor: "menos", decimales: 2, ayuda: "5,32", oculto: true },
+  { id: "cmj", nombre: "Salto CMJ", unidad: "cm", mejor: "mas", decimales: 1, ayuda: "42,5", oculto: true },
 ];
+
+// Los que se muestran en pantalla
+export const TESTS_VISIBLES = TESTS.filter((t) => !t.oculto);
 
 export const testPorId = (id: string): TestFisico | undefined => TESTS.find((t) => t.id === id);
 

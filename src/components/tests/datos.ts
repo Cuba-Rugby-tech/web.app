@@ -14,6 +14,7 @@ import {
   writeBatch,
 } from "firebase/firestore";
 
+import { aMedicionMes, type MedicionGuardada } from "@/components/mediciones/PesoDelJugador";
 import { TEMPORADA_ACTUAL } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { marcasTests, type FilaRankingTests } from "@/lib/rankingTests";
@@ -147,4 +148,32 @@ export async function recalcularRankingTests(divisionId: string, jugadores: Pick
     ),
     ...actuales.filter((f) => !jugadores.some((j) => j.id === f.jugadorId)).map((f) => deleteDoc(doc(db, "testsRanking", f.jugadorId))),
   ]);
+}
+
+// ---------- Peso corporal para el semáforo de fuerza (X PC) ----------
+// De Nutrición (jugadores/{id}/antropometria) y de las mediciones viejas / BD.UAR (jugadores/{id}/mediciones).
+// Los lee quien ve tests y además puede ver esos datos (PF, staff de la división, médicos, Capitanía, admin);
+// si no tiene permiso, el jugador queda sin peso y sin semáforo de fuerza.
+export type PesoFechado = { fecha: string; kg: number };
+
+export async function leerPesos(jugadorIds: string[]): Promise<Record<string, PesoFechado[]>> {
+  const db = getDb();
+  const deUno = async (jid: string): Promise<PesoFechado[]> => {
+    const [a, m] = await Promise.all([
+      getDocs(collection(db, "jugadores", jid, "antropometria")).catch(() => null),
+      getDocs(collection(db, "jugadores", jid, "mediciones")).catch(() => null),
+    ]);
+    const xs: PesoFechado[] = [];
+    a?.docs.forEach((d) => {
+      const x = d.data() as { fecha?: string; pesoKg?: number | null };
+      if (x.fecha && typeof x.pesoKg === "number") xs.push({ fecha: x.fecha, kg: x.pesoKg });
+    });
+    m?.docs.forEach((d) => {
+      const x = aMedicionMes(d.data() as MedicionGuardada);
+      if (typeof x.pesoKg === "number") xs.push({ fecha: x.mes, kg: x.pesoKg });
+    });
+    return xs;
+  };
+  const res = await Promise.all(jugadorIds.map(async (id) => [id, await deUno(id)] as const));
+  return Object.fromEntries(res);
 }
