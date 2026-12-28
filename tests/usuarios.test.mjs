@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { armarAutorizacion, mapearPersonas, ordenarUsuarios, pendientes } from "../src/lib/usuarios.ts";
+import { armarAutorizacion, emailValido, mapearPersonas, normalizarEmail, ordenarUsuarios, pendientes, personaExterna } from "../src/lib/usuarios.ts";
 
 describe("directorio", () => {
   test("mapea la respuesta de People API", () => {
@@ -59,4 +59,26 @@ describe("listados", () => {
     ));
   test("ordena por rol y nombre", () =>
     assert.deepEqual(ordenarUsuarios(usuarios).map((u) => u.nombre), ["Beto", "Carla", "Zoe", "Ana"]));
+});
+
+describe("persona fuera del directorio", () => {
+  test("normaliza y valida el email", () => {
+    assert.equal(normalizarEmail("  Pepe.Ficticio@Gmail.COM "), "pepe.ficticio@gmail.com");
+    assert.ok(emailValido(" pepe@ejemplo.com "));
+    for (const e of ["", "pepe", "pepe@", "pepe@ejemplo", "pe pe@ejemplo.com"]) assert.equal(emailValido(e), false, e);
+  });
+  test("arma la persona con email normalizado y nombre", () =>
+    assert.deepEqual(personaExterna(" Pepe@Gmail.com ", " Pepe Ficticio ", [], []), { nombre: "Pepe Ficticio", email: "pepe@gmail.com" }));
+  test("email inválido o nombre vacío → error", () => {
+    assert.ok("error" in personaExterna("pepe", "Pepe", [], []));
+    assert.ok("error" in personaExterna("pepe@gmail.com", "   ", [], []));
+  });
+  test("ya es usuario o ya está autorizado → error", () => {
+    assert.ok("error" in personaExterna("pepe@gmail.com", "Pepe", [{ email: "Pepe@Gmail.com" }], []));
+    assert.ok("error" in personaExterna("pepe@gmail.com", "Pepe", [], [{ email: "pepe@gmail.com" }]));
+  });
+  test("se combina con armarAutorizacion", () => {
+    const p = personaExterna("pepe@gmail.com", "Pepe", [], []);
+    assert.deepEqual(armarAutorizacion(p, "medico", []), { email: "pepe@gmail.com", nombre: "Pepe", rol: "medico" });
+  });
 });

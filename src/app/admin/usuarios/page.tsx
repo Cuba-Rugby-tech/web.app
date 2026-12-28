@@ -25,6 +25,7 @@ import {
   armarAutorizacion,
   ordenarUsuarios,
   pendientes,
+  personaExterna,
   type Autorizacion,
   type RolAutorizable,
   type PersonaDirectorio,
@@ -193,6 +194,7 @@ export default function UsuariosPage() {
 
   // Formulario de autorización
   const [persona, setPersona] = useState<PersonaDirectorio | null>(null);
+  const [externo, setExterno] = useState(false); // fuera del directorio: el nombre se escribe a mano
   const [rolNuevo, setRolNuevo] = useState<RolAutorizable>("staff");
   const [divisionesNuevas, setDivisionesNuevas] = useState<string[]>([]);
   const [mensaje, setMensaje] = useState<string | null>(null);
@@ -216,14 +218,17 @@ export default function UsuariosPage() {
 
   async function autorizar() {
     if (!persona) return;
-    const a = armarAutorizacion(persona, rolNuevo, divisionesNuevas);
+    const p = externo ? personaExterna(persona.email, persona.nombre, usuarios ?? [], autorizaciones) : persona;
+    if ("error" in p) return setMensaje(p.error);
+    const a = armarAutorizacion(p, rolNuevo, divisionesNuevas);
     if ("error" in a) return setMensaje(a.error);
     try {
       await setDoc(doc(getDb(), "autorizaciones", a.email), { ...a, creada: serverTimestamp(), creadaPor: miUid });
       setMensaje(
-        `Listo: ${a.nombre} queda autorizado como ${NOMBRE_ROL[a.rol]}. Cuando entre a la app con su cuenta del club ya va a tener acceso. La app no le avisa: contale vos.`,
+        `Listo: ${a.nombre} queda autorizado como ${NOMBRE_ROL[a.rol]}. Cuando entre a la app con esa cuenta de Google (${a.email}) ya va a tener acceso. La app no le avisa: contale vos.`,
       );
       setPersona(null);
+      setExterno(false);
       setDivisionesNuevas([]);
       cargar();
     } catch (e) {
@@ -267,26 +272,52 @@ export default function UsuariosPage() {
             <section className="mt-6 rounded-2xl border border-borde p-5 bg-superficie">
               <h2 className="font-semibold text-texto">Autorizar staff, médico, preparador físico o Capitanía</h2>
               <p className="mt-1 text-sm text-tenue">
-                Buscá a la persona en el directorio de Google del club. No se le envía ningún aviso.
+                Buscá a la persona en el directorio de Google del club. Si no es del club, escribí su email de Google
+                (ej.: una cuenta @gmail.com). No se le envía ningún aviso.
               </p>
               <div className="mt-4">
                 {!persona ? (
                   <BuscadorDirectorio
                     onSeleccionar={(p) => {
                       setPersona(p);
+                      setExterno(false);
+                      setMensaje(null);
+                    }}
+                    onExterno={(email) => {
+                      setPersona({ email, nombre: "" });
+                      setExterno(true);
                       setMensaje(null);
                     }}
                   />
                 ) : (
                   <div className="space-y-4">
                     <div className="flex items-center justify-between rounded-xl bg-superficie p-3">
-                      <div>
-                        <p className="font-medium text-texto">{persona.nombre}</p>
-                        <p className="text-xs text-tenue">
-                          {persona.email}
-                          {persona.cargo ? ` · ${persona.cargo}` : ""}
-                        </p>
-                      </div>
+                      {externo ? (
+                        <div className="flex-1 pr-3">
+                          <input
+                            autoFocus
+                            value={persona.nombre}
+                            onChange={(e) => {
+                              setPersona({ ...persona, nombre: e.target.value });
+                              setMensaje(null);
+                            }}
+                            placeholder="Nombre y apellido (obligatorio)"
+                            aria-label="Nombre"
+                            className="w-full rounded-xl border border-borde px-3 py-2 text-sm bg-superficie"
+                          />
+                          <p className="mt-1 text-xs text-tenue">
+                            {persona.email} · Fuera del club: el acceso queda atado a este email exacto.
+                          </p>
+                        </div>
+                      ) : (
+                        <div>
+                          <p className="font-medium text-texto">{persona.nombre}</p>
+                          <p className="text-xs text-tenue">
+                            {persona.email}
+                            {persona.cargo ? ` · ${persona.cargo}` : ""}
+                          </p>
+                        </div>
+                      )}
                       <button onClick={() => setPersona(null)} className="text-sm text-acento hover:underline">
                         Cambiar
                       </button>

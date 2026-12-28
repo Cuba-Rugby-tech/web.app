@@ -18,6 +18,11 @@ export function directorioConectado(): boolean {
 export async function conectarDirectorio(): Promise<void> {
   const auth = getClientAuth();
   if (!auth.currentUser) throw new Error("Sin sesión");
+  // Solo modo emulador (datos ficticios): sin la ventana de Google; la búsqueda se simula en el test
+  if (process.env.NEXT_PUBLIC_USE_EMULATORS === "1") {
+    token = { valor: "token-ficticio", vence: Date.now() + 50 * 60 * 1000 };
+    return;
+  }
   const provider = new GoogleAuthProvider();
   provider.addScope(SCOPE);
   provider.setCustomParameters({ login_hint: auth.currentUser.email ?? "" });
