@@ -12,6 +12,7 @@ import { Detalle, type FilaDetalle } from "@/components/inicio/Detalle";
 import { nombreVista, vistaDe, VISTAS } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import {
+  abreEnSemanaActual,
   lunesDe,
   promedios,
   resumenSemana,
@@ -125,7 +126,11 @@ export function PanelGimnasio({ divisiones }: { divisiones: string[] }) {
       sumarDias(actual, -7),
       sumarDias(actual, -14),
     ])
-      .then((d) => vigente && setDatos(d))
+      .then((d) => {
+        if (!vigente) return;
+        setDatos(d);
+        if (abreEnSemanaActual(fechaLocal(), d.semanas[actual])) setEnCurso(true);
+      })
       .catch((e) => vigente && setError((e as Error).message));
     return () => {
       vigente = false;

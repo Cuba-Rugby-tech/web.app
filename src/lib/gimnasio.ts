@@ -583,6 +583,10 @@ export function lunesDe(fecha: string): string {
   return aTexto(d);
 }
 
+// Tablero: abre en la semana pasada (completa), salvo los lunes si ya hay sesiones cargadas esta semana
+export const abreEnSemanaActual = (hoy: string, totalesActual: Record<string, unknown> | undefined): boolean =>
+  lunesDe(hoy) === hoy && Object.keys(totalesActual ?? {}).length > 0;
+
 export function sumarDias(fecha: string, dias: number): string {
   const d = aFecha(fecha);
   d.setUTCDate(d.getUTCDate() + dias);
