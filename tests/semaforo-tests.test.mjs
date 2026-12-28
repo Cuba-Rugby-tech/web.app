@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { colorSemaforo, grupoSemaforo, pesoCercano, tieneSemaforo } from "../src/lib/semaforoTests.ts";
-import { testPorId, TESTS_VISIBLES } from "../src/lib/tests.ts";
+import { colorSemaforo, estandarPerfil, grupoSemaforo, pesoCercano, tieneSemaforo } from "../src/lib/semaforoTests.ts";
+import { resumenTestInicio, testPorId, TESTS_VISIBLES } from "../src/lib/tests.ts";
 
 const bronco = testPorId("bronco");
 const banca = testPorId("banca");
@@ -71,5 +71,32 @@ describe("semáforo de tests", () => {
     assert.equal(pesoCercano(ps, "2026-12-15"), 95);
     assert.equal(pesoCercano(ps, "2026-04-01"), 90);
     assert.equal(pesoCercano([], "2026-04-01"), null);
+  });
+
+  test("estándar por perfil: el límite de Muy bueno (fuerza × peso)", () => {
+    assert.deepEqual(estandarPerfil(bronco, "plantel", 1), { grupo: "primeras", limite: 320, valor: 320 });
+    assert.deepEqual(estandarPerfil(banca, "plantel", 9, 82), { grupo: "medios", limite: 1.3, valor: 106.6 });
+    assert.deepEqual(estandarPerfil(banca, "m19", 6, null), { grupo: "terceras", limite: 1.2, valor: null });
+    assert.equal(estandarPerfil(bronco, "m16", 1), null);
+    assert.equal(estandarPerfil(bronco, "plantel", null), null);
+  });
+
+  test("Inicio: Bronco con perfil (el límite justo queda debajo); fuerza sigue con el estándar manual", () => {
+    const hoy = "2026-12-20";
+    const jugadores = [
+      { id: "a", divisionId: "plantel", puestoNumero: 6 },
+      { id: "b", divisionId: "plantel", puestoNumero: 7 },
+      { id: "c", divisionId: "m16", puestoNumero: 6 },
+    ];
+    const resultados = {
+      a: { bronco: { "2026-12-15": 294 }, banca: { "2026-12-15": 100 } },
+      b: { bronco: { "2026-12-15": 295 }, banca: { "2026-12-15": 120 } },
+      c: { bronco: { "2026-12-15": 400 } },
+    };
+    const estandares = { plantel: { bronco: 600, banca: 110 }, m16: { bronco: 300 } };
+    const rb = resumenTestInicio(bronco, jugadores, resultados, estandares, hoy);
+    assert.deepEqual(rb.filas.map((f) => [f.jugadorId, f.estandar, f.debajo]), [["a", 295, false], ["b", 295, true], ["c", 300, true]]);
+    const rf = resumenTestInicio(banca, jugadores, resultados, estandares, hoy);
+    assert.deepEqual(rf.filas.map((f) => [f.jugadorId, f.estandar, f.debajo]), [["a", 110, true], ["b", 110, false], ["c", null, false]]);
   });
 });
