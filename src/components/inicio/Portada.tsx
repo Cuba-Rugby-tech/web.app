@@ -1,14 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
 
-const modulos = [
-  { nombre: "Entrenamientos y presentismo", detalle: "Asistencia por jugador y división" },
-  { nombre: "Partidos", detalle: "Partidos jugados por división y equipo" },
-  { nombre: "Lesiones", detalle: "Tipo, gravedad y días de baja" },
-  { nombre: "Datos corporales", detalle: "Evolución de peso, altura y más" },
-  { nombre: "Rutinas", detalle: "Planes de entrenamiento y cumplimiento" },
-];
-
 export function Portada() {
   return (
     <div className="flex min-h-screen flex-col">
@@ -35,34 +27,16 @@ export function Portada() {
         <p className="etiqueta mt-3 text-acento">Departamento de Tecnología · Capitanía de Rugby</p>
 
         <p className="mt-6 max-w-xl text-base leading-relaxed text-suave">
-          Herramientas para generar información valiosa y tomar mejores decisiones en el rugby del club,
-          con foco en el plantel de Mayores.
+          Datos de entrenamientos, partidos y salud de todas las divisiones del rugby del club, en un solo
+          lugar, para decidir mejor.
         </p>
 
-        <span className="mt-8 inline-flex items-center gap-2 rounded-full border border-acento/40 bg-superficie px-4 py-1.5 text-sm font-medium text-acento">
-          <span className="h-2 w-2 animate-pulse rounded-full bg-acento" />
-          En construcción
-        </span>
-
-        <section className="mt-12 w-full">
-          <h2 className="etiqueta text-left text-tenue">Próximos módulos</h2>
-          <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-            {modulos.map((m, i) => (
-              <li
-                key={m.nombre}
-                className="flex items-start gap-3 rounded-2xl border border-borde bg-superficie p-4 text-left"
-              >
-                <span className="titulo flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-acento bg-cuba-azul text-sm text-texto">
-                  {i + 1}
-                </span>
-                <div>
-                  <p className="font-semibold text-texto">{m.nombre}</p>
-                  <p className="text-sm text-tenue">{m.detalle}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <Link
+          href="/cuenta/"
+          className="corte-angulo mt-8 bg-acento px-8 py-3.5 text-lg font-bold text-fondo hover:bg-acento/90"
+        >
+          Ingresar con Google
+        </Link>
       </main>
 
       <footer className="border-t border-borde px-4 py-4 text-center text-xs text-tenue">
