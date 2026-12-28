@@ -4,7 +4,7 @@
 // Las burbujas (camada, línea y puesto) son las mismas que el ranking de gimnasio.
 
 import { lineaDe, type IdLinea } from "./ranking.ts";
-import { TESTS, type PorFecha, type TestFisico, type TestId } from "./tests.ts";
+import { TESTS, TESTS_VISIBLES, type PorFecha, type TestFisico, type TestId } from "./tests.ts";
 
 export interface MarcaTest {
   valor: number;
@@ -104,4 +104,4 @@ export const nombreCorto = (nombre: string) => {
 };
 
 // Tests con al menos un resultado (para elegir en la pantalla), en el orden de TESTS
-export const testsConMarcas = (filas: FilaRankingTests[]) => TESTS.filter((t) => filas.some((f) => f.tests?.[t.id]));
+export const testsConMarcas = (filas: FilaRankingTests[]) => TESTS_VISIBLES.filter((t) => filas.some((f) => f.tests?.[t.id]));

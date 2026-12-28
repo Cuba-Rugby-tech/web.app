@@ -9,7 +9,7 @@ import type { Estandares, ResultadosJugador } from "@/components/tests/datos";
 import { nombreVista, vistaDe, VISTAS } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { fechaLocal } from "@/lib/presentismo";
-import { conUnidad, MESES_AL_DIA, resumenTestInicio, TESTS, type EstandaresPuesto, type FilaTestInicio, type TestId } from "@/lib/tests";
+import { conUnidad, MESES_AL_DIA, resumenTestInicio, TESTS, TESTS_VISIBLES, type EstandaresPuesto, type FilaTestInicio, type TestId } from "@/lib/tests";
 
 // Tarjetas de tests físicos del Inicio (staff, coordinación, admin y preparador físico).
 // Se calculan en el navegador con los jugadores activos, sus resultados y los estándares de cada división.
@@ -143,7 +143,7 @@ export function PanelTests({ divisiones }: { divisiones: string[] }) {
   return (
     <>
       <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Test">
-        {TESTS.map((t) => (
+        {TESTS_VISIBLES.map((t) => (
           <button
             key={t.id}
             type="button"

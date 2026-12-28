@@ -782,6 +782,9 @@ describe("tests físicos", () => {
     const d = db(PF);
     await assertFails(setDoc(doc(d, "testsFisicos", "m19_2026-11-21_bronco"), jornada()));
     await assertFails(setDoc(doc(d, "testsFisicos", "m19_2026-11-20_otro"), jornada({ testId: "otro" })));
+    // Peso muerto y dominadas (parámetros del PF, 12/2026)
+    await assertSucceeds(setDoc(doc(d, "testsFisicos", "m19_2026-11-20_pesoMuerto"), jornada({ testId: "pesoMuerto", resultados: { "22222222": 150 } })));
+    await assertSucceeds(setDoc(doc(d, "testsFisicos", "m19_2026-11-20_dominadas"), jornada({ testId: "dominadas", resultados: { "22222222": 95 } })));
     await assertFails(setDoc(doc(d, "testsFisicos", "m19_2026-11-20_bronco"), jornada({ extra: 1 })));
     await assertFails(setDoc(doc(d, "testsJugador", "22222222"), delJugador("11111111", "m19")));
   });
