@@ -108,10 +108,10 @@ describe("estándar por puesto", async () => {
     assert.equal(estandarDe("bronco", valores, porPuesto, null), 300); // sin puesto
     assert.equal(estandarDe("yoyo", valores, porPuesto, 1), null);
   });
-  test("el resumen del Inicio compara a cada uno con su puesto", () => {
-    const js = [{ id: "p", divisionId: "plantel", puestoNumero: 1 }, { id: "m", divisionId: "plantel", puestoNumero: 9 }];
+  test("el resumen del Inicio compara a cada uno con su puesto (división sin parámetros del PF)", () => {
+    const js = [{ id: "p", divisionId: "m16", puestoNumero: 1 }, { id: "m", divisionId: "m16", puestoNumero: 9 }];
     const res = { p: { bronco: { "2026-12-01": 320 } }, m: { bronco: { "2026-12-01": 290 } } };
-    const r = resumen(bronco, js, res, { plantel: valores }, "2026-12-03", { plantel: porPuesto });
+    const r = resumen(bronco, js, res, { m16: valores }, "2026-12-03", { m16: porPuesto });
     assert.deepEqual(r.filas.map((f) => [f.jugadorId, f.estandar, f.debajo]), [["p", 330, false], ["m", 280, true]]);
   });
 });

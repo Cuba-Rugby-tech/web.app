@@ -136,3 +136,32 @@ export const tieneSemaforo = (divisionId: string, testId: TestId) =>
   GRUPOS_SEMAFORO.some((g) => !!POR_DIVISION[divisionId]?.[g.id]?.[testId]);
 
 export const NOMBRE_COLOR: Record<Color, string> = { verde: "Muy bueno", amarillo: "Regular", rojo: "Pobre" };
+
+// ---------- Estándar por perfil (validado 12/2026) ----------
+// El estándar de cada jugador es el límite de "Muy bueno" de su división y su grupo de puesto: cumple = verde.
+// limite: en segundos (Bronco) o en veces el peso corporal (fuerza); valor: en unidades del test (kg = límite × peso;
+// null si falta el peso). null si la división, el puesto o el test no tienen parámetros (se usa el estándar manual).
+export interface EstandarPerfil {
+  grupo: GrupoSemaforo;
+  limite: number;
+  valor: number | null;
+}
+
+export function estandarPerfil(
+  t: Pick<TestFisico, "id" | "unidad">,
+  divisionId: string,
+  puesto: number | null | undefined,
+  pesoKg?: number | null,
+): EstandarPerfil | null {
+  const l = limitesDe(divisionId, puesto, t.id);
+  const grupo = grupoSemaforo(puesto);
+  if (!l || !grupo) return null;
+  if (!esXPC(t)) return { grupo, limite: l.verde, valor: l.verde };
+  const valor = typeof pesoKg === "number" && pesoKg > 0 ? Math.round(l.verde * pesoKg * 10) / 10 : null;
+  return { grupo, limite: l.verde, valor };
+}
+
+export const nombreGrupoSemaforo = (g: GrupoSemaforo) => GRUPOS_SEMAFORO.find((x) => x.id === g)!.nombre;
+
+// "1,3 X PC"
+export const textoXPC = (v: number) => `${v.toLocaleString("es-AR", { maximumFractionDigits: 2 })} X PC`;
