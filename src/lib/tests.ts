@@ -1,5 +1,7 @@
 // Tests físicos: catálogo y cálculos puros (testeables sin Firebase). Ver docs/roadmap.md.
 
+import { colorSemaforo, esXPC, estandarPerfil } from "./semaforoTests.ts";
+
 // Cargan tests: preparador físico, coordinación y admin (igual que cargaTests() en firestore.rules)
 export const cargaTests = (p: { rol: string } | null | undefined) => !!p && ["preparador", "coordinacion", "admin"].includes(p.rol);
 // Consultan tests y gimnasio (igual que veTests() en firestore.rules; staff, manager y AT, solo sus divisiones)
@@ -140,6 +142,13 @@ export function resumenTestInicio(
     const r = resumenTest(test, resultados[j.id]?.[test.id]);
     const ultimo = r?.ultimo ?? null;
     const alDiaJ = !!ultimo && alDia(ultimo.fecha, hoy);
+    // Bronco con parámetros por perfil: el estándar es el límite de "Muy bueno" (en el Inicio, la fuerza sigue con el
+    // estándar manual porque haría falta el peso de cada jugador)
+    const perfil = esXPC(test) ? null : estandarPerfil(test, j.divisionId, j.puestoNumero);
+    if (perfil) {
+      const color = ultimo ? colorSemaforo(test, j.divisionId, j.puestoNumero, ultimo.valor) : null;
+      return { jugadorId: j.id, divisionId: j.divisionId, ultimo, alDia: alDiaJ, estandar: perfil.valor, debajo: alDiaJ && color !== "verde" };
+    }
     const estandar = estandarDe(test.id, estandares[j.divisionId], porPuesto[j.divisionId], j.puestoNumero ?? null);
     return { jugadorId: j.id, divisionId: j.divisionId, ultimo, alDia: alDiaJ, estandar, debajo: alDiaJ && cumpleEstandar(test, ultimo!.valor, estandar) === false };
   });

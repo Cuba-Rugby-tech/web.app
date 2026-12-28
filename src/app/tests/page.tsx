@@ -27,7 +27,18 @@ import { useConfirmar } from "@/components/ui/Confirmacion";
 import { DIVISIONES, nombreDivision } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { fechaLocal } from "@/lib/presentismo";
-import { colorSemaforo, esXPC, NOMBRE_COLOR, pesoCercano, tieneSemaforo, valorSemaforo, type Color } from "@/lib/semaforoTests";
+import {
+  colorSemaforo,
+  esXPC,
+  GRUPOS_SEMAFORO,
+  limitesDe,
+  NOMBRE_COLOR,
+  pesoCercano,
+  textoXPC,
+  tieneSemaforo,
+  valorSemaforo,
+  type Color,
+} from "@/lib/semaforoTests";
 import {
   alDia,
   cargaTests,
@@ -194,11 +205,17 @@ export default function TestsPage() {
   const estandarJ = (j: Jugador) => estandarDe(test.id, datos?.estandares.valores, datos?.estandares.porPuesto, j.puestoNumero ?? null);
   const conTest = filas.filter((f) => f.r && alDia(f.r.ultimo.fecha, hoy));
   const promedio = conTest.length ? conTest.reduce((s, f) => s + f.r!.ultimo.valor, 0) / conTest.length : null;
-  const conEstandar = filas.some((f) => estandarJ(f.j) !== null);
-  const debajo = conTest.filter((f) => cumpleEstandar(test, f.r!.ultimo.valor, estandarJ(f.j)) === false).length;
   // Semáforo por perfil (parámetros del PF): el peso más cercano a la fecha del test para la fuerza
   const pesoDe = (j: Jugador, fecha: string) => (pesos?.div === div ? pesoCercano(pesos.porJugador[j.id] ?? [], fecha) : null);
   const colorDe = (j: Jugador, u: { fecha: string; valor: number }) => colorSemaforo(test, div, j.puestoNumero ?? null, u.valor, pesoDe(j, u.fecha));
+  // Estándar por perfil: donde hay parámetros, cumple = verde (el manual queda para las divisiones sin parámetros)
+  const tienePerfil = (j: Jugador) => !!limitesDe(div, j.puestoNumero ?? null, test.id);
+  const conEstandar = filas.some((f) => tienePerfil(f.j) || estandarJ(f.j) !== null);
+  const debajo = conTest.filter((f) => {
+    if (!tienePerfil(f.j)) return cumpleEstandar(test, f.r!.ultimo.valor, estandarJ(f.j)) === false;
+    const c = colorDe(f.j, f.r!.ultimo);
+    return c !== null && c !== "verde";
+  }).length;
   const cuentaColores = { verde: 0, amarillo: 0, rojo: 0, sinDato: 0 };
   if (semaforo)
     for (const f of conTest) {
@@ -291,6 +308,29 @@ export default function TestsPage() {
                     <p className="titulo mt-1 text-3xl text-texto">{promedio === null ? "—" : conUnidad(test, promedio)}</p>
                     <p className="text-xs text-suave">De los tests al día</p>
                   </div>
+                  {semaforo ? (
+                    <div className="rounded-2xl border border-borde bg-superficie p-4">
+                      <p className="etiqueta text-tenue">Estándar por perfil</p>
+                      <ul className="mt-1 space-y-0.5 text-sm text-texto">
+                        {GRUPOS_SEMAFORO.map((g) => {
+                          const l = limitesDe(div, g.numeros[0], test.id);
+                          if (!l) return null;
+                          return (
+                            <li key={g.id} className="flex justify-between gap-2">
+                              <span className="truncate text-suave">{g.nombre}</span>
+                              <strong>
+                                {test.mejor === "menos" ? "< " : "> "}
+                                {esXPC(test) ? textoXPC(l.verde) : conUnidad(test, l.verde)}
+                              </strong>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                      <p className="mt-1 text-xs text-tenue">
+                        Límite de Muy bueno (parámetros del PF){esXPC(test) ? "; en kg, según el peso de cada jugador" : ""}.
+                      </p>
+                    </div>
+                  ) : (
                   <div className="rounded-2xl border border-borde bg-superficie p-4">
                     <p className="etiqueta text-tenue">Estándar{nombreGrupo ? ` · ${nombreGrupo}` : ""}</p>
                     <p className="titulo mt-1 text-3xl text-texto">{estandar === undefined ? "—" : conUnidad(test, estandar)}</p>
@@ -314,6 +354,7 @@ export default function TestsPage() {
                     </div>
                     {!grupoEst && <p className="mt-1 text-xs text-tenue">Por puesto: elegí un puesto (Pilares, Hooker…).</p>}
                   </div>
+                  )}
                   <div className="rounded-2xl border border-borde bg-superficie p-4">
                     <p className="etiqueta text-tenue">Debajo del estándar</p>
                     <p className={`titulo mt-1 text-3xl ${debajo ? "text-amber-300" : "text-texto"}`}>{conEstandar ? debajo : "—"}</p>
@@ -367,7 +408,7 @@ export default function TestsPage() {
                       {filas.map(({ j, r }) => {
                         const m = r ? mejora(test, r) : null;
                         const color = r && semaforo ? colorDe(j, r.ultimo) : null;
-                        const cumple = r && !color ? cumpleEstandar(test, r.ultimo.valor, estandarJ(j)) : null;
+                        const cumple = r && !tienePerfil(j) ? cumpleEstandar(test, r.ultimo.valor, estandarJ(j)) : null;
                         const xpc = r && color && esXPC(test) ? valorSemaforo(test, r.ultimo.valor, pesoDe(j, r.ultimo.fecha)) : null;
                         const viejo = r && !alDia(r.ultimo.fecha, hoy);
                         return (
