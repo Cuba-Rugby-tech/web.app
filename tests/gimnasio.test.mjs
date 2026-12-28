@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { ejerciciosDelJugador, epley, lunesDe, resumenSemana, semanasDelJugador, sumarDias, totalesSemana, variacion, cargaInterna, catalogo, jugadoresDeRutina, planificado, resumenSesion, tonelaje, validarDuracion, validarRegistro, EJERCICIOS_BASE, idEjercicio, kgDesdePct, rutinasPara, textoLinea, validarEjercicio, validarRutina, totalesConAvisos, validarAviso, sesionesConAvisos, vigente, validarHasta, validarDetalle, adherencia, promedioWellness, maximosDelJugador, validarEjerciciosHechos, lineasDeAviso, pctDe1RM, semanaDelPlan, rutinaDeSemana, textoProgresion, validarPlan } from "../src/lib/gimnasio.ts";
+import { ejerciciosDelJugador, epley, lunesDe, resumenSemana, semanasDelJugador, sumarDias, totalesSemana, variacion, cargaInterna, catalogo, jugadoresDeRutina, planificado, resumenSesion, tonelaje, validarDuracion, validarRegistro, EJERCICIOS_BASE, idEjercicio, kgDesdePct, rutinasPara, textoLinea, validarEjercicio, validarRutina, totalesConAvisos, validarAviso, sesionesConAvisos, vigente, validarHasta, validarDetalle, adherencia, promedioWellness, maximosDelJugador, validarEjerciciosHechos, lineasDeAviso, pctDe1RM, semanaDelPlan, rutinaDeSemana, textoProgresion, validarPlan, abreEnSemanaActual } from "../src/lib/gimnasio.ts";
 
 test("idEjercicio arma un id sin tildes ni símbolos", () => {
   assert.equal(idEjercicio("Press inclinado c/ mancuernas"), "press-inclinado-c-mancuernas");
@@ -377,4 +377,11 @@ test("con plan, el rango de reps queda si esa semana no cambian las reps", () =>
   const l = { ejercicioId: "remo", series: 3, reps: 8, repsMax: 10, prog: [{ series: 3, reps: 8, carga: null }, { series: 4, reps: 8, carga: null }, { series: 3, reps: 6, carga: null }] };
   assert.equal(textoLinea(lineaDeSemana(l, 2)), "4 × 8-10");
   assert.equal(textoLinea(lineaDeSemana(l, 3)), "3 × 6");
+});
+
+test("tablero: los lunes abre en la semana actual si ya hay sesiones", () => {
+  assert.equal(abreEnSemanaActual("2026-12-28", { j1: {} }), true); // lunes con sesiones
+  assert.equal(abreEnSemanaActual("2026-12-28", {}), false); // lunes sin sesiones
+  assert.equal(abreEnSemanaActual("2026-12-28", undefined), false);
+  assert.equal(abreEnSemanaActual("2026-12-29", { j1: {} }), false); // martes: semana pasada
 });
