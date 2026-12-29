@@ -464,7 +464,9 @@ service cloud.firestore {
         && (d.get('comentario', null) == null || (d.comentario is string && d.comentario.size() <= 500))
         && (d.get('diasEstimados', null) == null
              || (d.diasEstimados is int && d.diasEstimados >= 1 && d.diasEstimados <= 365))
-        && d.get('etapa', null) in [null, 'baja', 'recuperacion'];
+        && d.get('etapa', null) in [null, 'baja', 'recuperacion', 'apto']
+        // Condición con la que juega si está "apto para jugar" (jugador "tocado"); no es nota médica
+        && (d.get('condicion', null) == null || (d.condicion is string && d.condicion.size() <= 120));
     }
 
     // Lesión: id automático. Estados: avisada (por el jugador, falta revisar) · activa · alta.
@@ -477,7 +479,7 @@ service cloud.firestore {
       // Staff / médico: la registran ya revisada
       allow create: if gestionaLesion(request.resource.data.divisionId)
         && request.resource.data.keys().hasOnly(['jugadorId', 'divisionId', 'temporada', 'fecha', 'contexto',
-             'zona', 'lado', 'tipo', 'estado', 'fechaAlta', 'diasBaja', 'diasEstimados', 'etapa', 'comentario', 'origen',
+             'zona', 'lado', 'tipo', 'estado', 'fechaAlta', 'diasBaja', 'diasEstimados', 'etapa', 'condicion', 'comentario', 'origen',
              'creadaPor', 'creada', 'actualizada'])
         && request.resource.data.divisionId == divisionDe(request.resource.data.jugadorId)
         && request.resource.data.estado in ['activa', 'alta']
@@ -500,7 +502,7 @@ service cloud.firestore {
 
       allow update: if gestionaLesion(resource.data.divisionId)
         && soloCambia(['fecha', 'contexto', 'zona', 'lado', 'tipo', 'estado', 'fechaAlta', 'diasBaja',
-             'diasEstimados', 'etapa', 'comentario', 'actualizada', 'revisadaPor'])
+             'diasEstimados', 'etapa', 'condicion', 'comentario', 'actualizada', 'revisadaPor'])
         && request.resource.data.estado in ['activa', 'alta']
         && lesionValida(request.resource.data);
 
@@ -523,7 +525,7 @@ service cloud.firestore {
     }
 
     // ---------- Resumen de disponibilidad (decisión 12/2026) ----------
-    // id = división; jugadores = { jugadorId: 'lesionado' | 'recuperacion' | 'revisar' } (solo los que tienen una
+    // id = división; jugadores = { jugadorId: 'lesionado' | 'recuperacion' | 'tocado' | 'revisar' } (solo los que tienen una
     // lesión abierta; sin zona, tipo ni comentario). Lo lee el PF, que no ve las lesiones. Lo escriben quienes
     // gestionan lesiones; el jugador solo pone o saca su propio "revisar" al avisar o borrar su aviso.
 

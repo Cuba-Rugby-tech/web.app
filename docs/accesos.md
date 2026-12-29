@@ -43,7 +43,8 @@ Plantel y M22 se muestran juntas como "Plantel" en filtros y tableros; los permi
 | Botón de WhatsApp en la ficha (celular y contacto de emergencia; abre WhatsApp, no envía nada) | — | Su div. | Su div. | — | Ve | — | Ve | Ve || ✅ |
 | Obra social | Propio: ve (Mis datos) | Su div. | Su div. | — | Ve | — | Ve | Carga || ✅ |
 | Apto médico (vencimiento) | — | Su div.: ve | Su div.: ve | Su div.: ve (ficha, con la disponibilidad) | Carga | Ve (ficha, con la disponibilidad) | Carga | Carga || ✅ |
-| Disponibilidad (🟢 disponible o a revisar / 🟡 / 🔴 / ⛔) | — | Su div. | Su div. | Su div. | Ve (todas) | Ve (todas, desde el resumen `disponibilidad/{división}`, sin ver lesiones) | Ve | Ve || ✅ |
+| Disponibilidad (🟢 disponible o a revisar / 🟠 tocado / 🟡 / 🔴 / ⛔) | — | Su div. | Su div. | Su div. | Ve (todas) | Ve (todas, desde el resumen `disponibilidad/{división}`, sin ver lesiones: de un tocado ve solo "Tocado", sin zona, tipo ni condición) | Ve | Ve || ✅ Sumado 12/2026: 🟠 tocado (no 100%) |
+| Lesión "apto para jugar" (tocado) y su condición (ej.: "con vendaje funcional") | Propio: ve la etapa y la condición (no es nota médica) | Su div.: carga | Su div.: carga | Su div.: ve | Carga | — (solo "Tocado" en la disponibilidad) | Carga | Carga | ✅ Nuevo 12/2026: los mismos que gestionan lesiones; sin permisos nuevos |
 | Historial: divisiones por temporada, último fichaje UAR | Propio: divisiones por temporada (solo reglas; la app no lo muestra) | Su div. | Su div. | Su div. (sin fichaje UAR) | Ve | — | Ve | Ve || ✅ |
 | Cuenta en la app (vinculada o no) | — | Su div. | Su div. | Su div. | Ve | — | Ve | Ve || ✅ |
 | Foto de perfil (selfie o imagen, en Mis datos y en Mi cuenta) | Propio: sube, cambia y borra | Su div.: ve | Su div.: ve | Su div.: ve | Ve | Ve | Ve | Ve || ✅ |

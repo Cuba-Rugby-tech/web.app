@@ -76,6 +76,7 @@ export function EstadoDelJugador({
       {d.lesion && d.lesion.zona && (
         <p className="mt-1 text-xs text-tenue">
           {d.lesion.estado === "avisada" ? "Aviso" : "Lesión"}: {textoZona(d.lesion)} desde el {fechaCorta(d.lesion.fecha)}
+          {d.estado === "tocado" && d.lesion.condicion ? ` · juega ${d.lesion.condicion}` : ""}
         </p>
       )}
       <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">

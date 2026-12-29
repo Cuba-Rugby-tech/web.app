@@ -70,7 +70,8 @@ export interface Lesion {
   fechaAlta?: string | null;
   diasBaja?: number | null;
   diasEstimados?: number | null; // tiempo estimado de baja (lo carga el staff / médico)
-  etapa?: "baja" | "recuperacion" | null; // disponibilidad mientras está activa (sin dato = baja)
+  etapa?: "baja" | "recuperacion" | "apto" | null; // disponibilidad mientras está activa (sin dato = baja)
+  condicion?: string | null; // con qué juega si está "apto para jugar" (ej.: "con vendaje funcional"); no es nota médica
   comentario?: string | null;
   origen: "jugador" | "staff";
 }
@@ -139,7 +140,7 @@ export interface ErrorLesion {
 
 // Validación del formulario (las reglas lo vuelven a validar)
 export function validarLesion(
-  d: { fecha: string; zona: string; contexto?: Contexto | null; estado: EstadoLesion; fechaAlta?: string | null; comentario?: string | null; diasEstimados?: number | null },
+  d: { fecha: string; zona: string; contexto?: Contexto | null; estado: EstadoLesion; fechaAlta?: string | null; comentario?: string | null; diasEstimados?: number | null; condicion?: string | null },
   hoy: string = fechaLocal(),
 ): ErrorLesion | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.fecha)) return { error: "Elegí la fecha de la lesión." };
@@ -154,6 +155,7 @@ export function validarLesion(
   if (d.diasEstimados != null && (!Number.isInteger(d.diasEstimados) || d.diasEstimados < 1 || d.diasEstimados > MAX_DIAS_ESTIMADOS))
     return { error: `El tiempo estimado tiene que ser entre 1 y ${MAX_DIAS_ESTIMADOS} días.` };
   if ((d.comentario ?? "").length > 500) return { error: "El comentario es muy largo (máximo 500 caracteres)." };
+  if ((d.condicion ?? "").length > 120) return { error: "La condición es muy larga (máximo 120 caracteres)." };
   return null;
 }
 

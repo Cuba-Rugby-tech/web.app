@@ -4,13 +4,17 @@
 
 import type { Lesion } from "./lesiones.ts";
 
-export type Etapa = "baja" | "recuperacion";
-export type EstadoDisponibilidad = "disponible" | "recuperacion" | "lesionado" | "revisar" | "noApto";
+export type Etapa = "baja" | "recuperacion" | "apto";
+export type EstadoDisponibilidad = "disponible" | "recuperacion" | "lesionado" | "revisar" | "noApto" | "tocado";
 
 export const ETAPAS: { valor: Etapa; texto: string; ayuda: string }[] = [
   { valor: "baja", texto: "Baja", ayuda: "No entrena ni compite" },
   { valor: "recuperacion", texto: "Recuperación", ayuda: "Entrena diferenciado, no compite" },
+  { valor: "apto", texto: "Apto para jugar", ayuda: "Juega con condiciones (vendaje, cuidado especial)" },
 ];
+
+// Condición con la que juega un jugador "tocado" (ej.: "con vendaje funcional en tobillo")
+export const MAX_CONDICION = 120;
 
 export const ESTADOS_DISPONIBILIDAD: Record<EstadoDisponibilidad, { texto: string; emoji: string; ayuda: string }> = {
   disponible: { texto: "Disponible", emoji: "🟢", ayuda: "Apto para entrenar y competir" },
@@ -18,10 +22,11 @@ export const ESTADOS_DISPONIBILIDAD: Record<EstadoDisponibilidad, { texto: strin
   lesionado: { texto: "Lesionado", emoji: "🔴", ayuda: "No entrena ni compite" },
   revisar: { texto: "A revisar", emoji: "🟢", ayuda: "Avisó una lesión que falta revisar" },
   noApto: { texto: "No apto", emoji: "⛔", ayuda: "Apto médico vencido" },
+  tocado: { texto: "Tocado (no 100%)", emoji: "🟠", ayuda: "Juega con condiciones (vendaje, cuidado especial)" },
 };
 
 // Orden de prioridad (el peor primero) y de las listas
-export const ORDEN_DISPONIBILIDAD: EstadoDisponibilidad[] = ["lesionado", "recuperacion", "noApto", "revisar", "disponible"];
+export const ORDEN_DISPONIBILIDAD: EstadoDisponibilidad[] = ["lesionado", "recuperacion", "noApto", "tocado", "revisar", "disponible"];
 
 export const DIAS_AVISO_APTO = 30;
 
@@ -46,23 +51,27 @@ export interface Disponibilidad {
   lesion: Lesion | null; // la lesión que define el estado (si hay)
 }
 
-// Estado del jugador. Prioridad: lesionado > recuperación > no apto > a revisar > disponible.
+// Estado del jugador. Prioridad: lesionado > recuperación > no apto > tocado > a revisar > disponible.
 // Sin apto cargado no bloquea (se muestra aparte para completarlo).
 export function disponibilidad(lesiones: Lesion[], aptoHasta: string | null | undefined, hoy: string): Disponibilidad {
   const activas = lesiones.filter((l) => l.estado === "activa");
   const baja = activas.find((l) => (l.etapa ?? "baja") === "baja");
   const recup = activas.find((l) => l.etapa === "recuperacion");
+  const tocado = activas.find((l) => l.etapa === "apto");
   const aviso = lesiones.find((l) => l.estado === "avisada");
   const apto = estadoApto(aptoHasta, hoy);
   if (baja) return { estado: "lesionado", apto, lesion: baja };
   if (recup) return { estado: "recuperacion", apto, lesion: recup };
   if (apto === "vencido") return { estado: "noApto", apto, lesion: null };
+  if (tocado) return { estado: "tocado", apto, lesion: tocado };
   if (aviso) return { estado: "revisar", apto, lesion: aviso };
   return { estado: "disponible", apto, lesion: null };
 }
 
-export const puedeCompetir = (e: EstadoDisponibilidad) => e === "disponible";
-export const puedeEntrenar = (e: EstadoDisponibilidad) => e === "disponible" || e === "recuperacion" || e === "revisar";
+// "Tocado" juega y entrena (con condiciones): al armar el equipo se muestra la marca 🟠, no se lo trata como no apto
+export const puedeCompetir = (e: EstadoDisponibilidad) => e === "disponible" || e === "tocado";
+export const puedeEntrenar = (e: EstadoDisponibilidad) =>
+  e === "disponible" || e === "recuperacion" || e === "revisar" || e === "tocado";
 
 export interface JugadorDisponibilidad {
   id: string;
@@ -79,6 +88,20 @@ export function disponibilidadDe(jugadores: JugadorDisponibilidad[], lesiones: L
   return jugadores
     .map((j) => ({ ...disponibilidad(por.get(j.id) ?? [], j.aptoHasta, hoy), jugadorId: j.id, divisionId: j.divisionActual, aptoHasta: j.aptoHasta ?? null }))
     .sort((a, b) => ORDEN_DISPONIBILIDAD.indexOf(a.estado) - ORDEN_DISPONIBILIDAD.indexOf(b.estado));
+}
+
+// Condición con la que juega un jugador "tocado" (vacía si no la cargaron o si se leyó del resumen, como el PF)
+export const condicionDe = (f: Pick<Disponibilidad, "estado" | "lesion">) =>
+  f.estado === "tocado" ? (f.lesion?.condicion ?? null) : null;
+
+// { jugadorId: condición } de los tocados con condición cargada
+export function condicionesDe(filas: FilaDisponibilidad[]): Record<string, string> {
+  const r: Record<string, string> = {};
+  for (const f of filas) {
+    const c = condicionDe(f);
+    if (c) r[f.jugadorId] = c;
+  }
+  return r;
 }
 
 export interface ResumenDisponibilidad {
@@ -112,13 +135,14 @@ export function validarApto(f: string, hoy: string): string | null {
 // Solo el estado de cada jugador con lesión abierta, sin zona, tipo ni comentario: lo lee el preparador físico,
 // que no ve las lesiones (decisión 12/2026). Se actualiza al cargar, editar o borrar una lesión.
 
-export type EstadoResumen = "lesionado" | "recuperacion" | "revisar";
+export type EstadoResumen = "lesionado" | "recuperacion" | "tocado" | "revisar";
 
 // Estado por las lesiones abiertas del jugador (sin el apto, que sale de la ficha). null = sin lesiones abiertas.
 export function estadoPorLesiones(lesiones: Pick<Lesion, "estado" | "etapa">[]): EstadoResumen | null {
   const activas = lesiones.filter((l) => l.estado === "activa");
   if (activas.some((l) => (l.etapa ?? "baja") === "baja")) return "lesionado";
   if (activas.some((l) => l.etapa === "recuperacion")) return "recuperacion";
+  if (activas.some((l) => l.etapa === "apto")) return "tocado";
   if (lesiones.some((l) => l.estado === "avisada")) return "revisar";
   return null;
 }
@@ -149,7 +173,7 @@ export function lesionesDeResumen(divisionId: string, jugadores: Record<string, 
     contexto: "fuera",
     zona: "",
     estado: e === "revisar" ? "avisada" : "activa",
-    etapa: e === "recuperacion" ? "recuperacion" : "baja",
+    etapa: e === "recuperacion" ? "recuperacion" : e === "tocado" ? "apto" : "baja",
     origen: "staff",
   }));
 }

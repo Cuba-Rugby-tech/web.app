@@ -30,6 +30,7 @@ const COLOR: Record<EstadoDisponibilidad, string> = {
   lesionado: "bg-red-400",
   revisar: "bg-green-400",
   noApto: "bg-red-700",
+  tocado: "bg-orange-400",
 };
 
 const fechaCorta = (f: string) => f.split("-").reverse().join("/");
@@ -69,6 +70,7 @@ export function PanelDisponibilidad({ perfil, divisiones }: { perfil: Perfil; di
     [
       conVista ? nombreVista(f.divisionId) : null,
       f.lesion ? textoZona(f.lesion) : null,
+      f.estado === "tocado" ? f.lesion?.condicion : null,
       f.aptoHasta && f.apto !== "vigente" ? `apto ${f.apto === "vencido" ? "venció" : "vence"} ${fechaCorta(f.aptoHasta)}` : null,
     ]
       .filter(Boolean)

@@ -22,7 +22,7 @@ import { useConfirmar } from "@/components/ui/Confirmacion";
 import { esInfantil } from "@/lib/confirmaciones";
 import { DIVISIONES, nombreDivision, TEMPORADA_ACTUAL } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
-import { disponibilidadDe, type EstadoDisponibilidad } from "@/lib/disponibilidad";
+import { condicionesDe, disponibilidadDe, type EstadoDisponibilidad } from "@/lib/disponibilidad";
 import { cargaPartidos, claveEquipo, resumenPorEquipo, type Partido } from "@/lib/partidos";
 import { fechaLocal } from "@/lib/presentismo";
 import { porDivision, type Jugador } from "@/lib/types";
@@ -39,6 +39,7 @@ interface Datos {
   siguientes: Partido[]; // de la temporada siguiente (solo si se mira la actual): suman a "Próximos"
   jugadores: Jugador[];
   estados: Record<string, EstadoDisponibilidad>; // disponibilidad de hoy
+  condiciones: Record<string, string>; // con qué juegan los "tocados" (si se ven las lesiones)
 }
 
 export default function PartidosPage() {
@@ -95,11 +96,13 @@ export default function PartidosPage() {
         .map((d) => ({ id: d.id, ...(d.data() as Omit<Jugador, "id">) }))
         .filter((j) => j.activo !== false)
         .sort((a, b) => `${a.apellido} ${a.nombre}`.localeCompare(`${b.apellido} ${b.nombre}`, "es"));
+      const filas = disponibilidadDe(jugadores, lesiones, fechaLocal());
       setDatos({
         partidos,
         siguientes,
         jugadores,
-        estados: Object.fromEntries(disponibilidadDe(jugadores, lesiones, fechaLocal()).map((f) => [f.jugadorId, f.estado])),
+        estados: Object.fromEntries(filas.map((f) => [f.jugadorId, f.estado])),
+        condiciones: condicionesDe(filas),
       });
     } catch (e) {
       setError((e as Error).message);
@@ -423,6 +426,7 @@ export default function PartidosPage() {
               equipos={equipos}
               jugadores={datos.jugadores}
               estados={datos.estados}
+              condiciones={datos.condiciones}
               onCancelar={() => setAbierto(null)}
               onGuardar={async (equipoId, d, planilla, formacionDe) => {
                 await guardarPartido({ id: abierto === "nuevo" ? null : abierto.id, divisionId: div, equipoId, datos: d, planilla, uid, formacionDe });
