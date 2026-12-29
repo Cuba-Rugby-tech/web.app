@@ -165,6 +165,28 @@ export function buscarEjercicios(ejercicios: Ejercicio[], texto: string): Ejerci
     .sort((a, b) => Number(n(b).startsWith(q)) - Number(n(a).startsWith(q)));
 }
 
+// Videoteca de gimnasio (12/2026): por texto y grupo muscular; primero los que tienen video o nota
+export function videoteca(ejercicios: Ejercicio[], texto: string, grupo: Grupo | ""): Ejercicio[] {
+  const conAyuda = (e: Ejercicio) => Number(!!e.video) * 2 + Number(!!e.nota);
+  return buscarEjercicios(ejercicios, texto)
+    .filter((e) => !grupo || e.grupo === grupo)
+    .sort((a, b) => conAyuda(b) - conAyuda(a));
+}
+
+// Los que todavía no tienen video, separados entre los que se usan en alguna rutina (los más urgentes) y el resto
+export function faltanVideo(ejercicios: Ejercicio[], rutinas: Pick<Rutina, "ejercicios">[]) {
+  const usados = new Set(rutinas.flatMap((r) => r.ejercicios.map((l) => l.ejercicioId)));
+  const faltan = ejercicios.filter((e) => !e.video);
+  return {
+    enRutinas: faltan.filter((e) => usados.has(e.id)),
+    resto: faltan.filter((e) => !usados.has(e.id)),
+  };
+}
+
+// Búsqueda en YouTube para que el PF elija el video (la app no elige ni carga ninguno)
+export const busquedaYoutube = (nombre: string) =>
+  `https://www.youtube.com/results?search_query=${encodeURIComponent(`${nombre} técnica ejercicio gimnasio`)}`;
+
 // "Press inclinado c/ mancuernas" → "press-inclinado-c-mancuernas"
 export const idEjercicio = (nombre: string) =>
   nombre

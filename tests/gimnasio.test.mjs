@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { ejerciciosDelJugador, epley, lunesDe, resumenSemana, semanasDelJugador, sumarDias, totalesSemana, variacion, cargaInterna, catalogo, jugadoresDeRutina, planificado, resumenSesion, tonelaje, validarDuracion, validarRegistro, EJERCICIOS_BASE, idEjercicio, kgDesdePct, rutinasPara, textoLinea, validarEjercicio, validarRutina, totalesConAvisos, validarAviso, sesionesConAvisos, vigente, validarHasta, validarDetalle, adherencia, promedioWellness, maximosDelJugador, validarEjerciciosHechos, lineasDeAviso, pctDe1RM, semanaDelPlan, rutinaDeSemana, textoProgresion, validarPlan, abreEnSemanaActual } from "../src/lib/gimnasio.ts";
+import { ejerciciosDelJugador, epley, lunesDe, resumenSemana, semanasDelJugador, sumarDias, totalesSemana, variacion, cargaInterna, catalogo, jugadoresDeRutina, planificado, resumenSesion, tonelaje, validarDuracion, validarRegistro, EJERCICIOS_BASE, idEjercicio, kgDesdePct, rutinasPara, textoLinea, validarEjercicio, validarRutina, totalesConAvisos, validarAviso, sesionesConAvisos, vigente, validarHasta, validarDetalle, adherencia, promedioWellness, maximosDelJugador, validarEjerciciosHechos, lineasDeAviso, pctDe1RM, semanaDelPlan, rutinaDeSemana, textoProgresion, validarPlan, abreEnSemanaActual, videoteca, faltanVideo, busquedaYoutube } from "../src/lib/gimnasio.ts";
 
 test("idEjercicio arma un id sin tildes ni símbolos", () => {
   assert.equal(idEjercicio("Press inclinado c/ mancuernas"), "press-inclinado-c-mancuernas");
@@ -384,4 +384,30 @@ test("tablero: los lunes abre en la semana actual si ya hay sesiones", () => {
   assert.equal(abreEnSemanaActual("2026-12-28", {}), false); // lunes sin sesiones
   assert.equal(abreEnSemanaActual("2026-12-28", undefined), false);
   assert.equal(abreEnSemanaActual("2026-12-29", { j1: {} }), false); // martes: semana pasada
+});
+
+test("videoteca: busca, filtra por grupo y pone primero los que tienen video o nota", () => {
+  const c = catalogo([], {
+    plancha: { video: "https://youtu.be/abcdefghijk", nota: null },
+    "dead-bug": { video: null, nota: "Lumbar apoyada" },
+  });
+  assert.deepEqual(videoteca(c, "", "").slice(0, 2).map((e) => e.id), ["plancha", "dead-bug"]);
+  assert.equal(videoteca(c, "", "").length, c.length);
+  assert.ok(videoteca(c, "", "core").every((e) => e.grupo === "core"));
+  assert.deepEqual(videoteca(c, "BULGARA", "").map((e) => e.id), ["sentadilla-bulgara"]);
+  assert.equal(videoteca(c, "bulgara", "core").length, 0);
+});
+
+test("faltanVideo separa los que se usan en rutinas", () => {
+  const c = catalogo([], { banca: { video: "https://youtu.be/abcdefghijk", nota: null }, remo: { video: null, nota: "Espalda neutra" } });
+  const linea = (ejercicioId) => ({ ejercicioId, series: 3, reps: 8 });
+  const f = faltanVideo(c, [{ ejercicios: [linea("banca"), linea("remo")] }, { ejercicios: [linea("remo")] }]);
+  assert.deepEqual(f.enRutinas.map((e) => e.id), ["remo"]);
+  assert.equal(f.enRutinas.length + f.resto.length, c.length - 1);
+});
+
+test("busquedaYoutube codifica el nombre", () => {
+  const u = new URL(busquedaYoutube("Subidas & 1/4"));
+  assert.equal(u.hostname, "www.youtube.com");
+  assert.match(u.searchParams.get("search_query"), /^Subidas & 1\/4 /);
 });
