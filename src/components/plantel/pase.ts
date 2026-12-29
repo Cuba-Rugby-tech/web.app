@@ -11,6 +11,8 @@ export async function pasarJugadores(anio: number): Promise<number> {
   const db = getDb();
   const marca = doc(db, "temporadas", String(anio));
   if ((await getDoc(marca)).data()?.paseJugadores) return 0;
+  // Antes de tocar jugadores: las reglas rechazan la marca de un año futuro (dispositivo con la fecha adelantada)
+  await setDoc(marca, { paseJugadores: null }, { merge: true });
   const snap = await getDocs(collection(db, "jugadores"));
   const cambios = snap.docs.flatMap((d) => {
     const c = paseDe(d.data() as JugadorPase, anio);

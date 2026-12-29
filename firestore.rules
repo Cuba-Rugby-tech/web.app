@@ -227,7 +227,11 @@ service cloud.firestore {
 
     match /temporadas/{anio} {
       allow read: if tienePerfil();
-      allow write: if esAdmin();
+      // La marca del pase de año (paseJugadores) no se puede poner para un año futuro: el año sale del reloj del
+      // servidor, no del dispositivo (12/2026 un dispositivo con la fecha en 2027 escribió datos de 2027)
+      allow create, update: if esAdmin()
+        && (!('paseJugadores' in request.resource.data) || int(anio) <= int(temporadaActual()));
+      allow delete: if esAdmin();
 
       // Equipos de cada división: los administran admin y coordinación (/admin/divisiones/)
       match /equipos/{equipoId} {
