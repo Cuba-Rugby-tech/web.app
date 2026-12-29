@@ -12,12 +12,12 @@ import {
   ESTADOS_DISPONIBILIDAD,
   ORDEN_DISPONIBILIDAD,
   resumenDisponibilidad,
+  textoDetalle,
   type EstadoDisponibilidad,
   type FilaDisponibilidad,
 } from "@/lib/disponibilidad";
 import { nombreVista, VISTAS } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
-import { textoZona } from "@/lib/lesiones";
 import { fechaLocal } from "@/lib/presentismo";
 import type { Jugador, Perfil } from "@/lib/types";
 
@@ -30,6 +30,7 @@ const COLOR: Record<EstadoDisponibilidad, string> = {
   lesionado: "bg-red-400",
   revisar: "bg-green-400",
   noApto: "bg-red-700",
+  tocado: "bg-orange-400",
 };
 
 const fechaCorta = (f: string) => f.split("-").reverse().join("/");
@@ -68,7 +69,7 @@ export function PanelDisponibilidad({ perfil, divisiones }: { perfil: Perfil; di
   const sub = (f: FilaDisponibilidad) =>
     [
       conVista ? nombreVista(f.divisionId) : null,
-      f.lesion ? textoZona(f.lesion) : null,
+      textoDetalle(f),
       f.aptoHasta && f.apto !== "vigente" ? `apto ${f.apto === "vencido" ? "venció" : "vence"} ${fechaCorta(f.aptoHasta)}` : null,
     ]
       .filter(Boolean)

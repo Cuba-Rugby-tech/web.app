@@ -30,6 +30,7 @@ import { BotonLinkResultados } from "@/components/resultados/BotonLinkResultados
 import { TituloConEscudos } from "@/components/partidos/EscudoRival";
 import { fechaPartido } from "@/components/partidos/ItemPartido";
 import {
+  condicionesDe,
   disponibilidadDe,
   ESTADOS_DISPONIBILIDAD,
   puedeCompetir,
@@ -62,6 +63,7 @@ import { esStaff, type Jugador, type Perfil } from "@/lib/types";
 
 const ORDEN: EstadoDisponibilidad[] = [
   "disponible",
+  "tocado",
   "revisar",
   "recuperacion",
   "noApto",
@@ -84,6 +86,7 @@ export default function DiaDePartidoPage() {
   const [estados, setEstados] = useState<Record<string, EstadoDisponibilidad>>(
     {},
   );
+  const [condiciones, setCondiciones] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [eligiendo, setEligiendo] = useState<number | null>(null);
   const [pestana, setPestana] = useState<"formacion" | "vivo">("formacion");
@@ -137,14 +140,11 @@ export default function DiaDePartidoPage() {
             ),
           );
         setJugadores(js);
+        const filas = disponibilidadDe(js, lesiones, fechaLocal());
         setEstados(
-          Object.fromEntries(
-            disponibilidadDe(js, lesiones, fechaLocal()).map((f) => [
-              f.jugadorId,
-              f.estado,
-            ]),
-          ),
+          Object.fromEntries(filas.map((f) => [f.jugadorId, f.estado])),
         );
+        setCondiciones(condicionesDe(filas));
       })
       .catch((e) => vigente && setError((e as Error).message));
     return () => {
@@ -265,7 +265,9 @@ export default function DiaDePartidoPage() {
         <span className="w-full truncate text-center text-xs text-texto">
           {jid ? nombre(jid) : (NOMBRES_POSICION[camiseta] ?? "Elegir")}
         </span>
-        {jid && e && e !== "disponible" && <Semaforo estado={e} />}
+        {jid && e && e !== "disponible" && (
+          <Semaforo estado={e} detalle={condiciones[jid]} />
+        )}
       </button>
     );
   }
@@ -442,6 +444,7 @@ export default function DiaDePartidoPage() {
           planilla={planilla}
           jugadores={jugadores}
           estados={estados}
+          condiciones={condiciones}
           onCerrar={() => setEligiendo(null)}
           onElegir={async (jid) => {
             setEligiendo(null);
@@ -462,6 +465,7 @@ function Selector({
   planilla,
   jugadores,
   estados,
+  condiciones,
   onCerrar,
   onElegir,
   onQuitar,
@@ -470,6 +474,7 @@ function Selector({
   planilla: Planilla;
   jugadores: Jugador[];
   estados: Record<string, EstadoDisponibilidad>;
+  condiciones: Record<string, string>;
   onCerrar: () => void;
   onElegir: (jugadorId: string) => void;
   onQuitar: (jugadorId: string) => void;
@@ -557,8 +562,9 @@ function Selector({
                       </span>
                       <span className="block truncate text-xs text-tenue">
                         {textoPuesto(j)}
-                        {!puedeCompetir(e) &&
+                        {(!puedeCompetir(e) || e === "tocado") &&
                           ` · ${ESTADOS_DISPONIBILIDAD[e].texto.toLowerCase()}`}
+                        {condiciones[j.id] && ` · ${condiciones[j.id]}`}
                       </span>
                     </span>
                   </span>

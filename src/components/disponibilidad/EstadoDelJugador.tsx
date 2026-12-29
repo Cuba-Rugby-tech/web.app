@@ -5,8 +5,8 @@ import { useEffect, useState } from "react";
 import { guardarApto, leerDisponibilidadDeJugador } from "@/components/disponibilidad/datos";
 import { COLOR_APTO, Semaforo, TEXTO_APTO } from "@/components/disponibilidad/Semaforo";
 import { leerLesionesDeJugador } from "@/components/lesiones/datos";
-import { disponibilidad, DIAS_AVISO_APTO, ESTADOS_DISPONIBILIDAD, validarApto } from "@/lib/disponibilidad";
-import { textoZona, type Lesion } from "@/lib/lesiones";
+import { disponibilidad, DIAS_AVISO_APTO, ESTADOS_DISPONIBILIDAD, textoDetalle, validarApto } from "@/lib/disponibilidad";
+import type { Lesion } from "@/lib/lesiones";
 import { fechaLocal } from "@/lib/presentismo";
 import type { Jugador, Perfil } from "@/lib/types";
 
@@ -73,9 +73,10 @@ export function EstadoDelJugador({
         <Semaforo estado={d.estado} conTexto />
         <span className="text-xs text-suave">{ESTADOS_DISPONIBILIDAD[d.estado].ayuda}</span>
       </div>
-      {d.lesion && d.lesion.zona && (
+      {d.lesion && textoDetalle(d) && (
         <p className="mt-1 text-xs text-tenue">
-          {d.lesion.estado === "avisada" ? "Aviso" : "Lesión"}: {textoZona(d.lesion)} desde el {fechaCorta(d.lesion.fecha)}
+          {d.lesion.estado === "avisada" ? "Aviso" : "Lesión"}: {textoDetalle(d)}
+          {d.lesion.fecha ? ` · desde el ${fechaCorta(d.lesion.fecha)}` : ""}
         </p>
       )}
       <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">

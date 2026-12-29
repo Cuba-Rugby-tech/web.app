@@ -73,8 +73,10 @@ export function FormPartido({
   onCancelar,
   onBorrar,
   estados = {},
+  condiciones = {},
 }: {
   estados?: Record<string, EstadoDisponibilidad>; // disponibilidad de hoy (para la convocatoria)
+  condiciones?: Record<string, string>; // con qué juegan los "tocados"
   partido: Partido | null;
   divisionId: string;
   partidos: Partido[]; // de la división (para precargar la última formación)
@@ -141,7 +143,10 @@ export function FormPartido({
     const j = jugadores.find((x) => x.id === jid);
     return j ? `${j.apellido}, ${j.nombre}` : "Jugador de otra división";
   };
-  const marca = (jid: string) => (estado === "programado" && estados[jid] && !puedeCompetir(estados[jid]) ? `${ESTADOS_DISPONIBILIDAD[estados[jid]].emoji} ` : "");
+  // "Tocados" (no 100%): pueden jugar, pero se marcan 🟠 para tenerlo en cuenta
+  const tocados = estado === "programado" ? [...elegidos].filter((jid) => estados[jid] === "tocado") : [];
+  const marca = (jid: string) =>
+    estado === "programado" && estados[jid] && (!puedeCompetir(estados[jid]) || estados[jid] === "tocado") ? `${ESTADOS_DISPONIBILIDAD[estados[jid]].emoji} ` : "";
 
   const cambiar = (i: number, cambio: Partial<Fila>) => {
     setTocada(true);
@@ -288,6 +293,12 @@ export function FormPartido({
           <p className="mt-2 rounded-xl bg-red-500/10 p-2 text-sm text-red-300">
             ⚠ No pueden competir hoy:{" "}
             {noAptos.map((jid) => `${nombreDe(jid)} (${ESTADOS_DISPONIBILIDAD[estados[jid]].emoji} ${ESTADOS_DISPONIBILIDAD[estados[jid]].texto.toLowerCase()})`).join(", ")}.
+          </p>
+        )}
+        {tocados.length > 0 && (
+          <p className="mt-2 rounded-xl bg-orange-400/10 p-2 text-sm text-orange-200">
+            {ESTADOS_DISPONIBILIDAD.tocado.emoji} Juegan tocados (no 100%):{" "}
+            {tocados.map((jid) => (condiciones[jid] ? `${nombreDe(jid)} (${condiciones[jid]})` : nombreDe(jid))).join(", ")}.
           </p>
         )}
 

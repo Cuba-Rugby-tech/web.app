@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import type { DatosLesion } from "@/components/lesiones/datos";
 import { fechaCorta } from "@/components/lesiones/ItemLesion";
-import { ETAPAS, type Etapa } from "@/lib/disponibilidad";
+import { ESTADOS_DISPONIBILIDAD, ETAPAS, MAX_CONDICION, type Etapa } from "@/lib/disponibilidad";
 import { fechaLocal } from "@/lib/presentismo";
 import {
   CONTEXTOS,
@@ -87,6 +87,7 @@ export function FormLesion({
   const [estado, setEstado] = useState<EstadoLesion>(staff ? (lesion?.estado === "alta" ? "alta" : "activa") : "avisada");
   const [fechaAlta, setFechaAlta] = useState(lesion?.fechaAlta ?? "");
   const [etapa, setEtapa] = useState<Etapa>(lesion?.etapa ?? "baja");
+  const [condicion, setCondicion] = useState(lesion?.condicion ?? "");
   const [estimado, setEstimado] = useState(lesion?.diasEstimados ? String(lesion.diasEstimados) : "");
   const diasEstimados = estimado.trim() ? Number(estimado) : null;
   const [comentario, setComentario] = useState(lesion?.comentario ?? "");
@@ -107,6 +108,7 @@ export function FormLesion({
       fechaAlta: estado === "alta" ? fechaAlta : null,
       diasEstimados: staff ? diasEstimados : null,
       etapa: staff && estado === "activa" ? etapa : null,
+      condicion: staff && estado === "activa" && etapa === "apto" ? condicion.trim() || null : null,
       comentario: comentario.trim() || null,
     };
     const e = validarLesion(datos, hoy);
@@ -190,10 +192,27 @@ export function FormLesion({
             <Campo titulo="Etapa (disponibilidad)">
               {ETAPAS.map((e) => (
                 <Opcion key={e.valor} activo={etapa === e.valor} onClick={() => setEtapa(e.valor)}>
-                  {e.valor === "baja" ? "🔴" : "🟡"} {e.texto} · {e.ayuda.toLowerCase()}
+                  {ESTADOS_DISPONIBILIDAD[e.valor === "baja" ? "lesionado" : e.valor === "apto" ? "tocado" : "recuperacion"].emoji} {e.texto} ·{" "}
+                  {e.ayuda.toLowerCase()}
                 </Opcion>
               ))}
             </Campo>
+          )}
+          {estado === "activa" && etapa === "apto" && (
+            <div className="mt-3">
+              <label className="text-sm text-suave" htmlFor="condicion-lesion">
+                ¿Con qué condición juega? <span className="text-tenue">(opcional, lo ve el jugador)</span>
+              </label>
+              <input
+                id="condicion-lesion"
+                value={condicion}
+                onChange={(e) => setCondicion(e.target.value)}
+                maxLength={MAX_CONDICION}
+                placeholder="Ej.: con vendaje funcional en tobillo"
+                className="mt-1 w-full rounded-xl border border-borde bg-superficie px-3 py-2 text-sm text-texto"
+              />
+              <p className="mt-1 text-xs text-tenue">Queda marcado 🟠 tocado (no 100%): se puede convocar. La lesión sigue abierta hasta el alta.</p>
+            </div>
           )}
           {estado === "alta" && (
             <div className="mt-3">

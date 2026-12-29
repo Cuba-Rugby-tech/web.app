@@ -1,3 +1,4 @@
+import { ESTADOS_DISPONIBILIDAD, ETAPAS } from "@/lib/disponibilidad";
 import { diasDe, ESTADOS, gravedadDe, superoEstimado, textoContexto, textoTipo, textoZona, type EstadoLesion, type Gravedad, type Lesion, vueltaEstimada } from "@/lib/lesiones";
 
 const COLOR_ESTADO: Record<EstadoLesion, string> = {
@@ -52,6 +53,12 @@ export function ItemLesion({ lesion, titulo }: { lesion: Lesion; titulo?: React.
               {supero ? ")" : ""}
             </span>
           )}
+        </p>
+      )}
+      {lesion.estado === "activa" && lesion.etapa === "apto" && (
+        <p className="mt-0.5 text-sm text-orange-300">
+          {ESTADOS_DISPONIBILIDAD.tocado.emoji} {ETAPAS.find((e) => e.valor === "apto")?.texto}
+          {lesion.condicion ? ` · ${lesion.condicion}` : ""}
         </p>
       )}
       {lesion.comentario && <p className="mt-1 text-sm italic text-tenue">“{lesion.comentario}”</p>}
