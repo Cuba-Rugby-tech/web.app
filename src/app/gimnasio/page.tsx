@@ -34,6 +34,8 @@ import { useConfirmar } from "@/components/ui/Confirmacion";
 import { DIVISIONES, nombreDivision, TEMPORADA_ACTUAL } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import {
+  busquedaYoutube,
+  faltanVideo,
   cargaGimnasio,
   catalogo,
   GRUPOS,
@@ -526,6 +528,7 @@ export default function GimnasioPage() {
       {verEjercicios && (
         <Ejercicios
           ejercicios={ejercicios}
+          divisiones={misDivisiones.map((d) => d.id)}
           onCerrar={() => setVerEjercicios(false)}
           onDetalle={async (id, d) => {
             await guardarDetalle(id, d, uid);
@@ -559,12 +562,14 @@ export default function GimnasioPage() {
 
 function Ejercicios({
   ejercicios,
+  divisiones,
   onCerrar,
   onDetalle,
   onCrear,
   onBorrar,
 }: {
   ejercicios: Ejercicio[];
+  divisiones: string[];
   onCerrar: () => void;
   onDetalle: (id: string, d: DetalleEjercicio) => Promise<void>;
   onCrear: (nombre: string, grupo: Grupo, test: TestRM | null) => Promise<void>;
@@ -575,6 +580,30 @@ function Ejercicios({
   const [test, setTest] = useState<TestRM | "">("");
   const [error, setError] = useState<string | null>(null);
   const [editando, setEditando] = useState<string | null>(null); // ejercicio con video / nota abiertos
+  const [soloFaltan, setSoloFaltan] = useState(false);
+  const [rutinas, setRutinas] = useState<Rutina[] | null>(null); // de todas sus divisiones, para priorizar los que faltan
+
+  // Se leen recién al tocar "Faltan"
+  async function verFaltan() {
+    setSoloFaltan(true);
+    if (rutinas) return;
+    try {
+      setRutinas((await Promise.all(divisiones.map((d) => leerRutinas(d)))).flat());
+    } catch (x) {
+      setError(`No se pudieron leer las rutinas: ${(x as Error).message}`);
+    }
+  }
+
+  const conVideo = ejercicios.filter((e) => e.video).length;
+  const faltan = faltanVideo(ejercicios, rutinas ?? []);
+  const secciones = !soloFaltan
+    ? GRUPOS.map((g) => ({ id: g.id as string, texto: g.texto, es: ejercicios.filter((e) => e.grupo === g.id) }))
+    : rutinas
+      ? [
+          { id: "rutinas", texto: `En rutinas de división (${faltan.enRutinas.length})`, es: faltan.enRutinas },
+          { id: "resto", texto: `El resto (${faltan.resto.length})`, es: faltan.resto },
+        ]
+      : [{ id: "faltan", texto: "Sin video", es: faltan.resto }];
 
   async function crear() {
     const e = validarEjercicio(nombre, ejercicios);
@@ -654,9 +683,22 @@ function Ejercicios({
           </button>
         </div>
         {error && <p className="mt-2 text-sm text-red-300">{error}</p>}
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Opcion activo={!soloFaltan} onClick={() => setSoloFaltan(false)}>
+            Todos
+          </Opcion>
+          <Opcion activo={soloFaltan} onClick={verFaltan}>
+            Faltan ({ejercicios.length - conVideo})
+          </Opcion>
+          <span className="ml-auto text-xs text-tenue">
+            Con video: {conVideo} de {ejercicios.length}
+          </span>
+        </div>
         <ul className="mt-3 overflow-y-auto">
-          {GRUPOS.map((g) => {
-            const es = ejercicios.filter((e) => e.grupo === g.id);
+          {soloFaltan && conVideo === ejercicios.length && (
+            <li className="text-sm text-suave">Todos los ejercicios tienen video.</li>
+          )}
+          {secciones.map(({ es, ...g }) => {
             if (!es.length) return null;
             return (
               <li key={g.id} className="mt-2">
@@ -758,6 +800,15 @@ function FormDetalle({
           className={campo}
         />
       </label>
+      <a
+        href={busquedaYoutube(e.nombre)}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="mt-1 inline-block text-xs text-acento hover:underline"
+      >
+        Buscar en YouTube ↗
+      </a>
+      <p className="mt-1 text-xs text-tenue">Miralo entero antes de guardarlo: lo ven todos los jugadores.</p>
       <label className="mt-2 block text-xs text-suave">
         Nota técnica (la ve el jugador)
         <textarea

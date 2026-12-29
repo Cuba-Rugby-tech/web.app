@@ -18,6 +18,7 @@ import {
 import { borrarBorrador, Entrenar, leerBorrador } from "@/components/gimnasio/Entrenar";
 import { LineasRutina } from "@/components/gimnasio/LineasRutina";
 import { RankingGimnasioJugador } from "@/components/gimnasio/RankingGimnasioJugador";
+import { VideotecaGimnasio } from "@/components/gimnasio/VideotecaGimnasio";
 import { Opcion } from "@/components/lesiones/FormLesion";
 import { BarraApp } from "@/components/navegacion/BarraApp";
 import { leerTestsJugador, type ResultadosJugador } from "@/components/tests/datos";
@@ -60,7 +61,7 @@ import type { Jugador } from "@/lib/types";
 // Gimnasio del jugador (ampliación autorizada por los admins, 12/2026): ve las rutinas de su división
 // y las rutinas individuales que le asignaron (vigentes),
 // y avisa cuando hizo una (rápido, o serie por serie con "Empezar"). El aviso cuenta directo para el objetivo
-// semanal. Regla de oro: no se envía nada.
+// semanal. En la solapa Ejercicios ve todo el catálogo con el video y la nota del PF. Regla de oro: no se envía nada.
 
 interface Datos {
   jugador: Jugador;
@@ -94,6 +95,7 @@ export default function MiGimnasioPage() {
   // Lo que se entrenó, para el aviso: series tildadas y minutos
   // Lo que se entrenó con Empezar (ya guardado si tiene series), para sumar RPE y wellness al cerrar
   const [hecho, setHecho] = useState<Hecho | null>(null);
+  const [verVideoteca, setVerVideoteca] = useState(false); // solapa Ejercicios
   const confirmar = useConfirmar();
   const hoy = fechaLocal();
 
@@ -188,6 +190,17 @@ export default function MiGimnasioPage() {
           <p className="mt-6 text-tenue">Cargando…</p>
         ) : (
           <>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Opcion activo={!verVideoteca} onClick={() => setVerVideoteca(false)}>
+                Mis rutinas
+              </Opcion>
+              <Opcion activo={verVideoteca} onClick={() => setVerVideoteca(true)}>
+                Ejercicios
+              </Opcion>
+            </div>
+            {verVideoteca && <VideotecaGimnasio ejercicios={datos.ejercicios} />}
+            {/* Oculto y no desmontado: no se pierde un aviso a medio completar */}
+            <div hidden={verVideoteca}>
             <section className="mt-4 rounded-2xl border border-borde bg-superficie p-5">
               <h2 className="etiqueta text-tenue">Esta semana</h2>
               <p className="titulo mt-2 text-4xl text-texto">
@@ -370,6 +383,7 @@ export default function MiGimnasioPage() {
               Lo que avisás lo ve tu staff y el preparador físico, y cuenta para el objetivo semanal. Podés avisar hasta{" "}
               {DIAS_AVISO} días después.
             </p>
+            </div>
           </>
         )}
       </main>
