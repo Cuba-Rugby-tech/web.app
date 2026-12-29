@@ -12,12 +12,12 @@ import {
   ESTADOS_DISPONIBILIDAD,
   ORDEN_DISPONIBILIDAD,
   resumenDisponibilidad,
+  textoDetalle,
   type EstadoDisponibilidad,
   type FilaDisponibilidad,
 } from "@/lib/disponibilidad";
 import { nombreVista, VISTAS } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
-import { textoZona } from "@/lib/lesiones";
 import { fechaLocal } from "@/lib/presentismo";
 import type { Jugador, Perfil } from "@/lib/types";
 
@@ -69,8 +69,7 @@ export function PanelDisponibilidad({ perfil, divisiones }: { perfil: Perfil; di
   const sub = (f: FilaDisponibilidad) =>
     [
       conVista ? nombreVista(f.divisionId) : null,
-      f.lesion ? textoZona(f.lesion) : null,
-      f.estado === "tocado" ? f.lesion?.condicion : null,
+      textoDetalle(f),
       f.aptoHasta && f.apto !== "vigente" ? `apto ${f.apto === "vencido" ? "venció" : "vence"} ${fechaCorta(f.aptoHasta)}` : null,
     ]
       .filter(Boolean)

@@ -2,7 +2,7 @@
 
 import { collection, deleteField, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from "firebase/firestore";
 
-import { lesionesDeResumen, estadoPorLesiones, mismoResumen, resumenDeLesiones } from "@/lib/disponibilidad";
+import { detalleLesion, lesionDelEstado, lesionesDeResumen, mismoResumen, resumenCompleto } from "@/lib/disponibilidad";
 import { getDb } from "@/lib/firebase/client";
 import { gestionaLesiones, type Lesion } from "@/lib/lesiones";
 import type { Perfil } from "@/lib/types";
@@ -21,21 +21,30 @@ export async function leerLesionesAbiertas(divisiones: string[]): Promise<Lesion
 }
 
 // ---------- Resumen de disponibilidad (disponibilidad/{división}) ----------
-// Solo el estado de cada jugador con lesión abierta. Lo lee el preparador físico, que no ve las lesiones.
+// El estado de cada jugador con lesión abierta (jugadores) y lo básico de esa lesión (detalle: tipo + zona + lado, sin
+// comentario, condición, fechas ni notas; decisión 12/2026). Lo lee el preparador físico, que no ve las lesiones.
+// Los resúmenes viejos no tienen detalle: se completa solo al sincronizar.
 
 const resumenRef = (divisionId: string) => doc(getDb(), "disponibilidad", divisionId);
 
-async function leerResumen(divisionId: string): Promise<Record<string, string>> {
+interface Resumen {
+  jugadores: Record<string, string>;
+  detalle: Record<string, string>;
+}
+
+async function leerResumen(divisionId: string): Promise<Resumen> {
   const s = await getDoc(resumenRef(divisionId));
-  return s.exists() ? ((s.data().jugadores ?? {}) as Record<string, string>) : {};
+  const d = s.exists() ? s.data() : {};
+  return { jugadores: (d.jugadores ?? {}) as Record<string, string>, detalle: (d.detalle ?? {}) as Record<string, string> };
 }
 
 // Si el resumen no coincide con las lesiones, lo corrige (también lo llena la primera vez)
 async function sincronizarResumen(divisiones: string[], lesiones: Lesion[]) {
   for (const div of divisiones) {
-    const calculado = resumenDeLesiones(lesiones.filter((l) => l.divisionId === div));
-    if (mismoResumen(calculado, await leerResumen(div))) continue;
-    await setDoc(resumenRef(div), { jugadores: calculado, actualizada: serverTimestamp() });
+    const calculado = resumenCompleto(lesiones.filter((l) => l.divisionId === div));
+    const actual = await leerResumen(div);
+    if (mismoResumen(calculado.jugadores, actual.jugadores) && mismoResumen(calculado.detalle, actual.detalle)) continue;
+    await setDoc(resumenRef(div), { ...calculado, actualizada: serverTimestamp() });
   }
 }
 
@@ -43,7 +52,12 @@ async function sincronizarResumen(divisiones: string[], lesiones: Lesion[]) {
 // corrige el resumen si quedó desactualizado).
 export async function leerDisponibilidad(perfil: Perfil, divisiones: string[]): Promise<Lesion[]> {
   if (perfil.rol === "preparador") {
-    const rs = await Promise.all(divisiones.map(async (d) => lesionesDeResumen(d, await leerResumen(d))));
+    const rs = await Promise.all(
+      divisiones.map(async (d) => {
+        const r = await leerResumen(d);
+        return lesionesDeResumen(d, r.jugadores, r.detalle);
+      }),
+    );
     return rs.flat();
   }
   const lesiones = await leerLesionesAbiertas(divisiones);
@@ -54,7 +68,7 @@ export async function leerDisponibilidad(perfil: Perfil, divisiones: string[]): 
 // Disponibilidad de un jugador (ficha): el PF desde el resumen
 export async function leerDisponibilidadDeJugador(jugadorId: string, divisionId: string): Promise<Lesion[]> {
   const r = await leerResumen(divisionId);
-  return lesionesDeResumen(divisionId, r[jugadorId] ? { [jugadorId]: r[jugadorId] } : {});
+  return lesionesDeResumen(divisionId, r.jugadores[jugadorId] ? { [jugadorId]: r.jugadores[jugadorId] } : {}, r.detalle);
 }
 
 // Staff / médico / Capitanía / admin: recalcula el estado del jugador después de cargar, editar o borrar una lesión
@@ -62,10 +76,15 @@ export async function actualizarResumenJugador(jugadorId: string, divisionId: st
   const s = await getDocs(
     query(collection(getDb(), "lesiones"), where("jugadorId", "==", jugadorId), where("divisionId", "==", divisionId)),
   );
-  const estado = estadoPorLesiones(s.docs.map((d) => d.data() as Lesion));
+  const r = lesionDelEstado(s.docs.map((d) => d.data() as Lesion).filter((l) => l.estado !== "alta"));
+  const detalle = r ? detalleLesion(r.lesion) : "";
   await setDoc(
     resumenRef(divisionId),
-    { jugadores: { [jugadorId]: estado ?? deleteField() }, actualizada: serverTimestamp() },
+    {
+      jugadores: { [jugadorId]: r?.estado ?? deleteField() },
+      detalle: { [jugadorId]: detalle || deleteField() },
+      actualizada: serverTimestamp(),
+    },
     { merge: true },
   );
 }

@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
 import {
-  condicionesDe, disponibilidad, disponibilidadDe, estadoApto, estadoPorLesiones, lesionesDeResumen, mismoResumen, puedeCompetir,
-  puedeEntrenar, resumenDeLesiones, resumenDisponibilidad, validarApto,
+  condicionesDe, detalleLesion, disponibilidad, disponibilidadDe, estadoApto, estadoPorLesiones, lesionesDeResumen, mismoResumen, puedeCompetir,
+  puedeEntrenar, resumenCompleto, resumenDeLesiones, resumenDisponibilidad, textoDetalle, validarApto,
 } from "../src/lib/disponibilidad.ts";
 
 const HOY = "2026-12-03";
@@ -124,5 +124,47 @@ describe("jugador tocado (lesión 'apto para jugar')", () => {
     const r = resumenDisponibilidad(filas);
     assert.equal(r.porEstado.tocado, 1);
     assert.equal(r.porEstado.disponible, 1);
+  });
+});
+
+describe("lo básico de la lesión para el PF (resumen.detalle)", () => {
+  const VIGENTE = "2027-06-01";
+  const les = (jugadorId, extra) => ({ ...l(jugadorId, "activa", "baja"), comentario: "secreto", condicion: "con tobillera", ...extra });
+
+  test("tipo + zona + lado, sin comentario, condición ni fechas", () => {
+    assert.equal(detalleLesion({ tipo: "ligamentaria", zona: "Tobillo / pie", lado: "der" }), "Ligamentaria / articular · Tobillo / pie (der.)");
+    assert.equal(detalleLesion({ tipo: null, zona: "Rodilla", lado: "ambos" }), "Rodilla (ambos)");
+    assert.equal(detalleLesion({ tipo: "muscular", zona: "Muslo" }), "Muscular · Muslo");
+    assert.ok(detalleLesion({ tipo: "otra", zona: "x".repeat(200) }).length <= 80);
+  });
+
+  test("el detalle es el de la lesión que define el estado (todos los estados con lesión abierta)", () => {
+    const ls = [
+      les("a", { etapa: "apto", zona: "Tobillo / pie", tipo: "ligamentaria", lado: "izq" }),
+      les("a", { etapa: "baja", zona: "Hombro", tipo: "osea" }),
+      les("b", { etapa: "apto", zona: "Tobillo / pie", tipo: "ligamentaria", lado: "der" }),
+      { ...l("c", "avisada"), zona: "Espalda" },
+      { ...les("d", { zona: "Muslo" }), estado: "alta" },
+    ];
+    const r = resumenCompleto(ls);
+    assert.deepEqual(r.jugadores, { a: "lesionado", b: "tocado", c: "revisar" });
+    assert.deepEqual(r.detalle, { a: "Ósea · Hombro", b: "Ligamentaria / articular · Tobillo / pie (der.)", c: "Espalda" });
+    assert.ok(!JSON.stringify(r).includes("secreto") && !JSON.stringify(r).includes("tobillera") && !JSON.stringify(r).includes("2026"));
+  });
+
+  test("el PF lo ve desde el resumen (y tolera resúmenes viejos sin detalle)", () => {
+    const js = [{ id: "b", divisionActual: "plantel", aptoHasta: VIGENTE }];
+    const [f] = disponibilidadDe(js, lesionesDeResumen("plantel", { b: "tocado" }, { b: "Ligamentaria / articular · Tobillo / pie (der.)" }), VIGENTE);
+    assert.equal(f.estado, "tocado");
+    assert.equal(textoDetalle(f), "Ligamentaria / articular · Tobillo / pie (der.)");
+    const [viejo] = disponibilidadDe(js, lesionesDeResumen("plantel", { b: "tocado" }), VIGENTE);
+    assert.equal(viejo.estado, "tocado");
+    assert.equal(textoDetalle(viejo), null);
+  });
+
+  test("quien ve las lesiones: detalle + condición si está tocado", () => {
+    const [f] = disponibilidadDe([{ id: "b", divisionActual: "plantel", aptoHasta: VIGENTE }],
+      [les("b", { etapa: "apto", zona: "Tobillo / pie", tipo: "ligamentaria", lado: "der" })], VIGENTE);
+    assert.equal(textoDetalle(f), "Ligamentaria / articular · Tobillo / pie (der.) · con tobillera");
   });
 });

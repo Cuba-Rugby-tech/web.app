@@ -526,7 +526,7 @@ service cloud.firestore {
 
     // ---------- Resumen de disponibilidad (decisión 12/2026) ----------
     // id = división; jugadores = { jugadorId: 'lesionado' | 'recuperacion' | 'tocado' | 'revisar' } (solo los que tienen una
-    // lesión abierta; sin zona, tipo ni comentario). Lo lee el PF, que no ve las lesiones. Lo escriben quienes
+    // lesión abierta) y detalle (lo básico de esa lesión, abajo). Lo lee el PF, que no ve las lesiones. Lo escriben quienes
     // gestionan lesiones; el jugador solo pone o saca su propio "revisar" al avisar o borrar su aviso.
 
     // Divisiones del club (igual que DIVISIONES en src/lib/estructura.ts)
@@ -546,13 +546,28 @@ service cloud.firestore {
         && d.jugadores.get(jid, 'revisar') == 'revisar';
     }
 
+    // detalle = { jugadorId: lo básico de la lesión } (tipo + zona + lado, ≤ 80; sin comentario, condición, fechas ni
+    // notas; decisión 12/2026). Las reglas no recorren mapas: se valida el largo uniendo los valores, uno por línea
+    // (join no distingue números de textos: la app ignora los valores que no son texto).
+    function detalleValido(d) {
+      let det = d.get('detalle', {});
+      return det is map && det.size() <= 400
+        && (det.size() == 0 || det.values().join('\n').matches('[^\n]{1,80}(\n[^\n]{1,80})*'));
+    }
+
+    // El jugador no toca el detalle (solo su "revisar")
+    function mismoDetalle() {
+      return request.resource.data.get('detalle', {}) == (resource == null ? {} : resource.data.get('detalle', {}));
+    }
+
     match /disponibilidad/{divisionId} {
       allow read: if resource == null || veSalud() || esPF() || esStaffDe(divisionId) || esATDe(divisionId);
       allow create, update: if divisionValida(divisionId)
-        && request.resource.data.keys().hasOnly(['jugadores', 'actualizada'])
+        && request.resource.data.keys().hasOnly(['jugadores', 'detalle', 'actualizada'])
         && request.resource.data.jugadores is map
         && request.resource.data.jugadores.size() <= 400
-        && (gestionaLesion(divisionId) || soloSuAviso(divisionId));
+        && detalleValido(request.resource.data)
+        && (gestionaLesion(divisionId) || (soloSuAviso(divisionId) && mismoDetalle()));
       allow delete: if esAdmin();
     }
 

@@ -12,7 +12,7 @@ import { DIVISIONES, nombreDivision, RAMAS, VISTAS } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
 import { leerDisponibilidad } from "@/components/disponibilidad/datos";
 import { Semaforo } from "@/components/disponibilidad/Semaforo";
-import { condicionesDe, disponibilidadDe, ESTADOS_DISPONIBILIDAD, ORDEN_DISPONIBILIDAD, type EstadoDisponibilidad } from "@/lib/disponibilidad";
+import { disponibilidadDe, ESTADOS_DISPONIBILIDAD, textoDetalle, ORDEN_DISPONIBILIDAD, type EstadoDisponibilidad } from "@/lib/disponibilidad";
 import { veDisponibilidad, type Lesion } from "@/lib/lesiones";
 import { FotoJugador } from "@/components/perfil/FotoJugador";
 import { fechaLocal } from "@/lib/presentismo";
@@ -74,9 +74,11 @@ export default function PlantelPage() {
       .catch(() => setLesiones([]));
   }, [perfil, veDispo]);
 
-  const [dispo, condiciones] = useMemo(() => {
+  const [dispo, detalles] = useMemo(() => {
     const filas = disponibilidadDe(jugadores ?? [], lesiones ?? [], fechaLocal());
-    return [new Map(filas.map((f) => [f.jugadorId, f.estado])), condicionesDe(filas)] as const;
+    // Tooltip del semáforo: lo básico de la lesión (el PF, desde el resumen) y la condición si está tocado
+    const detalles = Object.fromEntries(filas.flatMap((f) => (textoDetalle(f) ? [[f.jugadorId, textoDetalle(f)!]] : [])));
+    return [new Map(filas.map((f) => [f.jugadorId, f.estado])), detalles] as const;
   }, [jugadores, lesiones]);
 
   // ?jugador=ID (desde el Inicio): abre su ficha
@@ -238,7 +240,7 @@ export default function PlantelPage() {
                     <td className="py-2 pr-3">{nombreEquipo(j) || "—"}</td>
                     <td className="py-2 pr-3">{textoPuesto(j)}</td>
                     <td className="py-2 pr-3">{edad(j.fechaNac) ?? "—"}</td>
-                    {veDispo && <td className="py-2">{dispo.get(j.id) && lesiones ? <Semaforo estado={dispo.get(j.id)!} conTexto detalle={condiciones[j.id]} /> : null}</td>}
+                    {veDispo && <td className="py-2">{dispo.get(j.id) && lesiones ? <Semaforo estado={dispo.get(j.id)!} conTexto detalle={detalles[j.id]} /> : null}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -254,7 +256,7 @@ export default function PlantelPage() {
                     <FotoJugador jugadorId={j.id} iniciales={iniciales(j)} tamano="h-11 w-11 text-sm" diferida />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-2 font-semibold text-texto">
-                        {veDispo && lesiones && dispo.get(j.id) && <Semaforo estado={dispo.get(j.id)!} detalle={condiciones[j.id]} />}
+                        {veDispo && lesiones && dispo.get(j.id) && <Semaforo estado={dispo.get(j.id)!} detalle={detalles[j.id]} />}
                         {j.apellido}, {j.nombre}
                       </span>
                       <span className="block text-sm text-tenue">

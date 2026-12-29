@@ -1236,6 +1236,22 @@ describe("resumen de disponibilidad", () => {
     await assertFails(deleteDoc(ref(JUG)));
   });
 
+  test("detalle (lo básico de la lesión para el PF): ≤ 80, solo quien gestiona lesiones; el jugador no lo toca", async () => {
+    const det = { "11111111": "Ligamentaria / articular · Tobillo / pie (der.)" };
+    await assertSucceeds(setDoc(ref(STAFF), { ...resumen({ "11111111": "tocado" }), detalle: det }));
+    await assertSucceeds(getDoc(ref(PF)));
+    await assertSucceeds(setDoc(ref(MED), { ...resumen({ "11111111": "tocado", "44444444": "lesionado" }), detalle: { ...det, "44444444": "x".repeat(80) } }));
+    await assertFails(setDoc(ref(MED), { ...resumen({ "44444444": "lesionado" }), detalle: { "44444444": "x".repeat(81) } }));
+    await assertFails(setDoc(ref(MED), { ...resumen({ "44444444": "lesionado" }), detalle: { "44444444": "" } }));
+    await assertFails(setDoc(ref(MED), { ...resumen({}), detalle: "texto" }));
+    for (const u of [PF, AT]) await assertFails(setDoc(ref(u), { ...resumen({}), detalle: {} }));
+    // El jugador pone su "revisar" sin tocar el detalle, pero no lo puede cambiar
+    await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), "disponibilidad", "plantel"), { jugadores: {}, detalle: { "44444444": "Ósea · Hombro" } }));
+    await assertSucceeds(setDoc(ref(JUG), resumen({ "11111111": "revisar" }), { merge: true }));
+    await assertFails(setDoc(ref(JUG), { detalle: { "11111111": "Muslo" } }, { merge: true }));
+    await assertFails(setDoc(ref(JUG), { detalle: { "44444444": deleteField() } }, { merge: true }));
+  });
+
   test("'tocado': lo pone quien gestiona lesiones, el PF lo lee y el jugador no lo pisa", async () => {
     await assertSucceeds(setDoc(ref(STAFF), resumen({ "11111111": "tocado" })));
     await assertSucceeds(getDoc(ref(PF)));
