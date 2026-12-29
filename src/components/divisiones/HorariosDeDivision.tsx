@@ -6,8 +6,16 @@ import { useEffect, useState } from "react";
 import { getDb } from "@/lib/firebase/client";
 import { DIAS, horarioValido, LUGARES, ordenarHorarios, type Horario } from "@/lib/horarios";
 
-// Editor de entrenamientos (día, hora y lugar) de una división. Lo usan admin y coordinación.
-export function HorariosDeDivision({ divisionId, horarios }: { divisionId: string; horarios: Horario[] }) {
+// Editor de entrenamientos (día, hora y lugar) de una división. Lo usan admin y coordinación desde el Calendario.
+export function HorariosDeDivision({
+  divisionId,
+  horarios,
+  onGuardado,
+}: {
+  divisionId: string;
+  horarios: Horario[];
+  onGuardado?: () => void | Promise<void>; // para refrescar el calendario
+}) {
   const [lista, setLista] = useState<Horario[]>(horarios);
   const [estado, setEstado] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
   const [guardando, setGuardando] = useState(false);
@@ -28,6 +36,7 @@ export function HorariosDeDivision({ divisionId, horarios }: { divisionId: strin
       await updateDoc(doc(getDb(), "divisiones", divisionId), { horarios: ordenados });
       setLista(ordenados);
       setEstado({ tipo: "ok", texto: "✓ Horarios guardados" });
+      await onGuardado?.();
     } catch (e) {
       setEstado({ tipo: "error", texto: (e as Error).message });
     } finally {

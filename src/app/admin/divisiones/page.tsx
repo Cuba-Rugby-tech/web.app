@@ -11,9 +11,7 @@ import {
   planVacio,
   type PlanMigracion,
 } from "@/components/divisiones/migrarEstructura";
-import { HorariosDeDivision } from "@/components/divisiones/HorariosDeDivision";
 import { ModulosDeDivision } from "@/components/divisiones/ModulosDeDivision";
-import { TemporadaDeDivision } from "@/components/divisiones/TemporadaDeDivision";
 import { QRDeDivision } from "@/components/divisiones/QRDeDivision";
 import { GenerarAsistenciaJugadores } from "@/components/presentismo/GenerarAsistenciaJugadores";
 import { useDivisiones } from "@/components/divisiones/useDivisiones";
@@ -23,10 +21,6 @@ import { BarraApp } from "@/components/navegacion/BarraApp";
 import { useConfirmar } from "@/components/ui/Confirmacion";
 import { DIVISIONES, EQUIPOS_INICIALES, nombreDivision, RAMAS, slug, TEMPORADA_ACTUAL } from "@/lib/estructura";
 import { getDb } from "@/lib/firebase/client";
-
-// Constante para no crear un arreglo nuevo en cada render (el editor se reinicia si cambia)
-const SIN_HORARIOS: never[] = [];
-const SIN_TEMPORADAS = {};
 
 const rutaDe = (anio: number, id: string) => doc(getDb(), "temporadas", String(anio), "equipos", id);
 const ANIOS_EQUIPOS = [TEMPORADA_ACTUAL, TEMPORADA_ACTUAL + 1];
@@ -365,6 +359,14 @@ export default function DivisionesPage() {
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
         <h1 className="titulo text-4xl text-texto">Divisiones</h1>
         <p className="etiqueta mt-1 text-acento">Temporada {TEMPORADA_ACTUAL}</p>
+        {puedeEditar && (
+          <p className="mt-3 text-sm text-suave">
+            Los horarios de entrenamiento, los días libres y el inicio y fin de temporada se cargan en el{" "}
+            <Link href="/calendario/" className="text-acento hover:underline">
+              Calendario →
+            </Link>
+          </p>
+        )}
         {puedeEditar && <CopiaEquipos anio={anio} setAnio={setAnio} heredado={heredado} onCambio={recargar} />}
 
         {sesion.estado === "cargando" || (sesion.estado === "conSesion" && sesion.perfil === "cargando") ? (
@@ -392,12 +394,8 @@ export default function DivisionesPage() {
                         soloLectura={heredado}
                         onCambio={recargar}
                       />
-                      <p className="etiqueta mt-6 mb-3 text-tenue">Entrenamientos</p>
                       {divisiones?.[d.id] ? (
                         <>
-                          <HorariosDeDivision divisionId={d.id} horarios={divisiones[d.id].horarios ?? SIN_HORARIOS} />
-                          <p className="etiqueta mt-6 mb-2 text-tenue">Inicio y fin de temporada</p>
-                          <TemporadaDeDivision divisionId={d.id} temporadas={divisiones[d.id].temporadas ?? SIN_TEMPORADAS} />
                           <p className="etiqueta mt-6 mb-2 text-tenue">Presente por QR</p>
                           <QRDeDivision divisionId={d.id} qr={divisiones[d.id].qr} editable={perfil?.rol === "admin"} />
                           <p className="etiqueta mt-6 mb-2 text-tenue">Qué ve el jugador</p>

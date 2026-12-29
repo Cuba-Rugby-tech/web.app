@@ -240,7 +240,7 @@ export default function PlanesPage() {
                     <h2 className="etiqueta mt-8 text-tenue">Entrenamientos del mes</h2>
                     {sesiones.length === 0 ? (
                       <p className="mt-2 text-sm text-suave">
-                        No hay entrenamientos este mes. Los horarios se cargan en Administración → Divisiones.
+                        No hay entrenamientos este mes. Los horarios se cargan en el Calendario.
                       </p>
                     ) : (
                       <ul className="mt-2 divide-y divide-borde rounded-2xl border border-borde bg-superficie">
