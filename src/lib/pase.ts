@@ -17,7 +17,7 @@ export function categoriaSiguiente(categoria: string, anios = 1): string | null 
 export interface JugadorPase {
   divisionActual: string;
   categoriaUAR?: string;
-  categoriaAnio?: number; // año al que corresponde la categoría (sin dato: la temporada anterior)
+  categoriaAnio?: number; // año al que corresponde la categoría (sin dato: no se pasa, no se sabe de qué año es)
   equipoActual?: string | null;
 }
 
@@ -31,8 +31,9 @@ export interface CambioPase {
 // Qué le cambia al jugador para la temporada `anio`; null si no hay nada que hacer.
 // Si cambia de división queda sin equipo; si no, conserva el suyo.
 export function paseDe(j: JugadorPase, anio: number): CambioPase | null {
-  const desde = j.categoriaAnio ?? anio - 1;
-  if (!j.categoriaUAR || desde >= anio) return null;
+  // Sin categoriaAnio no se sabe de qué año es la categoría: no se adivina (12/2026 subió a todos un año de más)
+  const desde = j.categoriaAnio;
+  if (!j.categoriaUAR || desde === undefined || desde >= anio) return null;
   const categoria = categoriaSiguiente(j.categoriaUAR, anio - desde);
   if (!categoria) return null;
   const division = divisionDeCategoriaUAR(categoria) ?? j.divisionActual;

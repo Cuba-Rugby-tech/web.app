@@ -55,7 +55,7 @@ export async function guardarImportacion(
     const cambioDivision = f.cambios?.includes("divisionActual") ?? false;
     ops.push({
       ref: doc(db, "jugadores", id),
-      datos: { ...jugador, activo: true, ...(cambioDivision ? { equipoActual: null } : {}) },
+      datos: { ...jugador, categoriaAnio: TEMPORADA_ACTUAL, activo: true, ...(cambioDivision ? { equipoActual: null } : {}) },
       merge: true,
     });
     ops.push({ ref: doc(db, "jugadores", id, "privado", "datos"), datos: { ...f.privado! }, merge: true });

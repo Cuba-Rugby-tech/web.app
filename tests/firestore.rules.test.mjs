@@ -330,6 +330,15 @@ describe("equipos por división", () => {
     });
     await assertFails(updateDoc(doc(db(COORD), "jugadores", "11111111", "temporadas", "2025"), { equipoId: "plantel-primera" }));
   });
+
+  test("pase de año: la marca no se puede poner para un año futuro (aunque el dispositivo tenga la fecha adelantada)", async () => {
+    const futuro = String(Number(T) + 1);
+    await assertSucceeds(setDoc(doc(db(ADMIN), "temporadas", T), { paseJugadores: null }, { merge: true }));
+    await assertFails(setDoc(doc(db(ADMIN), "temporadas", futuro), { paseJugadores: null }, { merge: true }));
+    await assertSucceeds(setDoc(doc(db(ADMIN), "temporadas", futuro), { anio: Number(futuro), activa: true }, { merge: true }));
+    await assertFails(setDoc(doc(db(ADMIN), "temporadas", futuro), { paseJugadores: 1 }, { merge: true }));
+    await assertFails(setDoc(doc(db(COORD), "temporadas", T), { paseJugadores: null }, { merge: true }));
+  });
 });
 
 describe("horarios de entrenamiento", () => {
