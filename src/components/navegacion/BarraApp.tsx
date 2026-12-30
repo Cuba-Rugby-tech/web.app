@@ -108,6 +108,12 @@ const SECCIONES: Seccion[] = [
       { href: "/admin/divisiones/", texto: "Divisiones", icono: "divisiones", visible: esAdminOCoord },
       { href: "/admin/usuarios/", texto: "Usuarios", icono: "usuarios", visible: esAdmin },
       { href: "/admin/ver-como/", texto: "Ver como", icono: "ojo", visible: esAdmin },
+    ],
+  },
+  // Herramientas técnicas: solo Admin
+  {
+    titulo: "Backend",
+    items: [
       { href: "/admin/importar/", texto: "Importar", icono: "importar", visible: esAdmin },
       { href: "/admin/mails/", texto: "Mails", icono: "mail", visible: esAdmin },
       { href: "/admin/ingresos/", texto: "Ingresos", icono: "ingresos", visible: esAdmin },
